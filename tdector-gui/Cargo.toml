@@ -12,7 +12,7 @@ tdector-app = { path = "../tdector-app" }
 tdector-core = { path = "../tdector-core" }
 tdector-eval = { path = "../tdector-eval" }
 rfd = "0.18"
-egui = { version = "0.37.0", features = ["monochrome_emoji_fonts"] }
+egui = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
 eframe = { version = "0.37.0", default-features = false, features = [
     "accesskit",
     "clipboard",
