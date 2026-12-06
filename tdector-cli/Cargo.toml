@@ -22,7 +22,7 @@ tdector-gui = { path = "../tdector-gui", optional = true }
 shlex = { version = "2", optional = true }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"], optional = true }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Console"], optional = true }
 
 [dependencies]
 tdector-app = { path = "../tdector-app" }
