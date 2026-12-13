@@ -55,6 +55,12 @@ pub struct SavedSentenceV2 {
     pub comment: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SavedDictionaryEntry {
+    pub keywork: i64,
+    pub items: Vec<SavedSentenceV2>,
+}
+
 /// Complete project serialization format (version 2). This is the format used for saving and loading projects from JSON files.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedProjectV2 {
@@ -74,4 +80,7 @@ pub struct SavedProjectV2 {
 
     /// All text segments in the project
     pub sentences: Vec<SavedSentenceV2>,
+
+    #[serde(default)]
+    pub dictionary: Vec<SavedDictionaryEntry>,
 }

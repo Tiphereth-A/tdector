@@ -35,7 +35,7 @@ A tool for assisted text decryption and translation, with desktop, browser, head
 
 ### UI Features
 - **Multiple Popup Types**:
-  - Dictionary popups for definitions and references
+  - **Show Definition** lists only matching dictionary headwords. **Show References** lists every matching sentence and dictionary item, including matches inside definitions.
   - Similarity popups showing related segments
   - Pinned popups for persistent reference
   - Comment annotations for both words and segments

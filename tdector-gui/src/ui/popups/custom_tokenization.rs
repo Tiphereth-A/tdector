@@ -101,8 +101,7 @@ impl DecryptionApp {
                     cached_ast: tdector_eval::default_cached_ast(),
                 };
 
-                let (content, name) = &dialog.import_data;
-                should_close = self.import_text(content, name, &rule, ctx);
+                should_close = self.import_files(&dialog.import_data, &rule, ctx);
                 if !should_close {
                     self.custom_tokenization_popup = Some(dialog);
                 }

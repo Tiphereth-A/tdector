@@ -94,6 +94,19 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
         });
     }
 
+    let dictionary_start = (!saved.dictionary.is_empty()).then_some(saved.sentences.len());
+    for (index, entry) in saved.dictionary.into_iter().enumerate() {
+        if entry.items.is_empty() {
+            return Err(AppError::InvalidProjectFormat(format!(
+                "Dictionary entry {index} has no items"
+            )));
+        }
+        for mut item in entry.items {
+            check_execution()?;
+            item.words.insert(0, entry.keywork);
+            saved.sentences.push(item);
+        }
+    }
     let mut segments = Vec::with_capacity(saved.sentences.len());
     for (sentence_idx, sentence) in saved.sentences.into_iter().enumerate() {
         check_execution()?;
@@ -150,6 +163,7 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
         vocabulary_comments,
         formatted_word_comments,
         segments,
+        dictionary_start,
         formation_rules: saved.formation,
     })
 }

@@ -22,7 +22,10 @@ pub fn render_menu_bar(
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
                 if ui
-                    .add(egui::Button::new("Import Text...").shortcut_text(format!("{cmd}+I")))
+                    .add(
+                        egui::Button::new("Import Sentences, then Dictionary...")
+                            .shortcut_text(format!("{cmd}+I")),
+                    )
                     .clicked()
                 {
                     on_import();

@@ -50,6 +50,9 @@ pub struct Project {
     /// All text segments in the project
     pub segments: Vec<Segment>,
 
+    /// Dictionary rows follow sentences, with the editable headword at token zero.
+    pub dictionary_start: Option<usize>,
+
     /// Word formation rules (Rhai scripts) for generating derived forms from base words
     pub formation_rules: Vec<FormationRule>,
 }

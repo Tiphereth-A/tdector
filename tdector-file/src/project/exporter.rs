@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use super::models::{
-    FormattedWordEntry, Project, SavedProjectV2, SavedSentenceV2, SavedVocabularyV2, VocabEntry,
+    FormattedWordEntry, Project, SavedDictionaryEntry, SavedProjectV2, SavedSentenceV2,
+    SavedVocabularyV2, VocabEntry,
 };
 use tdector_eval::{AppError, AppResult, check_execution};
 
@@ -138,7 +139,7 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV2> 
     }
 
     // Convert segments to the serializable format, resolving token references
-    let sentences: Vec<SavedSentenceV2> = project
+    let mut sentences: Vec<SavedSentenceV2> = project
         .segments
         .iter()
         .map(|segment| {
@@ -206,6 +207,33 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV2> 
         })
         .collect::<AppResult<Vec<SavedSentenceV2>>>()?;
 
+    let mut dictionary = Vec::new();
+    if let Some(start) = project.dictionary_start {
+        if start > sentences.len() {
+            return Err(AppError::InvalidProjectFormat(
+                "Invalid dictionary boundary".into(),
+            ));
+        }
+        let mut groups = HashMap::new();
+        for mut item in sentences.drain(start..) {
+            check_execution()?;
+            if item.words.is_empty() {
+                return Err(AppError::InvalidProjectFormat(
+                    "Missing dictionary headword".into(),
+                ));
+            }
+            let keywork = item.words.remove(0);
+            let index = *groups.entry(keywork).or_insert_with(|| {
+                dictionary.push(SavedDictionaryEntry {
+                    keywork,
+                    items: Vec::new(),
+                });
+                dictionary.len() - 1
+            });
+            dictionary[index].items.push(item);
+        }
+    }
+
     check_execution()?;
     Ok(SavedProjectV2 {
         version: PROJECT_VERSION,
@@ -216,5 +244,6 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV2> 
             formatted: formatted_word_entries,
         },
         sentences,
+        dictionary,
     })
 }

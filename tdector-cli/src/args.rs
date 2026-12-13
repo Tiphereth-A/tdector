@@ -37,6 +37,9 @@ pub enum Command {
     /// Create a project or explicitly replace its text, retaining vocabulary and rules
     Import {
         input: PathBuf,
+        /// Dictionary text, one headword followed by its definition per line
+        #[arg(long)]
+        dictionary: Option<PathBuf>,
         #[arg(long)]
         name: Option<String>,
         #[arg(long)]
@@ -52,7 +55,7 @@ pub enum Command {
     Vocab(VocabCommand),
     #[command(subcommand, about = "Read or edit segment comments or shared word comments", after_help = INDICES)]
     Comment(CommentCommand),
-    /// Exact surface lookup; headword means the first token of a segment
+    /// Exact surface lookup; headwords use dictionary rows when available
     Lookup {
         word: String,
         #[arg(long, value_enum, default_value = "usage")]
@@ -496,9 +499,13 @@ impl Cli {
         };
         match &self.command {
             Command::Import {
-                input, tokenizer, ..
+                input,
+                dictionary,
+                tokenizer,
+                ..
             } => {
                 count(Some(input));
+                count(dictionary.as_deref());
                 count(tokenizer.tokenizer_script.as_deref());
             }
             Command::Batch { file, .. } => count(Some(file)),

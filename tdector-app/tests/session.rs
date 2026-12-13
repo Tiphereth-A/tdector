@@ -3,6 +3,40 @@ use tdector_app::{Command, Error, Session};
 use tdector_core::enums::{CommentTarget, SortMode};
 use tdector_eval::{FormationType, TokenizationRule};
 
+#[test]
+fn sentences_without_a_dictionary_provide_usages_but_no_definitions() {
+    let mut session = imported("cat runs\ndog sees cat");
+    let (definitions, usages) = session.lookup_maps();
+    assert!(definitions.expect("definition map").is_empty());
+    assert_eq!(usages.expect("usage map")["cat"], [0, 1]);
+}
+
+#[test]
+fn separate_dictionary_groups_headwords_without_indexing_sentences_as_definitions() {
+    let mut session = Session::default();
+    session
+        .import_texts(
+            "cat runs",
+            "cat animal\ndog animal\ncat pet",
+            "Example",
+            &TokenizationRule::default_whitespace(),
+        )
+        .unwrap();
+    assert_eq!(session.lookup_maps().0.unwrap()["cat"], [1, 2]);
+    let saved: serde_json::Value =
+        serde_json::from_slice(&session.save_snapshot().unwrap().bytes).unwrap();
+    assert_eq!(saved["sentences"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        saved["dictionary"][0]["keywork"],
+        saved["sentences"][0]["words"][0]
+    );
+    assert_eq!(
+        saved["dictionary"][0]["items"][0]["words"],
+        serde_json::json!([0])
+    );
+    assert_eq!(saved["dictionary"][0]["items"].as_array().unwrap().len(), 2);
+}
+
 fn imported(content: &str) -> Session {
     let mut session = Session::default();
     session

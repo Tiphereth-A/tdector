@@ -253,6 +253,8 @@ pub enum LookupKind {
     #[default]
     Usage,
     Headword,
+    #[serde(skip)]
+    Definition,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -674,18 +676,27 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
             pagination,
         } => {
             pagination.validate()?;
-            let (headwords, usages) = session.lookup_maps();
+            let (definitions, usages) = session.lookup_maps();
+            let legacy_headwords = matches!(kind, LookupKind::Headword)
+                && session.project().dictionary_start.is_none();
             let map = match kind {
                 LookupKind::Usage => usages,
-                LookupKind::Headword => headwords,
+                LookupKind::Headword if legacy_headwords => usages,
+                LookupKind::Headword | LookupKind::Definition => definitions,
             };
-            let indices = map
+            let records = map
                 .as_ref()
                 .and_then(|map| map.get(&word))
-                .cloned()
-                .unwrap_or_default();
-            let records = indices
                 .into_iter()
+                .flatten()
+                .copied()
+                .filter(|&index| {
+                    !legacy_headwords
+                        || session.project().segments[index]
+                            .tokens
+                            .first()
+                            .is_some_and(|token| token.original == word)
+                })
                 .map(|index| segment_record(session, index))
                 .collect::<Result<Vec<_>>>()?;
             Ok(QueryResponse::Segments(paginate(records, pagination)?))
