@@ -5,6 +5,10 @@ use eframe::egui;
 
 use crate::consts::colors::{HIGHLIGHT_BG, HIGHLIGHT_FG};
 
+mod clusters;
+#[cfg(test)]
+mod script_tests;
+
 pub(super) fn render_token_label(
     ui: &mut egui::Ui,
     text: &str,
@@ -24,7 +28,8 @@ pub(super) fn render_token_label(
     if whole_word {
         add_background(galley.rect.union(galley.mesh_bounds));
     } else if let Some(query) = query {
-        for range in match_ranges(text, query) {
+        let matches = match_ranges(text, query);
+        for range in clusters::visual_ranges(ui, &galley, &matches) {
             if let Some(rect) = highlight_glyphs(&mut galley, range) {
                 add_background(rect);
             }
@@ -40,8 +45,8 @@ pub(super) fn render_token_label(
     response
 }
 
-// egui indexes glyphs by character. Case conversion can change both the byte
-// length and the number of characters, so map matches back to the original.
+// Keep logical character offsets here. Case conversion can change both the
+// byte length and the number of characters in the original text.
 fn match_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
     let lower = text.to_lowercase();
     let query = query.to_lowercase();

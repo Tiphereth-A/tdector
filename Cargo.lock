@@ -4168,6 +4168,7 @@ dependencies = [
  "egui",
  "env_logger",
  "getrandom 0.3.4",
+ "harfrust",
  "image",
  "pollster",
  "raw-window-handle",
@@ -4179,6 +4180,8 @@ dependencies = [
  "tdector-eval",
  "tdector-io",
  "ttf-parser",
+ "unicode-general-category",
+ "unicode-segmentation",
  "wasm-bindgen-futures",
 ]
 

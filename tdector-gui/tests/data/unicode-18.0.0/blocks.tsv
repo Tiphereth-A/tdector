@@ -1,0 +1,355 @@
+# Unicode 18.0.0, derived from Blocks.txt and DerivedGeneralCategory.txt
+# Start	End	Sample	General_Category	Block
+0000	007F	0041	Lu	Basic Latin
+0080	00FF	00AA	Lo	Latin-1 Supplement
+0100	017F	0100	Lu	Latin Extended-A
+0180	024F	0180	Ll	Latin Extended-B
+0250	02AF	0250	Ll	IPA Extensions
+02B0	02FF	02B0	Lm	Spacing Modifier Letters
+0300	036F	0300	Mn	Combining Diacritical Marks
+0370	03FF	0370	Lu	Greek and Coptic
+0400	04FF	0400	Lu	Cyrillic
+0500	052F	0500	Lu	Cyrillic Supplement
+0530	058F	0531	Lu	Armenian
+0590	05FF	05D0	Lo	Hebrew
+0600	06FF	0620	Lo	Arabic
+0700	074F	0710	Lo	Syriac
+0750	077F	0750	Lo	Arabic Supplement
+0780	07BF	0780	Lo	Thaana
+07C0	07FF	07CA	Lo	NKo
+0800	083F	0800	Lo	Samaritan
+0840	085F	0840	Lo	Mandaic
+0860	086F	0860	Lo	Syriac Supplement
+0870	089F	0870	Lo	Arabic Extended-B
+08A0	08FF	08A0	Lo	Arabic Extended-A
+0900	097F	0904	Lo	Devanagari
+0980	09FF	0980	Lo	Bengali
+0A00	0A7F	0A05	Lo	Gurmukhi
+0A80	0AFF	0A85	Lo	Gujarati
+0B00	0B7F	0B05	Lo	Oriya
+0B80	0BFF	0B83	Lo	Tamil
+0C00	0C7F	0C05	Lo	Telugu
+0C80	0CFF	0C80	Lo	Kannada
+0D00	0D7F	0D04	Lo	Malayalam
+0D80	0DFF	0D85	Lo	Sinhala
+0E00	0E7F	0E01	Lo	Thai
+0E80	0EFF	0E81	Lo	Lao
+0F00	0FFF	0F00	Lo	Tibetan
+1000	109F	1000	Lo	Myanmar
+10A0	10FF	10A0	Lu	Georgian
+1100	11FF	1100	Lo	Hangul Jamo
+1200	137F	1200	Lo	Ethiopic
+1380	139F	1380	Lo	Ethiopic Supplement
+13A0	13FF	13A0	Lu	Cherokee
+1400	167F	1401	Lo	Unified Canadian Aboriginal Syllabics
+1680	169F	1681	Lo	Ogham
+16A0	16FF	16A0	Lo	Runic
+1700	171F	1700	Lo	Tagalog
+1720	173F	1720	Lo	Hanunoo
+1740	175F	1740	Lo	Buhid
+1760	177F	1760	Lo	Tagbanwa
+1780	17FF	1780	Lo	Khmer
+1800	18AF	1820	Lo	Mongolian
+18B0	18FF	18B0	Lo	Unified Canadian Aboriginal Syllabics Extended
+1900	194F	1900	Lo	Limbu
+1950	197F	1950	Lo	Tai Le
+1980	19DF	1980	Lo	New Tai Lue
+19E0	19FF	19E0	So	Khmer Symbols
+1A00	1A1F	1A00	Lo	Buginese
+1A20	1AAF	1A20	Lo	Tai Tham
+1AB0	1AFF	1AB0	Mn	Combining Diacritical Marks Extended
+1B00	1B7F	1B05	Lo	Balinese
+1B80	1BBF	1B83	Lo	Sundanese
+1BC0	1BFF	1BC0	Lo	Batak
+1C00	1C4F	1C00	Lo	Lepcha
+1C50	1C7F	1C5A	Lo	Ol Chiki
+1C80	1C8F	1C80	Ll	Cyrillic Extended-C
+1C90	1CBF	1C90	Lu	Georgian Extended
+1CC0	1CCF	1CC0	Po	Sundanese Supplement
+1CD0	1CFF	1CE9	Lo	Vedic Extensions
+1D00	1D7F	1D00	Ll	Phonetic Extensions
+1D80	1DBF	1D80	Ll	Phonetic Extensions Supplement
+1DC0	1DFF	1DC0	Mn	Combining Diacritical Marks Supplement
+1E00	1EFF	1E00	Lu	Latin Extended Additional
+1F00	1FFF	1F00	Ll	Greek Extended
+2000	206F	2044	Sm	General Punctuation
+2070	209F	2071	Lm	Superscripts and Subscripts
+20A0	20CF	20A0	Sc	Currency Symbols
+20D0	20FF	20D0	Mn	Combining Diacritical Marks for Symbols
+2100	214F	2102	Lu	Letterlike Symbols
+2150	218F	2183	Lu	Number Forms
+2190	21FF	2190	Sm	Arrows
+2200	22FF	2200	Sm	Mathematical Operators
+2300	23FF	2300	So	Miscellaneous Technical
+2400	243F	2400	So	Control Pictures
+2440	245F	2440	So	Optical Character Recognition
+2460	24FF	2460	No	Enclosed Alphanumerics
+2500	257F	2500	So	Box Drawing
+2580	259F	2580	So	Block Elements
+25A0	25FF	25A0	So	Geometric Shapes
+2600	26FF	2600	So	Miscellaneous Symbols
+2700	27BF	2776	No	Dingbats
+27C0	27EF	27C0	Sm	Miscellaneous Mathematical Symbols-A
+27F0	27FF	27F0	Sm	Supplemental Arrows-A
+2800	28FF	2801	So	Braille Patterns
+2900	297F	2900	Sm	Supplemental Arrows-B
+2980	29FF	2980	Sm	Miscellaneous Mathematical Symbols-B
+2A00	2AFF	2A00	Sm	Supplemental Mathematical Operators
+2B00	2BFF	2B00	So	Miscellaneous Symbols and Arrows
+2C00	2C5F	2C00	Lu	Glagolitic
+2C60	2C7F	2C60	Lu	Latin Extended-C
+2C80	2CFF	2C80	Lu	Coptic
+2D00	2D2F	2D00	Ll	Georgian Supplement
+2D30	2D7F	2D30	Lo	Tifinagh
+2D80	2DDF	2D80	Lo	Ethiopic Extended
+2DE0	2DFF	2DE0	Mn	Cyrillic Extended-A
+2E00	2E7F	2E2F	Lm	Supplemental Punctuation
+2E80	2EFF	2E80	So	CJK Radicals Supplement
+2F00	2FDF	2F00	So	Kangxi Radicals
+2FF0	2FFF	2FF0	So	Ideographic Description Characters
+3000	303F	3005	Lm	CJK Symbols and Punctuation
+3040	309F	3041	Lo	Hiragana
+30A0	30FF	30A1	Lo	Katakana
+3100	312F	3105	Lo	Bopomofo
+3130	318F	3131	Lo	Hangul Compatibility Jamo
+3190	319F	3192	No	Kanbun
+31A0	31BF	31A0	Lo	Bopomofo Extended
+31C0	31EF	31C0	So	CJK Strokes
+31F0	31FF	31F0	Lo	Katakana Phonetic Extensions
+3200	32FF	3220	No	Enclosed CJK Letters and Months
+3300	33FF	3300	So	CJK Compatibility
+3400	4DBF	3400	Lo	CJK Unified Ideographs Extension A
+4DC0	4DFF	4DC0	So	Yijing Hexagram Symbols
+4E00	9FFF	4E00	Lo	CJK Unified Ideographs
+A000	A48F	A000	Lo	Yi Syllables
+A490	A4CF	A490	So	Yi Radicals
+A4D0	A4FF	A4D0	Lo	Lisu
+A500	A63F	A500	Lo	Vai
+A640	A69F	A640	Lu	Cyrillic Extended-B
+A6A0	A6FF	A6A0	Lo	Bamum
+A700	A71F	A717	Lm	Modifier Tone Letters
+A720	A7FF	A722	Lu	Latin Extended-D
+A800	A82F	A800	Lo	Syloti Nagri
+A830	A83F	A830	No	Common Indic Number Forms
+A840	A87F	A840	Lo	Phags-pa
+A880	A8DF	A882	Lo	Saurashtra
+A8E0	A8FF	A8F2	Lo	Devanagari Extended
+A900	A92F	A90A	Lo	Kayah Li
+A930	A95F	A930	Lo	Rejang
+A960	A97F	A960	Lo	Hangul Jamo Extended-A
+A980	A9DF	A984	Lo	Javanese
+A9E0	A9FF	A9E0	Lo	Myanmar Extended-B
+AA00	AA5F	AA00	Lo	Cham
+AA60	AA7F	AA60	Lo	Myanmar Extended-A
+AA80	AADF	AA80	Lo	Tai Viet
+AAE0	AAFF	AAE0	Lo	Meetei Mayek Extensions
+AB00	AB2F	AB01	Lo	Ethiopic Extended-A
+AB30	AB6F	AB30	Ll	Latin Extended-E
+AB70	ABBF	AB70	Ll	Cherokee Supplement
+ABC0	ABFF	ABC0	Lo	Meetei Mayek
+AC00	D7AF	AC00	Lo	Hangul Syllables
+D7B0	D7FF	D7B0	Lo	Hangul Jamo Extended-B
+D800	DB7F	D800	Cs	High Surrogates
+DB80	DBFF	DB80	Cs	High Private Use Surrogates
+DC00	DFFF	DC00	Cs	Low Surrogates
+E000	F8FF	E000	Co	Private Use Area
+F900	FAFF	F900	Lo	CJK Compatibility Ideographs
+FB00	FB4F	FB00	Ll	Alphabetic Presentation Forms
+FB50	FDFF	FB50	Lo	Arabic Presentation Forms-A
+FE00	FE0F	FE00	Mn	Variation Selectors
+FE10	FE1F	FE10	Po	Vertical Forms
+FE20	FE2F	FE20	Mn	Combining Half Marks
+FE30	FE4F	FE30	Po	CJK Compatibility Forms
+FE50	FE6F	FE62	Sm	Small Form Variants
+FE70	FEFF	FE70	Lo	Arabic Presentation Forms-B
+FF00	FFEF	FF21	Lu	Halfwidth and Fullwidth Forms
+FFF0	FFFF	FFFD	So	Specials
+10000	1007F	10000	Lo	Linear B Syllabary
+10080	100FF	10080	Lo	Linear B Ideograms
+10100	1013F	10107	No	Aegean Numbers
+10140	1018F	10140	Nl	Ancient Greek Numbers
+10190	101CF	10190	So	Ancient Symbols
+101D0	101FF	101D0	So	Phaistos Disc
+10280	1029F	10280	Lo	Lycian
+102A0	102DF	102A0	Lo	Carian
+102E0	102FF	102E1	No	Coptic Epact Numbers
+10300	1032F	10300	Lo	Old Italic
+10330	1034F	10330	Lo	Gothic
+10350	1037F	10350	Lo	Old Permic
+10380	1039F	10380	Lo	Ugaritic
+103A0	103DF	103A0	Lo	Old Persian
+10400	1044F	10400	Lu	Deseret
+10450	1047F	10450	Lo	Shavian
+10480	104AF	10480	Lo	Osmanya
+104B0	104FF	104B0	Lu	Osage
+10500	1052F	10500	Lo	Elbasan
+10530	1056F	10530	Lo	Caucasian Albanian
+10570	105BF	10570	Lu	Vithkuqi
+105C0	105FF	105C0	Lo	Todhri
+10600	1077F	10600	Lo	Linear A
+10780	107BF	10780	Lm	Latin Extended-F
+10800	1083F	10800	Lo	Cypriot Syllabary
+10840	1085F	10840	Lo	Imperial Aramaic
+10860	1087F	10860	Lo	Palmyrene
+10880	108AF	10880	Lo	Nabataean
+108E0	108FF	108E0	Lo	Hatran
+10900	1091F	10900	Lo	Phoenician
+10920	1093F	10920	Lo	Lydian
+10940	1095F	10940	Lo	Sidetic
+10980	1099F	10980	Lo	Meroitic Hieroglyphs
+109A0	109FF	109A0	Lo	Meroitic Cursive
+10A00	10A5F	10A00	Lo	Kharoshthi
+10A60	10A7F	10A60	Lo	Old South Arabian
+10A80	10A9F	10A80	Lo	Old North Arabian
+10AC0	10AFF	10AC0	Lo	Manichaean
+10B00	10B3F	10B00	Lo	Avestan
+10B40	10B5F	10B40	Lo	Inscriptional Parthian
+10B60	10B7F	10B60	Lo	Inscriptional Pahlavi
+10B80	10BAF	10B80	Lo	Psalter Pahlavi
+10C00	10C4F	10C00	Lo	Old Turkic
+10C80	10CFF	10C80	Lu	Old Hungarian
+10D00	10D3F	10D00	Lo	Hanifi Rohingya
+10D40	10D8F	10D4A	Lo	Garay
+10E60	10E7F	10E60	No	Rumi Numeral Symbols
+10E80	10EBF	10E80	Lo	Yezidi
+10EC0	10EFF	10EC2	Lo	Arabic Extended-C
+10F00	10F2F	10F00	Lo	Old Sogdian
+10F30	10F6F	10F30	Lo	Sogdian
+10F70	10FAF	10F70	Lo	Old Uyghur
+10FB0	10FDF	10FB0	Lo	Chorasmian
+10FE0	10FFF	10FE0	Lo	Elymaic
+11000	1107F	11005	Lo	Brahmi
+11080	110CF	11083	Lo	Kaithi
+110D0	110FF	110D0	Lo	Sora Sompeng
+11100	1114F	11103	Lo	Chakma
+11150	1117F	11150	Lo	Mahajani
+11180	111DF	11183	Lo	Sharada
+111E0	111FF	111E1	No	Sinhala Archaic Numbers
+11200	1124F	11200	Lo	Khojki
+11280	112AF	11280	Lo	Multani
+112B0	112FF	112B0	Lo	Khudawadi
+11300	1137F	11305	Lo	Grantha
+11380	113FF	11380	Lo	Tulu-Tigalari
+11400	1147F	11400	Lo	Newa
+11480	114DF	11480	Lo	Tirhuta
+11580	115FF	11580	Lo	Siddham
+11600	1165F	11600	Lo	Modi
+11660	1167F	11660	Po	Mongolian Supplement
+11680	116CF	11680	Lo	Takri
+116D0	116FF	116D0	Nd	Myanmar Extended-C
+11700	1174F	11700	Lo	Ahom
+11800	1184F	11800	Lo	Dogra
+118A0	118FF	118A0	Lu	Warang Citi
+11900	1195F	11900	Lo	Dives Akuru
+119A0	119FF	119A0	Lo	Nandinagari
+11A00	11A4F	11A00	Lo	Zanabazar Square
+11A50	11AAF	11A50	Lo	Soyombo
+11AB0	11ABF	11AB0	Lo	Unified Canadian Aboriginal Syllabics Extended-A
+11AC0	11AFF	11AC0	Lo	Pau Cin Hau
+11B00	11B5F	11B0A	Lo	Devanagari Extended-A
+11B60	11B7F	11B60	Mn	Sharada Supplement
+11BC0	11BFF	11BC0	Lo	Sunuwar
+11C00	11C6F	11C00	Lo	Bhaiksuki
+11C70	11CBF	11C72	Lo	Marchen
+11D00	11D5F	11D00	Lo	Masaram Gondi
+11D60	11DAF	11D60	Lo	Gunjala Gondi
+11DB0	11DEF	11DB0	Lo	Tolong Siki
+11DF0	11DFF	11DF1	Lo	Bengali Supplement
+11EE0	11EFF	11EE0	Lo	Makasar
+11F00	11F5F	11F04	Lo	Kawi
+11FB0	11FBF	11FB0	Lo	Lisu Supplement
+11FC0	11FFF	11FC0	No	Tamil Supplement
+12000	123FF	12000	Lo	Cuneiform
+12400	1247F	12400	Nl	Cuneiform Numbers and Punctuation
+12480	1254F	12480	Lo	Early Dynastic Cuneiform
+12550	1268F	12550	Nl	Archaic Cuneiform Numerals
+12F90	12FFF	12F90	Lo	Cypro-Minoan
+13000	1342F	13000	Lo	Egyptian Hieroglyphs
+13430	1345F	13443	Lo	Egyptian Hieroglyph Format Controls
+13460	143FF	13460	Lo	Egyptian Hieroglyphs Extended-A
+14400	1467F	14400	Lo	Anatolian Hieroglyphs
+16100	1613F	16100	Lo	Gurung Khema
+16800	16A3F	16800	Lo	Bamum Supplement
+16A40	16A6F	16A40	Lo	Mro
+16A70	16ACF	16A70	Lo	Tangsa
+16AD0	16AFF	16AD0	Lo	Bassa Vah
+16B00	16B8F	16B00	Lo	Pahawh Hmong
+16D40	16D7F	16D40	Lm	Kirat Rai
+16E40	16E9F	16E40	Lu	Medefaidrin
+16EA0	16EDF	16EA0	Lu	Beria Erfe
+16F00	16F9F	16F00	Lo	Miao
+16FE0	16FFF	16FE0	Lm	Ideographic Symbols and Punctuation
+17000	187FF	17000	Lo	Tangut
+18800	18AFF	18800	Lo	Tangut Components
+18B00	18CFF	18B00	Lo	Khitan Small Script
+18D00	18D7F	18D00	Lo	Tangut Supplement
+18D80	18DFF	18D80	Lo	Tangut Components Supplement
+18E00	1919F	18E00	Lo	Jurchen
+191A0	191DF	191A0	Lo	Jurchen Radicals
+1AFF0	1AFFF	1AFF0	Lm	Kana Extended-B
+1B000	1B0FF	1B000	Lo	Kana Supplement
+1B100	1B12F	1B100	Lo	Kana Extended-A
+1B130	1B16F	1B132	Lo	Small Kana Extension
+1B170	1B2FF	1B170	Lo	Nushu
+1BC00	1BC9F	1BC00	Lo	Duployan
+1BCA0	1BCAF	1BCA0	Cf	Shorthand Format Controls
+1CC00	1CEBF	1CCF0	Nd	Symbols for Legacy Computing Supplement
+1CEC0	1CEFF	1CEC0	So	Miscellaneous Symbols Supplement
+1CF00	1CFCF	1CF50	So	Znamenny Musical Notation
+1D000	1D0FF	1D000	So	Byzantine Musical Symbols
+1D100	1D1FF	1D100	So	Musical Symbols
+1D200	1D24F	1D200	So	Ancient Greek Musical Notation
+1D250	1D28F	1D253	So	Musical Symbols Supplement
+1D2C0	1D2DF	1D2C0	No	Kaktovik Numerals
+1D2E0	1D2FF	1D2E0	No	Mayan Numerals
+1D300	1D35F	1D300	So	Tai Xuan Jing Symbols
+1D360	1D37F	1D360	No	Counting Rod Numerals
+1D400	1D7FF	1D400	Lu	Mathematical Alphanumeric Symbols
+1D800	1DAAF	1D800	So	Sutton SignWriting
+1DB00	1DBFF	1DB00	Sm	Miscellaneous Symbols and Arrows Extended
+1DF00	1DFFF	1DF00	Ll	Latin Extended-G
+1E000	1E02F	1E000	Mn	Glagolitic Supplement
+1E030	1E08F	1E030	Lm	Cyrillic Extended-D
+1E100	1E14F	1E100	Lo	Nyiakeng Puachue Hmong
+1E290	1E2BF	1E290	Lo	Toto
+1E2C0	1E2FF	1E2C0	Lo	Wancho
+1E4D0	1E4FF	1E4D0	Lo	Nag Mundari
+1E5D0	1E5FF	1E5D0	Lo	Ol Onal
+1E6C0	1E6FF	1E6C0	Lo	Tai Yo
+1E7E0	1E7FF	1E7E0	Lo	Ethiopic Extended-B
+1E800	1E8DF	1E800	Lo	Mende Kikakui
+1E900	1E95F	1E900	Lu	Adlam
+1EC70	1ECBF	1EC71	No	Indic Siyaq Numbers
+1ED00	1ED4F	1ED01	No	Ottoman Siyaq Numbers
+1EE00	1EEFF	1EE00	Lo	Arabic Mathematical Alphabetic Symbols
+1F000	1F02F	1F000	So	Mahjong Tiles
+1F030	1F09F	1F030	So	Domino Tiles
+1F0A0	1F0FF	1F0A0	So	Playing Cards
+1F100	1F1FF	1F100	No	Enclosed Alphanumeric Supplement
+1F200	1F2FF	1F200	So	Enclosed Ideographic Supplement
+1F300	1F5FF	1F300	So	Miscellaneous Symbols and Pictographs
+1F600	1F64F	1F600	So	Emoticons
+1F650	1F67F	1F650	So	Ornamental Dingbats
+1F680	1F6FF	1F680	So	Transport and Map Symbols
+1F700	1F77F	1F700	So	Alchemical Symbols
+1F780	1F7FF	1F780	So	Geometric Shapes Extended
+1F800	1F8FF	1F800	So	Supplemental Arrows-C
+1F900	1F9FF	1F900	So	Supplemental Symbols and Pictographs
+1FA00	1FA6F	1FA00	So	Chess Symbols
+1FA70	1FAFF	1FA70	So	Symbols and Pictographs Extended-A
+1FB00	1FBFF	1FBF0	Nd	Symbols for Legacy Computing
+20000	2A6DF	20000	Lo	CJK Unified Ideographs Extension B
+2A700	2B73F	2A736	Lo	CJK Unified Ideographs Extension C
+2B740	2B81F	2B740	Lo	CJK Unified Ideographs Extension D
+2B820	2CEAF	2B823	Lo	CJK Unified Ideographs Extension E
+2CEB0	2EBEF	2CF65	Lo	CJK Unified Ideographs Extension F
+2EBF0	2EE5F	2EBF0	Lo	CJK Unified Ideographs Extension I
+2F800	2FA1F	2F800	Lo	CJK Compatibility Ideographs Supplement
+30000	3134F	30000	Lo	CJK Unified Ideographs Extension G
+31350	323AF	313BC	Lo	CJK Unified Ideographs Extension H
+323B0	3347F	323B0	Lo	CJK Unified Ideographs Extension J
+3D000	3FC3F	3D000	Lo	Seal
+E0000	E007F	E0061	Cf	Tags
+E0100	E01EF	E0100	Mn	Variation Selectors Supplement
+F0000	FFFFF	F1900	Co	Supplementary Private Use Area-A
+100000	10FFFF	100391	Co	Supplementary Private Use Area-B
