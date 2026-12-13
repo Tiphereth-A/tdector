@@ -287,7 +287,32 @@ impl Session {
         name: &str,
         rule: &TokenizationRule,
     ) -> Result<()> {
-        let segments = TextProcessor::segment_text_with_rule(content, Some(rule))?;
+        self.import_texts(content, "", name, rule)
+    }
+
+    pub fn import_texts(
+        &mut self,
+        content: &str,
+        dictionary: &str,
+        name: &str,
+        rule: &TokenizationRule,
+    ) -> Result<()> {
+        let mut segments = TextProcessor::segment_text_with_rule(content, Some(rule))?;
+        let items = TextProcessor::segment_text_with_rule(dictionary, Some(rule))?;
+        let start = segments.len();
+        let mut groups = HashMap::new();
+        let mut grouped = Vec::new();
+        for item in items {
+            let index = *groups
+                .entry(item.tokens[0].original.clone())
+                .or_insert_with(|| {
+                    grouped.push(Vec::new());
+                    grouped.len() - 1
+                });
+            grouped[index].push(item);
+        }
+        segments.extend(grouped.into_iter().flatten());
+        self.project.dictionary_start = (segments.len() > start).then_some(start);
         self.project.segments = segments;
         self.project.project_name = name.to_owned();
         self.generation = self.generation.wrapping_add(1);
@@ -435,7 +460,7 @@ impl Session {
         indices
     }
 
-    /// Segment lookups: headwords are first tokens; usages deduplicate per segment.
+    /// Index dictionary headwords for definitions and all token occurrences for references.
     pub fn lookup_maps(&mut self) -> LookupSnapshot {
         if let Some(maps) = &self.lookups {
             return maps.clone();
@@ -443,7 +468,12 @@ impl Session {
         let mut headwords: HashMap<String, Vec<usize>> = HashMap::new();
         let mut usages: HashMap<String, Vec<usize>> = HashMap::new();
         for (index, segment) in self.project.segments.iter().enumerate() {
-            if let Some(first) = segment.tokens.first() {
+            if self
+                .project
+                .dictionary_start
+                .is_some_and(|start| index >= start)
+                && let Some(first) = segment.tokens.first()
+            {
                 headwords
                     .entry(first.original.clone())
                     .or_default()

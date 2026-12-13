@@ -377,7 +377,9 @@ mod tests {
     fn resize_is_retained_after_one_pass_constraint_and_drafts_keep_handles() {
         let mut app = DecryptionApp::default();
         let ctx = egui::Context::default();
-        app.reference_popup = Some("example".into());
+        app.reference_popup = Some(crate::ui::ReferencePopup {
+            word: "example".into(),
+        });
         app.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {
             segment_idx: 0,
             comment: "Draft".into(),
@@ -450,7 +452,9 @@ mod tests {
     fn programmatic_move_and_resize_release_control_for_later_mouse_drags() {
         let mut app = DecryptionApp::default();
         let ctx = egui::Context::default();
-        app.reference_popup = Some("example".into());
+        app.reference_popup = Some(crate::ui::ReferencePopup {
+            word: "example".into(),
+        });
         render(&mut app, &ctx);
         let handle = app
             .control_windows
@@ -612,7 +616,9 @@ mod tests {
             segment_idx: 0,
             comment: "Draft".into(),
         });
-        app.reference_popup = Some("example".into());
+        app.reference_popup = Some(crate::ui::ReferencePopup {
+            word: "example".into(),
+        });
         app.sync_control_windows();
         let comment = app
             .control_windows

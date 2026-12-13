@@ -8,7 +8,7 @@ use tdector_eval::{AppError, AppResult, TokenizationRule};
 
 use crate::enums::{AppAction, PinnedPopup};
 use crate::platform::{self, FileIO, FileType};
-use crate::ui::states::state::DecryptionApp;
+use crate::ui::states::state::{DecryptionApp, ImportData};
 
 /// Deliver platform results and wake the UI, including when the browser is otherwise idle.
 fn run_file_task<T: 'static>(
@@ -82,6 +82,7 @@ impl DecryptionApp {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn import_text(
         &mut self,
         content: &str,
@@ -89,7 +90,27 @@ impl DecryptionApp {
         rule: &TokenizationRule,
         ctx: &egui::Context,
     ) -> bool {
-        match self.session.import_text(content, name, rule) {
+        self.import_files(
+            &ImportData {
+                content: content.into(),
+                name: name.into(),
+                dictionary: String::new(),
+            },
+            rule,
+            ctx,
+        )
+    }
+
+    pub(crate) fn import_files(
+        &mut self,
+        data: &ImportData,
+        rule: &TokenizationRule,
+        ctx: &egui::Context,
+    ) -> bool {
+        match self
+            .session
+            .import_texts(&data.content, &data.dictionary, &data.name, rule)
+        {
             Ok(()) => {
                 self.project_filename = None;
                 self.reset_project_view(ctx);
@@ -125,10 +146,23 @@ impl DecryptionApp {
         let revision = self.session.revision();
         run_file_task(ctx, self.pending_text_file.clone(), async move {
             let kind = FileType::Text;
-            let (bytes, name, _) = FileIO::pick_file(kind.filter_name(), kind.extensions()).await?;
-            let text = String::from_utf8(bytes)
-                .map_err(|error| AppError::IoError(format!("Failed to decode file: {error}")))?;
-            Ok((revision, text, name))
+            let (bytes, name, _) =
+                FileIO::pick_file("sentences (1 of 2)", kind.extensions()).await?;
+            let content = String::from_utf8(bytes).map_err(|error| {
+                AppError::IoError(format!("Failed to decode sentences: {error}"))
+            })?;
+            let (bytes, _, _) = FileIO::pick_file("dictionary (2 of 2)", kind.extensions()).await?;
+            let dictionary = String::from_utf8(bytes).map_err(|error| {
+                AppError::IoError(format!("Failed to decode dictionary: {error}"))
+            })?;
+            Ok((
+                revision,
+                ImportData {
+                    content,
+                    name,
+                    dictionary,
+                },
+            ))
         });
     }
 
@@ -282,13 +316,13 @@ impl DecryptionApp {
             .and_then(|mut pending| pending.take());
         if let Some(result) = result {
             match result {
-                Ok((revision, _, _)) if revision != self.session.revision() => {
+                Ok((revision, _)) if revision != self.session.revision() => {
                     self.error_message = Some(
                         "The project changed while the text file was loading. Please try Import again."
                             .into(),
                     );
                 }
-                Ok((_, content, name)) => self.pending_import = Some((content, name)),
+                Ok((_, data)) => self.pending_import = Some(data),
                 Err(AppError::OperationCancelled) => {}
                 Err(error) => self.error_message = Some(error.to_string()),
             }
@@ -464,7 +498,11 @@ mod tests {
 
         let imported = app.session.save_snapshot().expect("replacement snapshot");
         let json = String::from_utf8(old.bytes).expect("JSON");
-        app.pending_import = Some(("stale text".into(), "Old import".into()));
+        app.pending_import = Some(ImportData {
+            content: "stale text".into(),
+            name: "Old import".into(),
+            dictionary: String::new(),
+        });
         *app.pending_project_file.lock().expect("project result") = Some(Ok((
             app.session.revision(),
             json,
@@ -679,14 +717,21 @@ mod tests {
                     &ctx
                 ));
             }
-            let current_import = ("current text".to_owned(), "current.txt".to_owned());
+            let current_import = ImportData {
+                content: "current text".into(),
+                name: "current.txt".into(),
+                dictionary: "current definition".into(),
+            };
             app.pending_import = Some(current_import.clone());
             let before = app.session.save_snapshot().expect("current state").bytes;
             let current_revision = app.session.revision();
             *app.pending_text_file.lock().expect("text result") = Some(Ok((
                 requested_revision,
-                "stale text".into(),
-                "stale.txt".into(),
+                ImportData {
+                    content: "stale text".into(),
+                    name: "stale.txt".into(),
+                    dictionary: String::new(),
+                },
             )));
             app.process_pending_file_operations(&ctx);
             assert_eq!(app.pending_import, Some(current_import));
@@ -706,13 +751,20 @@ mod tests {
             app.error_message = None;
             *app.pending_text_file.lock().expect("retried text result") = Some(Ok((
                 current_revision,
-                "retried text".into(),
-                "retry.txt".into(),
+                ImportData {
+                    content: "retried text".into(),
+                    name: "retry.txt".into(),
+                    dictionary: "retry definition".into(),
+                },
             )));
             app.process_pending_file_operations(&ctx);
             assert_eq!(
                 app.pending_import,
-                Some(("retried text".into(), "retry.txt".into()))
+                Some(ImportData {
+                    content: "retried text".into(),
+                    name: "retry.txt".into(),
+                    dictionary: "retry definition".into()
+                })
             );
             assert_eq!(
                 app.session
@@ -779,23 +831,17 @@ impl DecryptionApp {
         req: crate::enums::PopupRequest,
         ctx: &egui::Context,
     ) {
-        use crate::enums::{DictionaryPopupType, PopupRequest};
+        use crate::enums::PopupRequest;
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
         {
             match &req {
                 PopupRequest::Filter(_) => {}
-                PopupRequest::Dictionary(word, mode) => {
-                    self.open_from_mouse(
-                        ctx,
-                        if *mode == DictionaryPopupType::Definition {
-                            "definition"
-                        } else {
-                            "references"
-                        },
-                        Some(word),
-                        None,
-                        None,
-                    );
+                PopupRequest::Definition(word) => {
+                    self.open_from_mouse(ctx, "definition", Some(word), None, None);
+                    return;
+                }
+                PopupRequest::Reference(word) => {
+                    self.open_from_mouse(ctx, "references", Some(word), None, None);
                     return;
                 }
                 PopupRequest::Similar(segment) => {
@@ -860,10 +906,12 @@ impl DecryptionApp {
         #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
         let _ = ctx;
         match req {
-            PopupRequest::Dictionary(word, mode) => match mode {
-                DictionaryPopupType::Definition => self.definition_popup = Some(word),
-                DictionaryPopupType::Reference => self.reference_popup = Some(word),
-            },
+            PopupRequest::Definition(word) => {
+                self.definition_popup = Some(crate::ui::DefinitionPopup { word });
+            }
+            PopupRequest::Reference(word) => {
+                self.reference_popup = Some(crate::ui::ReferencePopup { word });
+            }
             PopupRequest::Similar(idx) => {
                 self.compute_similar_segments(idx);
             }

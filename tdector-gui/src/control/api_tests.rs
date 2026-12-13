@@ -407,6 +407,53 @@ struct Files {
 }
 
 #[test]
+fn definitions_and_references_have_independent_results_and_pins() {
+    let (mut app, ctx, _) = app();
+    let handle = open(&mut app, &ctx, json!({"kind":"definition","word":"cat"}));
+    let popup = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
+    assert_eq!(popup["results"]["items"], json!([]));
+    assert_eq!(popup["results"]["total"], 0);
+
+    app.session
+        .import_texts(
+            "cat runs",
+            "cat animal\ndog sees cat\ncat pet",
+            "Fixture",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("import dictionary");
+    app.reset_project_view(&ctx);
+    let references = open(&mut app, &ctx, json!({"kind":"references","word":"cat"}));
+    let (definitions, usages) = app.session.lookup_maps();
+    for pinned in [false, true] {
+        let handle = open(
+            &mut app,
+            &ctx,
+            json!({"kind":"definition","word":"cat","pinned":pinned}),
+        );
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            app.render_popups(ui.ctx(), &definitions, &usages, &mut None);
+            app.render_pinned_popups(ui.ctx(), &definitions, &usages, &mut None);
+        });
+        output.textures_delta.clear();
+        let popup = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
+        assert!(popup["geometry"].is_object());
+        assert_eq!(popup["pinned"], pinned);
+        assert_eq!(popup["results"]["total"], 2);
+        assert_eq!(popup["results"]["items"][0]["segment_index"], 1);
+        assert_eq!(popup["results"]["items"][1]["segment_index"], 2);
+        let popup = execute(&mut app, &ctx, "inspect", json!({"handle":references}));
+        assert!(popup["geometry"].is_object());
+        assert_eq!(popup["pinned"], false);
+        assert_eq!(popup["results"]["total"], 4);
+        assert_eq!(popup["results"]["items"][0]["text"], "cat runs");
+        assert_eq!(popup["results"]["items"][1]["text"], "cat animal");
+        assert_eq!(popup["results"]["items"][2]["text"], "cat pet");
+        assert_eq!(popup["results"]["items"][3]["text"], "dog sees cat");
+    }
+}
+
+#[test]
 fn all_direct_popup_kinds_support_inspection() {
     let (mut app, ctx, _) = app();
     for args in [
@@ -776,5 +823,8 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
     );
     assert_eq!(inspected["kind"], "references");
     assert_eq!(inspected["target"]["word"], "cat");
-    assert_eq!(app.reference_popup.as_deref(), Some("cat"));
+    assert_eq!(
+        app.reference_popup.as_ref().expect("reference popup").word,
+        "cat"
+    );
 }

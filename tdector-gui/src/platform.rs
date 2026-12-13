@@ -45,7 +45,7 @@ pub struct FileIO;
 
 impl FileIO {
     pub async fn pick_file(filter_name: &str, extensions: &[&str]) -> AppResult<FileResult> {
-        let mut dialog = AsyncFileDialog::new();
+        let mut dialog = AsyncFileDialog::new().set_title(format!("Select {filter_name} file"));
         if !extensions.is_empty() {
             dialog = dialog.add_filter(filter_name, extensions);
         }

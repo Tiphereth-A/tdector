@@ -1,6 +1,6 @@
 //! Window identities and pending presentation requests. Drafts remain in typed UI state.
 use super::protocol::ControlError;
-use crate::enums::{CommentTarget, DictionaryPopupType, PinnedPopup};
+use crate::enums::{CommentTarget, PinnedPopup};
 use crate::ui::states::state::DecryptionApp;
 use eframe::egui;
 use serde::Serialize;
@@ -178,11 +178,11 @@ impl DecryptionApp {
             self.control_data.pending = None;
         }
         let mut live = vec![];
-        if let Some(word) = &self.definition_popup {
-            live.push(("definition", json!({"word":word}), None, true));
+        if let Some(popup) = &self.definition_popup {
+            live.push(("definition", json!({"word":popup.word}), None, true));
         }
-        if let Some(word) = &self.reference_popup {
-            live.push(("references", json!({"word":word}), None, true));
+        if let Some(popup) = &self.reference_popup {
+            live.push(("references", json!({"word":popup.word}), None, true));
         }
         if let Some((segment, _)) = &self.similar_popup {
             live.push(("similar-segments", json!({"segment":segment}), None, true));
@@ -258,16 +258,12 @@ impl DecryptionApp {
         }
         for popup in &self.pinned_popups {
             match popup {
-                PinnedPopup::Dictionary(word, mode, id, _) => live.push((
-                    if *mode == DictionaryPopupType::Definition {
-                        "definition"
-                    } else {
-                        "references"
-                    },
-                    json!({"word":word}),
-                    Some(*id),
-                    true,
-                )),
+                PinnedPopup::Definition(popup, id) => {
+                    live.push(("definition", json!({"word":popup.word}), Some(*id), true));
+                }
+                PinnedPopup::Reference(popup, id) => {
+                    live.push(("references", json!({"word":popup.word}), Some(*id), true));
+                }
                 PinnedPopup::Similar(segment, _, id, _) => live.push((
                     "similar-segments",
                     json!({"segment":segment}),

@@ -78,7 +78,7 @@ impl DecryptionApp {
                 .open(&mut open)
                 .show(ctx, |ui| {
                     ui.heading("Tokenization Strategy");
-                    ui.label("How should the text be split?");
+                    ui.label("The first token of each dictionary line is its headword.");
                     ui.label("Select the tokenization strategy based on the language script.");
                     ui.add_space(8.0);
 
@@ -114,7 +114,7 @@ impl DecryptionApp {
             if !open {
                 self.pending_import = None;
             } else if let Some(use_whitespace) = choice {
-                if let Some((content, name)) = self.pending_import.take() {
+                if let Some(data) = self.pending_import.take() {
                     // Create the tokenization rule to use for import
                     let rule = if use_whitespace {
                         tdector_eval::TokenizationRule::default_whitespace()
@@ -122,14 +122,14 @@ impl DecryptionApp {
                         tdector_eval::TokenizationRule::default_character()
                     };
 
-                    if !self.import_text(&content, &name, &rule, ctx) {
-                        self.pending_import = Some((content, name));
+                    if !self.import_files(&data, &rule, ctx) {
+                        self.pending_import = Some(data);
                     }
                 }
-            } else if use_custom && let Some((content, name)) = self.pending_import.take() {
+            } else if use_custom && let Some(import_data) = self.pending_import.take() {
                 self.custom_tokenization_popup =
                     Some(crate::ui::states::state::CustomTokenizationDialog {
-                        import_data: (content, name),
+                        import_data,
                         command: r#"fn tokenize(line) {
     let tokens = [];
     // Add your tokenization logic here

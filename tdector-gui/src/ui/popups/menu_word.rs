@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use crate::enums::{DictionaryPopupType, PopupRequest};
+use crate::enums::PopupRequest;
 use crate::ui::states::state::{DecryptionApp, RemoveFormationRuleDialog, WordFormationDialog};
 
 impl DecryptionApp {
@@ -36,10 +36,7 @@ impl DecryptionApp {
                         .add(egui::Button::new("Show Definition").frame(false))
                         .clicked()
                     {
-                        *popup_request = Some(PopupRequest::Dictionary(
-                            word.clone(),
-                            DictionaryPopupType::Definition,
-                        ));
+                        *popup_request = Some(PopupRequest::Definition(word.clone()));
                         should_close = true;
                     }
 
@@ -47,10 +44,7 @@ impl DecryptionApp {
                         .add(egui::Button::new("Show References").frame(false))
                         .clicked()
                     {
-                        *popup_request = Some(PopupRequest::Dictionary(
-                            word.clone(),
-                            DictionaryPopupType::Reference,
-                        ));
+                        *popup_request = Some(PopupRequest::Reference(word.clone()));
                         should_close = true;
                     }
 

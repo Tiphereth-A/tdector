@@ -2,10 +2,9 @@ use tdector_app::LookupIndex;
 
 use eframe::egui;
 
-use crate::consts::ui::{
-    POPUP_DEFINITION_HEIGHT, POPUP_REFERENCE_HEIGHT, POPUP_SIMILAR_HEIGHT, POPUP_WIDTH,
-};
-use crate::enums::{DictionaryPopupType, PinnedPopup, PopupRequest};
+use super::lookup::PopupAction;
+use crate::consts::ui::{POPUP_SIMILAR_HEIGHT, POPUP_WIDTH};
+use crate::enums::{PinnedPopup, PopupRequest};
 use crate::ui::states::state::DecryptionApp;
 
 impl DecryptionApp {
@@ -21,35 +20,17 @@ impl DecryptionApp {
         for (i, popup) in self.pinned_popups.iter().enumerate() {
             let mut open = true;
             match popup {
-                PinnedPopup::Dictionary(word, mode, id, title) => {
-                    let height = match mode {
-                        DictionaryPopupType::Definition => POPUP_DEFINITION_HEIGHT,
-                        DictionaryPopupType::Reference => POPUP_REFERENCE_HEIGHT,
-                    };
-                    self.popup_window(
-                        if *mode == DictionaryPopupType::Definition {
-                            "definition"
-                        } else {
-                            "references"
-                        },
-                        Some(*id),
-                        title.as_str(),
-                    )
-                    .id(egui::Id::unique(id))
-                    .open(&mut open)
-                    .default_width(POPUP_WIDTH)
-                    .default_height(height)
-                    .show(ctx, |ui| {
-                        self.render_dictionary_content(
-                            ui,
-                            word.as_str(),
-                            *mode,
-                            headword_lookup,
-                            usage_lookup,
-                            popup_request,
-                            Some(*id),
-                        );
-                    });
+                PinnedPopup::Definition(popup, id) => {
+                    open = !matches!(
+                        popup.show(self, ctx, headword_lookup, Some(*id), popup_request),
+                        PopupAction::Close
+                    );
+                }
+                PinnedPopup::Reference(popup, id) => {
+                    open = !matches!(
+                        popup.show(self, ctx, usage_lookup, Some(*id), popup_request),
+                        PopupAction::Close
+                    );
                 }
                 PinnedPopup::Similar(_target_idx, similar_indices, id, title) => {
                     self.popup_window("similar-segments", Some(*id), title.as_str())

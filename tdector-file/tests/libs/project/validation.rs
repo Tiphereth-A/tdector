@@ -5,6 +5,7 @@ use tdector_file::project::{convert_to_saved_project, load_project_from_json};
 fn project_json() -> Value {
     json!({
         "version": 2,
+        "dictionary": [],
         "project_name": "Plural forms",
         "formation": [{
             "description": "Plural",
@@ -17,6 +18,23 @@ fn project_json() -> Value {
         },
         "sentences": [{"words": [0, -1], "meaning": "translation", "comment": "sentence note"}]
     })
+}
+
+#[test]
+fn dictionary_roundtrips_signed_references_and_notes() {
+    let mut value = project_json();
+    value["dictionary"] = json!([{"keywork": -1, "items": [
+        {"words":[0,-1],"meaning":"first","comment":"note"},
+        {"words":[],"meaning":"second","comment":""}
+    ]}]);
+    let project = load_project_from_json(value.clone()).unwrap();
+    assert_eq!(project.dictionary_start, Some(1));
+    assert_eq!(
+        serde_json::to_value(convert_to_saved_project(&project).unwrap()).unwrap(),
+        value
+    );
+    value["dictionary"][0]["keywork"] = json!(i64::MIN);
+    assert!(load_project_from_json(value).is_err());
 }
 
 #[test]

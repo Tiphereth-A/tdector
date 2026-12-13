@@ -1,11 +1,13 @@
 pub(crate) mod comments;
 pub(crate) mod coordinator;
 pub(crate) mod custom_tokenization;
-pub(crate) mod dictionary;
+pub(crate) mod definition;
 pub(crate) mod formatting_chain;
+mod lookup;
 pub(crate) mod menu_sentence;
 pub(crate) mod menu_word;
 pub(crate) mod pinned;
+pub(crate) mod reference;
 pub(crate) mod remove_formation_rule;
 pub(crate) mod similar_sentence;
 pub(crate) mod similar_token;

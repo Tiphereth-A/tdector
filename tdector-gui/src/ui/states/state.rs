@@ -5,11 +5,19 @@ use std::sync::{Arc, Mutex};
 use eframe::egui;
 
 use crate::enums::{AppAction, CommentTarget, FormationType, PinnedPopup, SortMode};
+use crate::ui::{DefinitionPopup, ReferencePopup};
 use tdector_app::{SaveToken, Session};
 use tdector_eval::AppError;
 
 type AsyncFileResult<T> = Arc<Mutex<Option<Result<T, AppError>>>>;
-type PendingTextFile = AsyncFileResult<(u64, String, String)>;
+type PendingTextFile = AsyncFileResult<(u64, ImportData)>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportData {
+    pub content: String,
+    pub name: String,
+    pub dictionary: String,
+}
 type PendingProjectFile = AsyncFileResult<(u64, String, String, Option<String>)>;
 type PendingFontFile = AsyncFileResult<(Vec<u8>, String)>;
 type PendingSaveResult = AsyncFileResult<(SaveToken, Option<String>)>;
@@ -93,8 +101,7 @@ pub struct UpdateSentenceCommentDialog {
 /// Dialog for creating a custom tokenization rule during import
 #[derive(Debug, Clone)]
 pub struct CustomTokenizationDialog {
-    /// Pending import data (content, name)
-    pub import_data: (String, String),
+    pub import_data: ImportData,
     /// Rhai script implementing the tokenization logic
     pub command: String,
     /// Test text to preview the rule's effect
@@ -123,8 +130,7 @@ pub struct DecryptionApp {
     pub(crate) current_page: usize,
     /// Number of segments per page
     pub(crate) page_size: usize,
-    /// Pending text content to import (text content, tokenization flag)
-    pub(crate) pending_import: Option<(String, String)>,
+    pub(crate) pending_import: Option<ImportData>,
     /// Result of async text file load operation
     pub(crate) pending_text_file: PendingTextFile,
     /// Result of async project file load operation
@@ -143,10 +149,8 @@ pub struct DecryptionApp {
     /// Pending confirmation dialog with question and action to confirm
     pub(crate) confirmation: Option<(String, AppAction)>,
 
-    /// Currently open definition popup word
-    pub(crate) definition_popup: Option<String>,
-    /// Currently open reference popup word
-    pub(crate) reference_popup: Option<String>,
+    pub(crate) definition_popup: Option<DefinitionPopup>,
+    pub(crate) reference_popup: Option<ReferencePopup>,
     /// Currently open similarity search popup
     pub(crate) similar_popup: Option<(usize, Vec<(usize, f64)>)>,
     /// Currently open similar tokens popup

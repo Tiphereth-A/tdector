@@ -322,6 +322,7 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
         }
         Command::Import {
             input,
+            dictionary,
             name,
             tokenizer,
             ..
@@ -338,7 +339,17 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                         .unwrap_or_else(|| "Untitled".into())
                 }
             });
-            session.import_text(&read_string(input)?, &name, &tokenization(tokenizer)?)?;
+            let dictionary = dictionary
+                .as_deref()
+                .map(read_string)
+                .transpose()?
+                .unwrap_or_default();
+            session.import_texts(
+                &read_string(input)?,
+                &dictionary,
+                &name,
+                &tokenization(tokenizer)?,
+            )?;
             json!({"changed": true, "project_name": name, "segment_count": session.project().segments.len()})
         }
         Command::Batch { file, .. } => {
@@ -420,6 +431,17 @@ fn validate_paths(cli: &Cli) -> Result<()> {
         None
     };
     if let Some(output) = output.filter(|path| !is_stdin(path)) {
+        if let Command::Import {
+            dictionary: Some(path),
+            ..
+        } = &cli.command
+            && !is_stdin(path)
+            && io::same_file(path, output)?
+        {
+            return Err(Failure::syntax(
+                "Output refers to the dictionary input file",
+            ));
+        }
         // A fresh import's text file is also an input and must never be overwritten.
         let input = cli.project.as_deref().or(match &cli.command {
             Command::Import { input, .. } => Some(input.as_path()),

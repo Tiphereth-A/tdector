@@ -8,8 +8,9 @@ use tdector_app::{Command, PreparedLoad};
 use tdector_eval::TokenizationRule;
 
 use super::protocol::{ControlError, Result};
-use crate::enums::{AppAction, DictionaryPopupType, PinnedPopup};
+use crate::enums::{AppAction, PinnedPopup};
 use crate::ui::states::state::*;
+use crate::ui::{DefinitionPopup, ReferencePopup};
 
 #[path = "bindings.rs"]
 mod bindings;
@@ -351,30 +352,15 @@ impl DecryptionApp {
                     id,
                     format!("📌 Similar to [{}]", s + 1),
                 ),
-                _ => PinnedPopup::Dictionary(
-                    word.clone(),
-                    if kind == "definition" {
-                        DictionaryPopupType::Definition
-                    } else {
-                        DictionaryPopupType::Reference
-                    },
-                    id,
-                    crate::ui::popup_utils::create_pinned_title_string(
-                        if kind == "definition" {
-                            "📌 Definition: "
-                        } else {
-                            "📌 References: "
-                        },
-                        &word,
-                        self.custom_font_name.is_some(),
-                    ),
-                ),
+                "definition" => PinnedPopup::Definition(DefinitionPopup { word }, id),
+                "references" => PinnedPopup::Reference(ReferencePopup { word }, id),
+                _ => return Err(invalid("This window cannot be pinned")),
             };
             self.pinned_popups.push(popup);
         } else {
             match kind {
-                "definition" => self.definition_popup = Some(word),
-                "references" => self.reference_popup = Some(word),
+                "definition" => self.definition_popup = Some(DefinitionPopup { word }),
+                "references" => self.reference_popup = Some(ReferencePopup { word }),
                 "similar-segments" => self.compute_similar_segments(s),
                 "similar-tokens" => {
                     self.similar_tokens_popup =
@@ -492,7 +478,9 @@ impl DecryptionApp {
         }
         if let Some(id) = window.pinned {
             self.pinned_popups.retain(|p| match p {
-                PinnedPopup::Dictionary(_, _, p, _) | PinnedPopup::Similar(_, _, p, _) => *p != id,
+                PinnedPopup::Definition(_, pin)
+                | PinnedPopup::Reference(_, pin)
+                | PinnedPopup::Similar(_, _, pin, _) => *pin != id,
             });
         } else {
             match window.kind.as_str() {
@@ -615,7 +603,11 @@ impl DecryptionApp {
                 Ok(json!({"loaded":true,"generation":self.control_windows.borrow().generation}))
             }
             PendingOperation::Import { content, name } => {
-                self.pending_import = Some((content, name));
+                self.pending_import = Some(crate::ui::states::state::ImportData {
+                    content,
+                    name,
+                    dictionary: String::new(),
+                });
                 self.sync_control_windows();
                 Ok(
                     json!({"handle":self.control_windows.borrow().find("import-options",None).map(|w| w.handle.clone()),"kind":"import-options"}),

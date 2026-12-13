@@ -103,7 +103,15 @@ pub fn render_segment(
 ) -> UiAction {
     let mut action = UiAction::None;
     ui.group(|ui| {
-        let title = egui::RichText::new(format!("[{seg_num}]")).weak();
+        let title = if project
+            .dictionary_start
+            .is_some_and(|start| seg_num > start)
+        {
+            format!("[{seg_num}] Dictionary")
+        } else {
+            format!("[{seg_num}]")
+        };
+        let title = egui::RichText::new(title).weak();
         let mut title_resp = ui.add(egui::Label::new(title).sense(egui::Sense::click()));
 
         if !segment.comment.is_empty() {

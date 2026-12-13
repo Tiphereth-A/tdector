@@ -300,7 +300,7 @@ impl DecryptionApp {
                 add(
                     "name",
                     "text",
-                    json!(self.pending_import.as_ref().map(|(_, n)| n)),
+                    json!(self.pending_import.as_ref().map(|data| &data.name)),
                     "read-only",
                     Value::Null,
                 );
@@ -374,7 +374,7 @@ impl DecryptionApp {
                 results = self.control_query(Query::Lookup {
                     word,
                     kind: if window.kind == "definition" {
-                        api::LookupKind::Headword
+                        api::LookupKind::Definition
                     } else {
                         api::LookupKind::Usage
                     },
@@ -824,14 +824,14 @@ impl DecryptionApp {
                 self.execute_action(action, ctx);
             }
             "import-options" => {
-                let (content, name) = self
+                let import_data = self
                     .pending_import
                     .clone()
                     .ok_or_else(|| invalid("Closed import"))?;
                 if requested == "custom-script" {
                     self.pending_import = None;
                     self.custom_tokenization_popup = Some(CustomTokenizationDialog {
-                        import_data: (content, name),
+                        import_data,
                         command: "fn tokenize(line) { line.split(\" \") }".into(),
                         test_text: String::new(),
                         preview: Vec::new(),
@@ -846,7 +846,7 @@ impl DecryptionApp {
                 } else {
                     TokenizationRule::default_character()
                 };
-                if !self.import_text(&content, &name, &rule, ctx) {
+                if !self.import_files(&import_data, &rule, ctx) {
                     return Err(invalid(self.error_message.clone().unwrap_or_default()));
                 }
             }
@@ -868,7 +868,7 @@ impl DecryptionApp {
                     }
                     return Ok(json!({"handle":handle,"preview":preview}));
                 }
-                if !self.import_text(&d.import_data.0, &d.import_data.1, &rule, ctx) {
+                if !self.import_files(&d.import_data, &rule, ctx) {
                     return Err(failure(
                         "script_error",
                         self.error_message.clone().unwrap_or_default(),
@@ -880,34 +880,19 @@ impl DecryptionApp {
                 let id = self.next_popup_id;
                 self.next_popup_id += 1;
                 match kind {
-                    "definition" | "references" => {
-                        let word = inspected["target"]["word"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_owned();
-                        self.pinned_popups.push(PinnedPopup::Dictionary(
-                            word.clone(),
-                            if kind == "definition" {
-                                DictionaryPopupType::Definition
-                            } else {
-                                DictionaryPopupType::Reference
-                            },
-                            id,
-                            crate::ui::popup_utils::create_pinned_title_string(
-                                if kind == "definition" {
-                                    "📌 Definition: "
-                                } else {
-                                    "📌 References: "
-                                },
-                                &word,
-                                self.custom_font_name.is_some(),
-                            ),
-                        ));
-                        if kind == "definition" {
-                            self.definition_popup = None;
-                        } else {
-                            self.reference_popup = None;
-                        }
+                    "definition" => {
+                        let popup = self
+                            .definition_popup
+                            .take()
+                            .ok_or_else(|| invalid("Closed definition window"))?;
+                        self.pinned_popups.push(PinnedPopup::Definition(popup, id));
+                    }
+                    "references" => {
+                        let popup = self
+                            .reference_popup
+                            .take()
+                            .ok_or_else(|| invalid("Closed references window"))?;
+                        self.pinned_popups.push(PinnedPopup::Reference(popup, id));
                     }
                     _ => {
                         let (s, scores) = self
