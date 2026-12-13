@@ -4,10 +4,7 @@ use tdector_app::{Command, annotate_token};
 use eframe::egui;
 
 use crate::consts::{
-    colors::{
-        FONT_DARK, FONT_LIGHT, GLOSSBOX, GLOSSBOX_BYFORMATION, HIGHLIGHT_BG, HIGHLIGHT_FG,
-        SENTENCEBOX,
-    },
+    colors::{FONT_DARK, FONT_LIGHT, GLOSSBOX, GLOSSBOX_BYFORMATION, SENTENCEBOX},
     ui::{
         BOX_STROKE_WIDTH, GLOSS_BOX_EXTRA_WIDTH, GLOSS_BOX_INNER_MARGIN, GLOSS_BOX_LAYOUT_EXTRA,
         GLOSS_BOX_MIN_WIDTH, GLOSS_BOX_ROUNDING, GLOSS_FONT_SIZE, SEGMENT_SPACING_X,
@@ -17,7 +14,7 @@ use crate::consts::{
     },
 };
 use crate::enums::UiAction;
-use crate::ui::highlight::create_highlighted_layout;
+use crate::ui::highlight::render_token_label;
 use tdector_core::libs::{Project, Segment, Token};
 
 pub fn render_clickable_tokens(
@@ -45,7 +42,6 @@ pub fn render_clickable_tokens(
         ui.spacing_mut().item_spacing.x = TOKEN_SPACING_X;
         ui.spacing_mut().item_spacing.y = TOKEN_SPACING_Y;
         for (word_idx, token) in tokens.iter().enumerate() {
-            let is_highlighted = highlight_token.is_some_and(|h| h == token.original);
             let text = &token.original;
 
             let annotation = annotate_token(project, token);
@@ -72,21 +68,13 @@ pub fn render_clickable_tokens(
                     gloss_resp.on_hover_text(comment);
                 }
 
-                let label = if is_highlighted {
-                    egui::RichText::new(text)
-                        .family(font_family.clone())
-                        .size(TOKEN_FONT_SIZE)
-                        .strong()
-                        .background_color(HIGHLIGHT_BG)
-                        .color(HIGHLIGHT_FG)
-                } else {
-                    egui::RichText::new(text)
-                        .family(font_family.clone())
-                        .size(TOKEN_FONT_SIZE)
-                        .color(text_color)
-                };
-
-                let mut resp = ui.add(egui::Label::new(label).extend().sense(egui::Sense::click()));
+                let mut resp = render_token_label(
+                    ui,
+                    text,
+                    highlight_token.filter(|word| *word == text),
+                    egui::FontId::new(TOKEN_FONT_SIZE, font_family.clone()),
+                    text_color,
+                );
 
                 if !comment.is_empty() {
                     resp = resp.on_hover_text(comment);
@@ -163,10 +151,7 @@ pub fn render_segment(
 
         ui.add_space(SEGMENT_VERTICAL_SPACING);
 
-        let editbox_highlight = None;
-        if let Some(translation) =
-            render_translation_box(ui, segment, seg_num - 1, editbox_highlight)
-        {
+        if let Some(translation) = render_translation_box(ui, segment, seg_num - 1) {
             commands.push(Command::SetTranslation {
                 segment: seg_num - 1,
                 translation,
@@ -296,9 +281,8 @@ fn render_token_column(
                     }
                 });
 
-            let layout_job =
-                create_highlighted_layout(&token.original, highlight, token_font_id, text_color);
-            let mut label_resp = ui.add(egui::Label::new(layout_job).sense(egui::Sense::click()));
+            let mut label_resp =
+                render_token_label(ui, &token.original, highlight, token_font_id, text_color);
 
             if !comment.is_empty() {
                 label_resp = label_resp.on_hover_text(comment);
@@ -318,7 +302,6 @@ fn render_translation_box(
     ui: &mut egui::Ui,
     segment: &Segment,
     segment_idx: usize,
-    highlight: Option<&str>,
 ) -> Option<String> {
     let mut translation = segment.translation.clone();
     let changed = egui::Frame::NONE
@@ -332,12 +315,9 @@ fn render_translation_box(
                 FONT_LIGHT
             };
             let mut layouter = |ui: &egui::Ui, string: &dyn egui::TextBuffer, wrap_width: f32| {
-                let string = string.as_str();
                 let font_id = egui::TextStyle::Body.resolve(ui.style());
-                let mut layout_job =
-                    create_highlighted_layout(string, highlight, font_id, text_color);
-                layout_job.wrap.max_width = wrap_width;
-                ui.painter().layout_job(layout_job)
+                ui.painter()
+                    .layout(string.as_str().to_owned(), font_id, text_color, wrap_width)
             };
 
             ui.add(
@@ -355,4 +335,54 @@ fn render_translation_box(
         })
         .inner;
     changed.then_some(translation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::consts::colors::{HIGHLIGHT_BG, HIGHLIGHT_FG};
+
+    #[test]
+    fn reference_highlight_covers_the_word_under_a_centered_mark() {
+        let ctx = egui::Context::default();
+        crate::platform::register_custom_font(
+            &ctx,
+            include_bytes!("../../../sample/epigraph.otf").to_vec(),
+        );
+        // Epigraph's plural “god” ends in a zero-advance mark centered over two glyphs.
+        let word = "\u{f000a}\u{f0015}\u{f0001}";
+        let token = Token {
+            original: word.into(),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            render_clickable_tokens(
+                ui,
+                std::slice::from_ref(&token),
+                &Project::default(),
+                Some(word),
+                true,
+            );
+        });
+        output.textures_delta.clear();
+
+        let mut background = egui::Rect::NOTHING;
+        let mut glyphs = egui::Rect::NOTHING;
+        for shape in ctx.tessellate(output.shapes, output.pixels_per_point) {
+            if let egui::epaint::Primitive::Mesh(mesh) = shape.primitive {
+                for vertex in mesh.vertices {
+                    if vertex.color == HIGHLIGHT_BG {
+                        background.extend_with(vertex.pos);
+                    } else if vertex.color == HIGHLIGHT_FG {
+                        glyphs.extend_with(vertex.pos);
+                    }
+                }
+            }
+        }
+        assert!(glyphs.is_positive());
+        assert!(
+            background.contains_rect(glyphs),
+            "{background:?} vs {glyphs:?}"
+        );
+    }
 }

@@ -1,76 +1,150 @@
+use std::ops::Range;
+use std::sync::Arc;
+
 use eframe::egui;
 
 use crate::consts::colors::{HIGHLIGHT_BG, HIGHLIGHT_FG};
 
-#[must_use]
-pub fn create_highlighted_layout(
+mod clusters;
+#[cfg(test)]
+mod script_tests;
+
+pub(super) fn render_token_label(
+    ui: &mut egui::Ui,
     text: &str,
     query: Option<&str>,
     font_id: egui::FontId,
     text_color: egui::Color32,
-) -> egui::text::LayoutJob {
-    let mut job = egui::text::LayoutJob::default();
-
-    let base_format = egui::TextFormat {
-        font_id: font_id.clone(),
-        color: text_color,
-        ..Default::default()
-    };
-
-    let query = match query {
-        Some(q) if !q.is_empty() => q,
-        _ => {
-            job.append(text, 0.0, base_format);
-            return job;
+) -> egui::Response {
+    // Shape the entire word together. Splitting at a match boundary can move
+    // contextual marks, and a final mark can sit well before the word's end.
+    let query = query.filter(|q| !q.is_empty());
+    let whole_word = query == Some(text);
+    let color = if whole_word { HIGHLIGHT_FG } else { text_color };
+    let job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font_id, color);
+    let mut galley = ui.painter().layout_job(job);
+    let mut backgrounds = Vec::new();
+    let mut add_background = |rect| backgrounds.push((ui.painter().add(egui::Shape::Noop), rect));
+    if whole_word {
+        add_background(galley.rect.union(galley.mesh_bounds));
+    } else if let Some(query) = query {
+        let matches = match_ranges(text, query);
+        for range in clusters::visual_ranges(ui, &galley, &matches) {
+            if let Some(rect) = highlight_glyphs(&mut galley, range) {
+                add_background(rect);
+            }
         }
-    };
+    }
 
-    let highlight_format = egui::TextFormat {
-        background: HIGHLIGHT_BG,
-        color: HIGHLIGHT_FG,
-        font_id: font_id.clone(),
-        ..Default::default()
-    };
+    let response = ui.add(egui::Label::new(galley).sense(egui::Sense::click()));
+    for (index, rect) in backgrounds {
+        let rect = rect.translate(response.rect.min.to_vec2()).expand(1.0);
+        ui.painter()
+            .set(index, egui::Shape::rect_filled(rect, 0.0, HIGHLIGHT_BG));
+    }
+    response
+}
 
-    let text_lower = text.to_lowercase();
-    let query_lower = query.to_lowercase();
-    let query_len = query.len();
+// Keep logical character offsets here. Case conversion can change both the
+// byte length and the number of characters in the original text.
+fn match_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
+    let lower = text.to_lowercase();
+    let query = query.to_lowercase();
+    let mut matches = lower.match_indices(&query).peekable();
+    if matches.peek().is_none() {
+        return Vec::new();
+    }
 
-    let mut last_end = 0;
-    let mut search_start = 0;
+    let mut offset = 0;
+    let ends: Vec<_> = text
+        .chars()
+        .map(|ch| {
+            offset += ch.to_lowercase().map(char::len_utf8).sum::<usize>();
+            offset
+        })
+        .collect();
+    matches
+        .map(|(start, matched)| {
+            let first = ends.partition_point(|&end| end <= start);
+            let last = ends.partition_point(|&end| end < start + matched.len());
+            first..last + 1
+        })
+        .collect()
+}
 
-    while let Some(match_pos) = text_lower[search_start..].find(&query_lower) {
-        let match_start = search_start + match_pos;
+fn highlight_glyphs(galley: &mut Arc<egui::Galley>, range: Range<usize>) -> Option<egui::Rect> {
+    let placed = Arc::make_mut(galley).rows.first_mut()?;
+    let row = Arc::make_mut(&mut placed.row);
+    let glyphs = row.glyphs.get(range.clone())?;
+    let start = glyphs.first()?.first_vertex as usize;
+    let end = row
+        .glyphs
+        .get(range.end)
+        .map_or(row.visuals.glyph_vertex_range.end, |g| {
+            g.first_vertex as usize
+        });
 
-        let match_byte_start = match_start;
-        let match_byte_end = match_start + query_len;
-
-        if !text.is_char_boundary(match_byte_start)
-            || !text.is_char_boundary(match_byte_end.min(text.len()))
-        {
-            search_start = match_start + 1;
-            continue;
+    // Include the advance of every base glyph and the ink of zero-width marks.
+    let mut rect = egui::Rect::NOTHING;
+    for glyph in glyphs {
+        if glyph.advance_width > 0.0 {
+            rect = rect.union(glyph.font_rect());
         }
+    }
+    for vertex in &mut row.visuals.mesh.vertices[start..end] {
+        vertex.color = HIGHLIGHT_FG;
+        rect.extend_with(vertex.pos);
+    }
+    rect.is_positive()
+        .then(|| rect.translate(placed.pos.to_vec2()))
+}
 
-        let actual_match_end = match_byte_end.min(text.len());
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-        if match_byte_start > last_end {
-            job.append(&text[last_end..match_byte_start], 0.0, base_format.clone());
-        }
+    #[test]
+    fn matches_use_original_character_positions_after_lowercasing() {
+        assert_eq!(match_ranges("İxKx", "X"), [1..2, 3..4]);
+        assert_eq!(match_ranges("kK", "K"), [0..1, 1..2]);
+    }
 
-        job.append(
-            &text[match_byte_start..actual_match_end],
-            0.0,
-            highlight_format.clone(),
+    #[test]
+    fn partial_highlight_keeps_the_mark_centered_over_the_word() {
+        let ctx = egui::Context::default();
+        crate::platform::register_custom_font(
+            &ctx,
+            include_bytes!("../../../sample/epigraph.otf").to_vec(),
         );
-
-        last_end = actual_match_end;
-        search_start = actual_match_end;
+        let render = |query| {
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                render_token_label(
+                    ui,
+                    "\u{f000a}\u{f0015}\u{f0001}",
+                    query,
+                    egui::FontId::new(20.0, egui::FontFamily::Name("SentenceFont".into())),
+                    egui::Color32::WHITE,
+                );
+            });
+            output.textures_delta.clear();
+            let mut positions = Vec::new();
+            let mut background = egui::Rect::NOTHING;
+            for clipped in output.shapes {
+                match clipped.shape {
+                    egui::Shape::Text(text) => {
+                        positions.extend(text.galley.rows[0].glyphs.iter().map(|g| g.pos));
+                    }
+                    egui::Shape::Rect(rect) if rect.fill == HIGHLIGHT_BG => background = rect.rect,
+                    _ => {}
+                }
+            }
+            (positions, background)
+        };
+        let (plain, _) = render(None);
+        let (filtered, background) = render(Some("\u{f000a}"));
+        assert_eq!(plain.len(), 3);
+        assert_eq!(plain, filtered);
+        assert!(background.is_positive());
+        assert!((background.width() - (plain[1].x - plain[0].x)).abs() <= 3.0);
     }
-
-    if last_end < text.len() {
-        job.append(&text[last_end..], 0.0, base_format);
-    }
-
-    job
 }
