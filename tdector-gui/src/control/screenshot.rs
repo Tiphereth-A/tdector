@@ -103,12 +103,12 @@ impl ScreenshotCapture {
     }
 }
 fn save_png(image: &egui::ColorImage, output: &std::path::Path, overwrite: bool) -> Result<Value> {
-    let width = u32::try_from(image.size[0])
+    let width = u32::try_from(image.width())
         .map_err(|_| ControlError::invalid("Screenshot width is too large"))?;
-    let height = u32::try_from(image.size[1])
+    let height = u32::try_from(image.height())
         .map_err(|_| ControlError::invalid("Screenshot height is too large"))?;
     let rgba = image
-        .pixels
+        .pixels()
         .iter()
         .flat_map(|pixel| pixel.to_srgba_unmultiplied())
         .collect::<Vec<_>>();
