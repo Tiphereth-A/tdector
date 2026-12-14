@@ -94,14 +94,19 @@ cargo build --locked --release -p tdector-cli
 cargo run --locked --release -p tdector-cli -- --help
 ```
 
-The executable is `target/release/tdector` (`tdector.exe` on Windows). The following examples assume it is on your `PATH`:
+The executable is `target/release/tdector` (`tdector.exe` on Windows). The following examples assume it is on your `PATH`.
+
+To import a dictionary, select the sentences TXT first and the dictionary TXT second in the GUI, or use the import command below. The first token on each dictionary line is the keyword. Repeating it adds another meaning to the same entry. JSON stores one vocabulary reference in `dictionary[].keyword` and the remaining tokens of each line in a separate `items[].words` array.
+
+The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences.
 
 ```bash
-tdector import sample/epigraph.txt --name Example -o project.json
+tdector import sample/ginger.txt --dictionary sample/ginger-dict.txt --name Example -o project.json
 tdector -p project.json info --json
 tdector -p project.json segment list --limit 10
-tdector -p project.json segment translate 0 --text "A translated segment" --in-place
-tdector -p project.json comment set --segment 0 --text "Review this passage" --dry-run --json
+tdector -p project.json segment show --segment D1 --json
+tdector -p project.json segment translate --segment 1 --text "A translated segment" --in-place
+tdector -p project.json comment set --segment 1 --text "Review this passage" --dry-run --json
 tdector -p project.json export typst -o project.typ
 tdector -p project.json batch edits.json --in-place --json
 ```
@@ -120,7 +125,9 @@ For the batch example, `edits.json` contains a versioned list of commands:
 
 Project queries require an explicit `--project` path. Every edit requires exactly one of `--output FILE`, `--in-place`, or `--dry-run`. Existing separate output files require `--overwrite`; editing the input file requires `--in-place`. Saves stage a complete result beside the destination before atomic replacement, and a failed batch leaves the destination unchanged. An in-place save rejects changes observed in the source since it was loaded; it assumes one writer per project.
 
-Use `--project -` for project JSON on stdin, or `--output -` for a saved project on stdout. Only one input can consume stdin. `--json` produces a versioned report and cannot be combined with a project or export artifact on stdout. Text inputs use UTF-8 and accept one leading BOM. Segment, token, and rule indices are zero-based; the GUI displays segment numbers starting at one.
+Use `--segment ID` for every row command. Copy the ID inside the brackets in the GUI, so `--segment 1` selects `[1]` and `--segment D1` selects `[D1]`. Each dictionary meaning has its own ID. List and lookup results include `segment_id` for reuse with this flag. Token and rule indices stay zero-based. In a dictionary item, `--token 0` selects the keyword.
+
+Use `--project -` for project JSON on stdin, or `--output -` for a saved project on stdout. Only one input can consume stdin. `--json` produces a versioned report and cannot be combined with a project or export artifact on stdout. Text inputs use UTF-8 and accept one leading BOM.
 
 See [the CLI reference](docs/cli-design.md) for all commands, batch request schemas, script behavior, exit codes, and persistence guarantees.
 

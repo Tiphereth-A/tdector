@@ -52,8 +52,8 @@ impl DecryptionApp {
             return;
         };
         ui.horizontal(|ui| {
-            let mut label =
-                ui.add(egui::Label::new(format!("[{}]", index + 1)).sense(egui::Sense::click()));
+            let title = self.session.project().segment_label(index);
+            let mut label = ui.add(egui::Label::new(title).sense(egui::Sense::click()));
             if !segment.comment.is_empty() {
                 label = label.on_hover_text(&segment.comment);
             }

@@ -22,11 +22,11 @@ py -3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdec
 
 Use `python` instead of `py -3` if that is how Python is installed. If the GUI-enabled `tdector` is on `PATH`, omit `--tdector`. The generator locates sample files relative to its own location; a supplied executable path is relative to your current directory.
 
-The generator arranges each sample, captures its rendered framebuffer, and closes its GUI session. It overwrites the two PNG files only after both captures succeed; a failed capture leaves the existing images in place. The sample project files remain unchanged. The compositions use logical client sizes of 1280 × 960 for Epigraph and 1400 × 1000 for Ginger, so output pixel dimensions and font rendering vary with display DPI and platform. See the [GUI-control guide](../docs/gui-control.md#readme-reproduction) for display constraints and composition details.
+The generator arranges each sample, captures its rendered framebuffer, and closes its GUI session. It overwrites the two PNG files only after both captures succeed; a failed capture leaves the existing images in place. The sample project files remain unchanged. The compositions use logical client sizes of 1280 × 960 for Epigraph and 1520 × 1000 for Ginger, so output pixel dimensions and font rendering vary with display DPI and platform. See the [GUI-control guide](../docs/gui-control.md#readme-reproduction) for display constraints and composition details.
 
 ## Acknowledgments
 
-[ginger.txt](ginger.txt) and it's translation come from:
+[ginger.txt](ginger.txt), [ginger-dict.txt](ginger-dict.txt), and their translations come from:
 
 - https://discord.com/channels/1201585304964976820/1293941074464735262/1355309770264936549
 - https://discord.com/channels/1201585304964976820/1293941074464735262/1355308821056192802

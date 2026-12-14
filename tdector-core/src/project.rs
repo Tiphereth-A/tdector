@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::fmt;
+use std::num::NonZeroUsize;
+use std::str::FromStr;
 
 pub use tdector_eval::FormationRule;
 
@@ -55,4 +58,55 @@ pub struct Project {
 
     /// Word formation rules (Rhai scripts) for generating derived forms from base words
     pub formation_rules: Vec<FormationRule>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SegmentId {
+    Sentence(NonZeroUsize),
+    Dictionary(NonZeroUsize),
+}
+
+impl FromStr for SegmentId {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        const INVALID: &str = "Use a positive sentence number (1) or dictionary item ID (D1)";
+        let dictionary = value.strip_prefix('D');
+        let digits = dictionary.unwrap_or(value);
+        if !digits.bytes().all(|digit| digit.is_ascii_digit()) {
+            return Err(INVALID);
+        }
+        let number = digits.parse().map_err(|_| INVALID)?;
+        Ok(if dictionary.is_some() {
+            Self::Dictionary(number)
+        } else {
+            Self::Sentence(number)
+        })
+    }
+}
+
+impl fmt::Display for SegmentId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Sentence(number) => write!(formatter, "{number}"),
+            Self::Dictionary(number) => write!(formatter, "D{number}"),
+        }
+    }
+}
+
+impl Project {
+    pub fn dictionary_index(&self, segment_index: usize) -> Option<usize> {
+        segment_index.checked_sub(self.dictionary_start?)
+    }
+
+    pub fn segment_id(&self, segment_index: usize) -> SegmentId {
+        match self.dictionary_index(segment_index) {
+            Some(index) => SegmentId::Dictionary(NonZeroUsize::MIN.saturating_add(index)),
+            None => SegmentId::Sentence(NonZeroUsize::MIN.saturating_add(segment_index)),
+        }
+    }
+
+    pub fn segment_label(&self, segment_index: usize) -> String {
+        format!("[{}]", self.segment_id(segment_index))
+    }
 }

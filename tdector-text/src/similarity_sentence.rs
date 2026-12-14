@@ -15,17 +15,28 @@ impl SimilarityEngine {
 
         // Reconstruct document strings from token sequences
         let mut documents: Vec<String> = Vec::with_capacity(project.segments.len());
-        for seg in &project.segments {
-            let estimated_len = seg.tokens.iter().map(|t| t.original.len()).sum::<usize>()
-                + seg.tokens.len().saturating_sub(1);
+        for (index, segment) in project.segments.iter().enumerate() {
+            let tokens = if project.dictionary_index(index).is_some() {
+                segment.tokens.get(1..).unwrap_or_default()
+            } else {
+                &segment.tokens
+            };
+            let estimated_len = tokens
+                .iter()
+                .map(|token| token.original.len())
+                .sum::<usize>()
+                + tokens.len().saturating_sub(1);
             let mut doc = String::with_capacity(estimated_len);
-            for (idx, token) in seg.tokens.iter().enumerate() {
+            for (idx, token) in tokens.iter().enumerate() {
                 if idx > 0 {
                     doc.push(' ');
                 }
                 doc.push_str(&token.original);
             }
             documents.push(doc);
+        }
+        if documents.iter().all(String::is_empty) {
+            return Some(Array2::zeros((documents.len(), 0)));
         }
 
         // Create TF-IDF vectorizer with whitespace tokenization and L2 normalization
@@ -48,6 +59,9 @@ impl SimilarityEngine {
         }
 
         let target_vector = matrix.row(target_idx);
+        if target_vector.iter().all(|&weight| weight == 0.0) {
+            return Vec::new();
+        }
         let mut similarities = Vec::new();
 
         // Compute cosine similarity with all other segments

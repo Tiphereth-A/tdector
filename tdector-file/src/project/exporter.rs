@@ -222,10 +222,10 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV2> 
                     "Missing dictionary headword".into(),
                 ));
             }
-            let keywork = item.words.remove(0);
-            let index = *groups.entry(keywork).or_insert_with(|| {
+            let keyword = item.words.remove(0);
+            let index = *groups.entry(keyword).or_insert_with(|| {
                 dictionary.push(SavedDictionaryEntry {
-                    keywork,
+                    keyword,
                     items: Vec::new(),
                 });
                 dictionary.len() - 1

@@ -23,7 +23,7 @@ fn project_json() -> Value {
 #[test]
 fn dictionary_roundtrips_signed_references_and_notes() {
     let mut value = project_json();
-    value["dictionary"] = json!([{"keywork": -1, "items": [
+    value["dictionary"] = json!([{"keyword": -1, "items": [
         {"words":[0,-1],"meaning":"first","comment":"note"},
         {"words":[],"meaning":"second","comment":""}
     ]}]);
@@ -33,7 +33,7 @@ fn dictionary_roundtrips_signed_references_and_notes() {
         serde_json::to_value(convert_to_saved_project(&project).unwrap()).unwrap(),
         value
     );
-    value["dictionary"][0]["keywork"] = json!(i64::MIN);
+    value["dictionary"][0]["keyword"] = json!(i64::MIN);
     assert!(load_project_from_json(value).is_err());
 }
 

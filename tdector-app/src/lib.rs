@@ -14,6 +14,7 @@ use tdector_core::libs::cache::{CachedTfidf, LookupMap};
 use tdector_core::libs::filtering::FilterOperation;
 use tdector_core::libs::sorting::SortOperation;
 use tdector_core::libs::{Project, Token};
+pub use tdector_core::project::SegmentId;
 use tdector_eval::{AppError, FormationRule, FormationType, TokenizationRule};
 use tdector_text::similarity_sentence::SimilarityEngine;
 pub use tdector_text::similarity_token::SimilarToken;
@@ -229,6 +230,20 @@ impl Default for Session {
 impl Session {
     pub fn project(&self) -> &Project {
         &self.project
+    }
+
+    pub fn resolve_segment(&self, id: SegmentId) -> Result<usize> {
+        let total = self.project.segments.len();
+        let boundary = self.project.dictionary_start.unwrap_or(total);
+        match id {
+            SegmentId::Sentence(number) => (number.get() <= boundary)
+                .then_some(number.get() - 1)
+                .ok_or_else(|| invalid_index("sentence", number.get())),
+            SegmentId::Dictionary(number) => boundary
+                .checked_add(number.get() - 1)
+                .filter(|&segment| segment < total)
+                .ok_or_else(|| invalid_index("dictionary", number.get())),
+        }
     }
 
     /// Return the editable comment target and text for a token, without display fallback.
@@ -468,10 +483,7 @@ impl Session {
         let mut headwords: HashMap<String, Vec<usize>> = HashMap::new();
         let mut usages: HashMap<String, Vec<usize>> = HashMap::new();
         for (index, segment) in self.project.segments.iter().enumerate() {
-            if self
-                .project
-                .dictionary_start
-                .is_some_and(|start| index >= start)
+            if self.project.dictionary_index(index).is_some()
                 && let Some(first) = segment.tokens.first()
             {
                 headwords

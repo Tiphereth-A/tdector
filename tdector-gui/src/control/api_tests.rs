@@ -454,6 +454,47 @@ fn definitions_and_references_have_independent_results_and_pins() {
 }
 
 #[test]
+fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
+    let (mut app, ctx, _) = app();
+    app.session
+        .import_texts(
+            "cat runs",
+            "cat animal\ndog sees cat\ncat pet",
+            "Fixture",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("import dictionary");
+    app.reset_project_view(&ctx);
+    for (id, segment, word) in [
+        ("1", 0, "runs"),
+        ("D1", 1, "animal"),
+        ("D2", 2, "pet"),
+        ("D3", 3, "sees"),
+    ] {
+        let handle = open(
+            &mut app,
+            &ctx,
+            json!({"kind":"word-menu", "segment_id":id, "token":1}),
+        );
+        let popup = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
+        assert_eq!(popup["target"]["segment"], segment);
+        assert_eq!(popup["target"]["word"], word);
+        execute(&mut app, &ctx, "close", json!({"handle":handle}));
+    }
+    for args in [
+        json!({"kind":"segment-comment"}),
+        json!({"kind":"segment-comment","segment_id":"0"}),
+        json!({"kind":"segment-comment","segment_id":"D0"}),
+        json!({"kind":"segment-comment","segment_id":"D1","segment":0}),
+        json!({"kind":"segment-comment","segment_id":"2"}),
+        json!({"kind":"segment-comment","segment_id":"D4"}),
+        json!({"kind":"segment-comment","segment_id":format!("D{}", usize::MAX)}),
+    ] {
+        assert!(app.control_execute(&ctx, "open", args).is_err());
+    }
+}
+
+#[test]
 fn all_direct_popup_kinds_support_inspection() {
     let (mut app, ctx, _) = app();
     for args in [
@@ -627,9 +668,16 @@ fn dirty_load_confirmation_retains_its_prepared_path_operation() {
 fn import_custom_tokenizer_test_apply_and_cancel_follow_draft_semantics() {
     let files = Files::new();
     let input = files.path("import.txt");
+    let dictionary = files.path("dictionary.txt");
     std::fs::write(&input, "alpha beta\ngamma").expect("text");
+    std::fs::write(&dictionary, "\u{feff}alpha first\nalpha second").expect("dictionary");
     let (mut app, ctx, _) = app();
-    let imported = execute(&mut app, &ctx, "import", json!({"path":input}));
+    let imported = execute(
+        &mut app,
+        &ctx,
+        "import",
+        json!({"path":input,"dictionary":dictionary}),
+    );
     let custom = execute(
         &mut app,
         &ctx,
@@ -667,6 +715,14 @@ fn import_custom_tokenizer_test_apply_and_cancel_follow_draft_semantics() {
     assert_eq!(
         app.session.project().segments[0].tokens[0].original,
         "alpha"
+    );
+    assert_eq!(
+        app.session.lookup_maps().0.expect("definitions")["alpha"],
+        [2, 3]
+    );
+    assert_eq!(
+        app.session.project().segments[3].tokens[1].original,
+        "second"
     );
     assert!(app.custom_tokenization_popup.is_none());
 }
