@@ -57,7 +57,7 @@ pub struct SavedSentenceV2 {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedDictionaryEntry {
-    pub keywork: i64,
+    pub keyword: i64,
     pub items: Vec<SavedSentenceV2>,
 }
 

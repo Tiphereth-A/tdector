@@ -103,7 +103,7 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
         }
         for mut item in entry.items {
             check_execution()?;
-            item.words.insert(0, entry.keywork);
+            item.words.insert(0, entry.keyword);
             saved.sentences.push(item);
         }
     }

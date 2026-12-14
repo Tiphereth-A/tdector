@@ -65,39 +65,47 @@ class Gui:
 
 def epigraph(client):
     project = SAMPLE / "epigraph.json"
-    segment = client.command("--project", project, "segment", "show", 7)
+    segment = client.command("--project", project, "segment", "show", "--segment", 8)
     god = next(token for token in segment["tokens"] if token["token_index"] == 1)
     plural = god["text"]
     rule = client.command("--project", project, "rule", "show", "--rule", "Plural Noun")["rule_index"]
     main = client.start("epigraph", 1280, 960, "epigraph.otf")
     client.set(main, **{"theme": "light", "sort": "index-asc", "page-size": 10, "page": 0})
     client.gui("wait")
-    client.gui("scroll", main, "--area", "main", "--x", 0, "--y", 100000)
-    similar = client.open("similar-segments", (400, 300, 450, 620), "--segment", 6)
-    references = client.open("references", (760, 0, 500, 650), "--word", plural)
-    formation = client.open("word-formation", (690, 700, 270, 225),
-                            "--word", plural, "--segment", 7, "--token", 1)
+    client.gui("scroll", main, "--area", "main", "--x", 0, "--y", 790)
+    similar = client.open("similar-segments", (350, 270, 330, 600), "--segment", 7)
+    references = client.open("references", (710, 10, 545, 570), "--word", plural)
+    formation = client.open("word-formation", (710, 645, 260, 245),
+                            "--word", plural, "--segment", 8, "--token", 1)
     client.set(formation, **{"base-word": god["base_word"], "rule": rule})
-    chain = client.open("formation-chain", (980, 760, 280, 160), "--segment", 7, "--token", 1)
+    chain = client.open("formation-chain", (995, 645, 260, 245), "--segment", 8, "--token", 1)
     for handle in (similar, references, formation, chain):
         client.gui("focus", handle)
 
 
 def ginger(client):
-    page = client.command("--project", SAMPLE / "ginger.json", "segment", "list",
-                          "--filter", "k.", "--sort", "token-count", "--limit", 50)
-    preceding = [item["segment_index"] for item in page["items"]].index(274)
-    main = client.start("ginger", 1400, 1000)
-    client.set(main, **{"theme": "dark", "filter": "k.", "sort": "length-asc", "page-size": 50, "page": 0})
-    client.gui("scroll", main, "--area", "main", "--x", 0, "--y", preceding * 134)
-    similar = client.open("similar-segments", (560, 70, 420, 450), "--segment", 274)
-    new_rule = client.open("new-formation-rule", (450, 390, 600, 550))
+    project = SAMPLE / "ginger.json"
+    page = client.command("--project", project, "segment", "list",
+                          "--filter", "k.", "--sort", "token-count", "--all")
+    position = next(i for i, item in enumerate(page["items"]) if item["text"] == "ehu k. ehut ji")
+    target = page["items"][position]["segment_id"]
+    usages = client.command("--project", project, "lookup", "subtetaf", "--all")["items"]
+    usage = next(item for item in usages if item["text"].startswith("cjje "))
+    token = usage["text"].split().index("subtetaf")
+    main = client.start("ginger", 1520, 1000)
+    client.set(main, **{"theme": "dark", "filter": "k.", "sort": "length-asc",
+                        "page-size": 10, "page": position // 10})
+    similar = client.open("similar-segments", (400, 60, 420, 320), "--segment", target)
+    new_rule = client.open("new-formation-rule", (400, 445, 420, 485))
     client.set(new_rule, **{"description": "-a", "type": "derivation",
                            "script": 'fn transform(word) { word + "a" }', "test-word": "subtet"})
-    definition = client.open("definition", (880, 0, 500, 130), "--word", "subteta", "--pinned")
-    references = client.open("references", (880, 120, 500, 620), "--word", "subteta", "--pinned")
-    tokens = client.open("similar-tokens", (720, 710, 310, 240), "--word", "subteta")
-    chain = client.open("formation-chain", (1050, 710, 330, 240), "--segment", 187, "--token", 2)
+    definition = client.open("definition", (850, 10, 645, 95), "--word", "subteta", "--pinned")
+    if not client.gui("inspect", definition)["results"]["items"]:
+        raise RuntimeError("The Ginger sample needs a dictionary entry for subteta.")
+    references = client.open("references", (850, 165, 645, 435), "--word", "subteta", "--pinned")
+    tokens = client.open("similar-tokens", (850, 665, 300, 270), "--word", "subteta")
+    chain = client.open("formation-chain", (1175, 665, 320, 270),
+                        "--segment", usage["segment_id"], "--token", token)
     for handle in (similar, new_rule, definition, references, tokens, chain):
         client.gui("focus", handle)
 

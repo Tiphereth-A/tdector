@@ -3,11 +3,14 @@
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use tdector_app::SegmentId;
 use tdector_app::api::{FormationKind, LookupKind, Pagination, RuleSelector, SegmentSort};
 
 use crate::error::{Failure, Result};
 
-const INDICES: &str = "Segment, token, and rule indices are zero-based (the GUI displays segments starting at one). Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
+pub const SEGMENT_HELP: &str =
+    "One-based ID as displayed in the GUI, e.g. 1 for [1] or D1 for [D1]";
+const INDICES: &str = "Use --segment 1 for [1] or --segment D1 for [D1]. Token and rule indices are zero-based. Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
 
 #[derive(Debug, Parser)]
 #[command(name = "tdector", version, about, after_help = INDICES, propagate_version = true)]
@@ -100,10 +103,14 @@ pub enum SegmentCommand {
         #[command(flatten)]
         page: PageOptions,
     },
-    /// Show a segment and annotated tokens, with zero-based indices
-    Show { index: usize },
+    /// Show a sentence or dictionary item and its annotated tokens
+    Show {
+        #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+        segment: SegmentId,
+    },
     Translate {
-        index: usize,
+        #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+        segment: SegmentId,
         #[command(flatten)]
         text: TextOptions,
         #[command(flatten)]
@@ -154,7 +161,8 @@ pub enum CommentCommand {
 #[derive(Debug, Subcommand)]
 pub enum SimilarCommand {
     Segments {
-        index: usize,
+        #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+        segment: SegmentId,
         #[arg(long, default_value_t = 20, value_parser = positive)]
         limit: usize,
     },
@@ -318,16 +326,16 @@ impl Selector {
 
 #[derive(Debug, Args)]
 pub struct CommentTarget {
-    #[arg(long)]
-    pub segment: usize,
+    #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+    pub segment: SegmentId,
     #[arg(long)]
     pub token: Option<usize>,
 }
 
 #[derive(Debug, Args)]
 pub struct TokenTarget {
-    #[arg(long)]
-    pub segment: usize,
+    #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+    pub segment: SegmentId,
     #[arg(long)]
     pub token: usize,
 }
@@ -527,5 +535,51 @@ impl Cli {
             return Err(Failure::syntax("Only one input source may consume stdin"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_row_commands_require_one_displayed_segment_id() {
+        for command in [
+            &["segment", "show"][..],
+            &["segment", "translate", "--clear", "--dry-run"],
+            &["similar", "segments"],
+            &["comment", "get"],
+            &["comment", "set", "--clear", "--dry-run"],
+            &["formation", "chain", "--token", "0"],
+            &["formation", "pop", "--token", "0", "--dry-run"],
+        ] {
+            let parse = |selector: &[&str]| {
+                Cli::try_parse_from(
+                    ["tdector", "-p", "test.json"]
+                        .iter()
+                        .chain(command)
+                        .chain(selector),
+                )
+            };
+            for invalid in [
+                &[][..],
+                &["1"],
+                &["D1"],
+                &["--segment", "0"],
+                &["--segment", "D0"],
+                &["--segment", "D"],
+                &["--segment", "-1"],
+                &["--segment", "D+1"],
+                &["--segment", "D1x"],
+                &["--segment", "1", "--segment", "D1"],
+                &["--sentence", "1"],
+                &["--dictionary", "1"],
+            ] {
+                assert!(parse(invalid).is_err(), "{command:?} {invalid:?}");
+            }
+            for id in ["1", "D1", "24", "D24"] {
+                parse(&["--segment", id]).expect("one valid segment ID");
+            }
+        }
     }
 }

@@ -40,10 +40,7 @@ pub(crate) enum PendingOperation {
         path: PathBuf,
         bytes: Vec<u8>,
     },
-    Import {
-        content: String,
-        name: String,
-    },
+    Import(ImportData),
 }
 
 pub(super) fn failure(code: &str, message: impl Into<String>, exit_code: u8) -> ControlError {
@@ -128,7 +125,7 @@ impl DecryptionApp {
                 }).collect::<Vec<_>>();
                 Ok(json!({"windows": windows}))
             }
-            "open" => self.control_open(ctx, &args),
+            "open" => self.control_open_request(ctx, args),
             "inspect" => self.control_inspect(ctx, string(&args, "handle")?),
             "get" => {
                 let handle = string(&args, "handle")?;
@@ -226,6 +223,17 @@ impl DecryptionApp {
         }
         ctx.request_repaint();
         result
+    }
+
+    fn control_open_request(&mut self, ctx: &Context, mut args: Value) -> Result<Value> {
+        if !args["segment_id"].is_null() {
+            if !args["segment"].is_null() {
+                return Err(invalid("Only one segment target can be supplied"));
+            }
+            let id = string(&args, "segment_id")?.parse().map_err(invalid)?;
+            args["segment"] = json!(self.session.resolve_segment(id).map_err(app_error)?);
+        }
+        self.control_open(ctx, &args)
     }
 
     fn token_coordinates(&self, args: &Value) -> Result<(usize, usize)> {
@@ -350,7 +358,7 @@ impl DecryptionApp {
                         .similar_segments(s, crate::consts::domain::DEFAULT_SIMILARITY_RESULTS)
                         .map_err(app_error)?,
                     id,
-                    format!("📌 Similar to [{}]", s + 1),
+                    format!("📌 Similar to {}", self.session.project().segment_label(s)),
                 ),
                 "definition" => PinnedPopup::Definition(DefinitionPopup { word }, id),
                 "references" => PinnedPopup::Reference(ReferencePopup { word }, id),
@@ -551,14 +559,24 @@ impl DecryptionApp {
                 {
                     return Err(already_open(&w.handle));
                 }
-                PendingOperation::Import {
+                let dictionary = if args["dictionary"].is_null() {
+                    String::new()
+                } else {
+                    let path = Path::new(string(args, "dictionary")?);
+                    let bytes = tdector_io::read_file(path).map_err(io_error)?;
+                    tdector_io::decode_utf8(&bytes)
+                        .map_err(io_error)?
+                        .to_owned()
+                };
+                PendingOperation::Import(ImportData {
                     content: content.to_owned(),
+                    dictionary,
                     name: path
                         .file_stem()
                         .unwrap_or_default()
                         .to_string_lossy()
                         .into_owned(),
-                }
+                })
             };
         if self.session.is_dirty() {
             if let Some(w) = self
@@ -602,12 +620,8 @@ impl DecryptionApp {
                 self.sync_control_windows();
                 Ok(json!({"loaded":true,"generation":self.control_windows.borrow().generation}))
             }
-            PendingOperation::Import { content, name } => {
-                self.pending_import = Some(crate::ui::states::state::ImportData {
-                    content,
-                    name,
-                    dictionary: String::new(),
-                });
+            PendingOperation::Import(data) => {
+                self.pending_import = Some(data);
                 self.sync_control_windows();
                 Ok(
                     json!({"handle":self.control_windows.borrow().find("import-options",None).map(|w| w.handle.clone()),"kind":"import-options"}),
@@ -621,7 +635,7 @@ impl DecryptionApp {
         let matches = matches!(
             (&self.control_data.pending, action),
             (Some(PendingOperation::Load { .. }), AppAction::Open)
-                | (Some(PendingOperation::Import { .. }), AppAction::Import)
+                | (Some(PendingOperation::Import(_)), AppAction::Import)
         );
         if matches && let Some(pending) = self.control_data.pending.take() {
             if let Err(error) = self.control_commit_read(ctx, pending) {

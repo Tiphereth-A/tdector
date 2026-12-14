@@ -334,6 +334,7 @@ pub struct ValidationResult {
 #[derive(Debug, Clone, Serialize)]
 pub struct SegmentRecord {
     pub segment_index: usize,
+    pub segment_id: String,
     pub text: String,
     pub translation: String,
     pub token_count: usize,
@@ -393,6 +394,7 @@ pub struct VocabularyRecord {
 #[derive(Debug, Clone, Serialize)]
 pub struct CommentResult {
     pub segment_index: usize,
+    pub segment_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token_index: Option<usize>,
     pub target: CommentTargetRecord,
@@ -447,6 +449,7 @@ pub struct FormationStepRecord {
 #[derive(Debug, Clone, Serialize)]
 pub struct FormationChainResult {
     pub segment_index: usize,
+    pub segment_id: String,
     pub token_index: usize,
     pub word: String,
     pub base_word: String,
@@ -506,6 +509,7 @@ fn segment_record(session: &Session, segment_index: usize) -> Result<SegmentReco
             })?;
     Ok(SegmentRecord {
         segment_index,
+        segment_id: session.project().segment_id(segment_index).to_string(),
         text: segment
             .tokens
             .iter()
@@ -648,6 +652,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 let token = crate::get_token(session.project(), segment_index, token_index)?;
                 CommentResult {
                     segment_index,
+                    segment_id: session.project().segment_id(segment_index).to_string(),
                     token_index: Some(token_index),
                     target: target.into(),
                     editable_comment,
@@ -662,6 +667,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 )?;
                 CommentResult {
                     segment_index,
+                    segment_id: session.project().segment_id(segment_index).to_string(),
                     token_index: None,
                     target: CommentTargetRecord::Segment { segment_index },
                     editable_comment: segment.comment.clone(),
@@ -773,6 +779,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 .collect();
             Ok(QueryResponse::FormationChain(FormationChainResult {
                 segment_index,
+                segment_id: session.project().segment_id(segment_index).to_string(),
                 token_index,
                 word: token.original.clone(),
                 base_word: token.base_word.as_ref().unwrap_or(&token.original).clone(),

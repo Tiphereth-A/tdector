@@ -16,25 +16,136 @@ fn separate_dictionary_groups_headwords_without_indexing_sentences_as_definition
     let mut session = Session::default();
     session
         .import_texts(
-            "cat runs",
-            "cat animal\ndog animal\ncat pet",
+            "cat runs\ndog walks",
+            "cat animal\ncat pet\ndog animal\ncat feline",
             "Example",
             &TokenizationRule::default_whitespace(),
         )
-        .unwrap();
-    assert_eq!(session.lookup_maps().0.unwrap()["cat"], [1, 2]);
-    let saved: serde_json::Value =
-        serde_json::from_slice(&session.save_snapshot().unwrap().bytes).unwrap();
-    assert_eq!(saved["sentences"].as_array().unwrap().len(), 1);
+        .expect("import sentences and repeated dictionary keywords");
     assert_eq!(
-        saved["dictionary"][0]["keywork"],
+        session.lookup_maps().0.expect("definitions")["cat"],
+        [2, 3, 4]
+    );
+    session
+        .execute(Command::SetTranslation {
+            segment: 3,
+            translation: "a companion".into(),
+        })
+        .expect("translate the second meaning");
+    let snapshot = session.save_snapshot().expect("save project");
+    let saved: serde_json::Value = serde_json::from_slice(&snapshot.bytes).expect("project JSON");
+    assert_eq!(saved["sentences"].as_array().expect("sentences").len(), 2);
+    assert_eq!(saved["dictionary"].as_array().expect("dictionary").len(), 2);
+    assert_eq!(
+        saved["dictionary"][0]["keyword"],
         saved["sentences"][0]["words"][0]
     );
+    let items = saved["dictionary"][0]["items"].as_array().expect("items");
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[1]["meaning"], "a companion");
+    assert_eq!(items[0]["meaning"], "");
+    assert_eq!(items[2]["meaning"], "");
+    for (item, word) in items.iter().zip(["animal", "pet", "feline"]) {
+        assert_eq!(item["words"].as_array().expect("words").len(), 1);
+        let index = item["words"][0].as_u64().expect("vocabulary index") as usize;
+        assert_eq!(saved["vocabulary"]["original"][index]["word"], word);
+    }
+    let mut reloaded = Session::default();
+    reloaded
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8 JSON"))
+        .expect("reload project");
+    let project = reloaded.project();
+    let labels: Vec<_> = (0..project.segments.len())
+        .map(|index| project.segment_label(index))
+        .collect();
+    assert_eq!(labels, ["[1]", "[2]", "[D1]", "[D2]", "[D3]", "[D4]"]);
+    assert_eq!(project.segments[3].translation, "a companion");
     assert_eq!(
-        saved["dictionary"][0]["items"][0]["words"],
-        serde_json::json!([0])
+        reloaded.lookup_maps().0.expect("definitions")["cat"],
+        [2, 3, 4]
     );
-    assert_eq!(saved["dictionary"][0]["items"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn ginger_sample_and_text_import_assign_the_same_rows_to_each_keyword() {
+    let mut imported = Session::default();
+    imported
+        .import_texts(
+            include_str!("../../sample/ginger.txt"),
+            include_str!("../../sample/ginger-dict.txt"),
+            "Ginger",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("import both Ginger text files");
+    let mut annotated = Session::default();
+    annotated
+        .load_json(include_str!("../../sample/ginger.json"))
+        .expect("load annotated Ginger");
+    assert_eq!(
+        imported.project().dictionary_start,
+        annotated.project().dictionary_start
+    );
+    assert_eq!(
+        imported.lookup_maps().0.expect("imported keywords"),
+        annotated.lookup_maps().0.expect("annotated keywords")
+    );
+}
+
+#[test]
+fn dictionary_similarity_uses_only_the_body_on_both_sides() {
+    let mut session = Session::default();
+    session
+        .import_texts(
+            "cat\nfurry pet",
+            "cat furry pet\ncat tool\ndog furry pet\nempty",
+            "Example",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("import");
+    for index in [0, 3, 5] {
+        assert!(
+            session
+                .similar_segments(index, 10)
+                .expect("query")
+                .is_empty()
+        );
+    }
+    for index in [1, 2, 4] {
+        let matches = session.similar_segments(index, 10).expect("query");
+        assert_eq!(matches.len(), 2);
+        assert!(matches.iter().all(|(other, score)| {
+            *other != index && [1, 2, 4].contains(other) && *score > 0.999
+        }));
+    }
+    assert_eq!(
+        session.lookup_maps().1.expect("references")["cat"],
+        [0, 2, 3]
+    );
+}
+
+#[test]
+fn dictionary_only_projects_start_at_d1_and_allow_empty_bodies() {
+    let mut session = Session::default();
+    session
+        .import_texts(
+            "",
+            "cat\ncat",
+            "Example",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("import dictionary");
+    assert_eq!(session.project().segment_label(0), "[D1]");
+    assert_eq!(session.project().segment_label(1), "[D2]");
+    assert_eq!(
+        session
+            .resolve_segment("D1".parse().expect("ID"))
+            .expect("first item"),
+        0
+    );
+    assert!(session.resolve_segment("1".parse().expect("ID")).is_err());
+    let largest = format!("D{}", usize::MAX).parse().expect("largest ID");
+    assert!(session.resolve_segment(largest).is_err());
+    assert!(session.similar_segments(0, 10).expect("query").is_empty());
 }
 
 fn imported(content: &str) -> Session {

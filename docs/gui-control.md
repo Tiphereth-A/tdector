@@ -60,7 +60,7 @@ Use `tdector gui COMMAND --help` for argument details.
 | `repl` | Attach an interactive prompt. |
 | `status` | Inspect project name, dirty state, generation, and capabilities. |
 | `windows` | Discover open windows, dialogs, and context menus. |
-| `open KIND [--word WORD] [--segment N] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
+| `open KIND [--word WORD] [--segment ID] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
 | `inspect HANDLE` | Read target, geometry, controls, current values, and actions. |
 | `move HANDLE --x X --y Y` | Move the main window or an internal view. |
 | `resize HANDLE --width W --height H` | Resize a resizable window; inspect the resulting constraints. |
@@ -71,7 +71,7 @@ Use `tdector gui COMMAND --help` for argument details.
 | `invoke HANDLE ACTION` | Run an advertised action. |
 | `close HANDLE` | Close a popup or request shutdown of the main window. |
 | `load FILE` | Replace the live project from an explicit path. |
-| `import FILE` | Read text and open Import Options. |
+| `import FILE [--dictionary FILE]` | Read the sentence file and optional dictionary, then open Import Options to choose a tokenizer for both. |
 | `font FILE` | Load a sentence font and repaint. |
 | `save [--output FILE] [--overwrite]` | Explicitly save the live project. |
 | `export typst --output FILE [--overwrite]` | Export the current project. |
@@ -81,9 +81,11 @@ Use `tdector gui COMMAND --help` for argument details.
 
 The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. Import Options, Custom Tokenization, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
 
-Segment and token arguments are zero-based. Displayed segment `[7]` is `--segment 6`; displayed segment `[275]` is `--segment 274`. A word's surface form and its base form can differ. Query `segment show` or inspect the selected token before reusing a coordinate from a fixture.
+For a popup that targets a row, pass `--segment ID` using the displayed ID without brackets. `--segment 1` selects the first sentence `[1]` and `--segment D1` selects the first dictionary item `[D1]`. Each dictionary meaning has its own ID. Token indices stay zero-based. For example, `open word-menu --segment D1 --token 0` opens the menu for the first dictionary keyword.
 
-For `word-formation`, supply both `--segment` and `--token` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates; a word-only request uses the first matching occurrence.
+For `word-formation`, supply `--segment ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
+
+Pass the `segment_id` string from list and lookup results directly to `--segment`. The `segment_index` field, window `target.segment` and project control IDs use the zero-based combined order of sentences followed by dictionary items.
 
 ## Handles, controls, and edits
 
@@ -135,7 +137,7 @@ Inside the prompt:
 
 ```text
 windows
-open segment-comment --segment 0
+open segment-comment --segment 1
 set w-opaque-id comment --value "Check this translation"
 get w-opaque-id comment
 invoke w-opaque-id save
@@ -167,11 +169,11 @@ py -3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdec
 
 The only option is `--tdector`, which defaults to `tdector` on `PATH`. A supplied executable path resolves from the current directory. Sample projects, the font, and output PNGs are located relative to the script, so the current directory need not be the repository root. The generator performs no project save, export, or draft commit action.
 
-The Epigraph composition uses a 1280 by 960 logical client area; Ginger uses 1400 by 1000. At high DPI, these can exceed the physical display. If the window manager constrains the startup size, the generator requests the full composition size with `resize` and checks the observed dimensions. It stops if the platform still refuses that size. Renderer screenshots include the full client canvas even when a window extends beyond the desktop.
+The Epigraph composition uses a 1280 by 960 logical client area; Ginger uses 1520 by 1000. At high DPI, these can exceed the physical display. If the window manager constrains the startup size, the generator requests the full composition size with `resize` and checks the observed dimensions. It stops if the platform still refuses that size. Renderer screenshots include the full client canvas even when a window extends beyond the desktop.
 
-Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for index 6, references for the plural god at segment 7/token 1, its `Plural Noun` formation draft, and its chain.
+Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for `[7]`, references for the plural god at `--segment 8 --token 1`, its `Plural Noun` formation draft, and its chain.
 
-Ginger sets dark theme/filter `k.`/shortest length/page size 50, scrolls to displayed segment `[275]`, and opens similarity for index 274, pinned definition and references for `subteta`, token similarity, and the `subtetaf` chain at segment 187/token 2. The new rule has description `-a`, derivation type, an append-`a` script, test word `subtet`, and preview `subteta`. That draft remains open for the capture without invoking Create.
+Ginger sets dark theme/filter `k.`/shortest length/page size 10, finds the page containing `ehu k. ehut ji`, and opens similarity for that item, pinned definition and references for `subteta`, token similarity, and the `subtetaf` chain in the `cjje` entry. The new rule has description `-a`, derivation type, an append-`a` script, test word `subtet`, and preview `subteta`. That draft remains open for the capture without invoking Create.
 
 The generator captures the app's rendered framebuffer, excluding native window decorations and other applications, and closes each session afterward. It replaces `sample/epigraph.png` and `sample/ginger.png` only after both captures succeed. A failed capture leaves the existing images in place. See the [sample instructions](../sample/README.md#regenerate-screenshots) for the build command.
 

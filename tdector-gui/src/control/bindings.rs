@@ -903,7 +903,7 @@ impl DecryptionApp {
                             s,
                             scores,
                             id,
-                            format!("📌 Similar to [{}]", s + 1),
+                            format!("📌 Similar to {}", self.session.project().segment_label(s)),
                         ));
                     }
                 }
