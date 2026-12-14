@@ -110,7 +110,7 @@ pub fn definitions(writable: bool, limits: &Limits) -> Vec<Tool> {
         ),
         definition::<SegmentsArgs, api::Page<api::SegmentRecord>>(
             "segments_list",
-            "List segments. Filter searches individual token text and translation, not glosses/comments or phrases spanning tokens. Indices are zero-based project indices, not page positions. Pass expected_revision for consistent pagination.",
+            "List sentences and dictionary items. Filter searches individual token text and translations. Use the zero-based segment_index for MCP requests and the displayed segment_id (1 or D1) for the CLI. Pass expected_revision for consistent pagination.",
             true,
             limits,
         ),
@@ -134,7 +134,7 @@ pub fn definitions(writable: bool, limits: &Limits) -> Vec<Tool> {
         ),
         definition::<LookupArgs, api::Page<api::SegmentRecord>>(
             "word_lookup",
-            "Look up an exact surface word. usage returns each matching segment once; headword means the first token in a segment, not a morphological base.",
+            "Look up an exact surface word. usage returns each matching sentence and dictionary item once. headword matches dictionary keywords. In projects without a dictionary, headword matches the first token of each sentence.",
             true,
             limits,
         ),

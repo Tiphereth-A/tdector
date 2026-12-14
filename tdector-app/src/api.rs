@@ -316,6 +316,8 @@ pub enum Query {
 pub struct InfoResult {
     pub project_name: String,
     pub segment_count: usize,
+    pub sentence_count: usize,
+    pub dictionary_item_count: usize,
     pub token_count: usize,
     pub vocabulary_count: usize,
     pub rule_count: usize,
@@ -486,6 +488,8 @@ fn info(session: &Session) -> InfoResult {
     InfoResult {
         project_name: project.project_name.clone(),
         segment_count: project.segments.len(),
+        sentence_count: project.sentence_count(),
+        dictionary_item_count: project.dictionary_item_count(),
         token_count: project
             .segments
             .iter()

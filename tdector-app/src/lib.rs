@@ -234,7 +234,7 @@ impl Session {
 
     pub fn resolve_segment(&self, id: SegmentId) -> Result<usize> {
         let total = self.project.segments.len();
-        let boundary = self.project.dictionary_start.unwrap_or(total);
+        let boundary = self.project.sentence_count();
         match id {
             SegmentId::Sentence(number) => (number.get() <= boundary)
                 .then_some(number.get() - 1)

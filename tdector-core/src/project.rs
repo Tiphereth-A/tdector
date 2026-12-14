@@ -95,6 +95,14 @@ impl fmt::Display for SegmentId {
 }
 
 impl Project {
+    pub fn sentence_count(&self) -> usize {
+        self.dictionary_start.unwrap_or(self.segments.len())
+    }
+
+    pub fn dictionary_item_count(&self) -> usize {
+        self.segments.len().saturating_sub(self.sentence_count())
+    }
+
     pub fn dictionary_index(&self, segment_index: usize) -> Option<usize> {
         segment_index.checked_sub(self.dictionary_start?)
     }

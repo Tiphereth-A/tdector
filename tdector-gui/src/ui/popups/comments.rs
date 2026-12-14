@@ -92,7 +92,8 @@ impl DecryptionApp {
             let mut open = true;
 
             let mut should_close = false;
-            self.popup_window("segment-comment", None, "Update Sentence Comment")
+            let label = self.session.project().segment_label(dialog.segment_idx);
+            self.popup_window("segment-comment", None, format!("Edit Comment for {label}"))
                 .id(egui::Id::unique("update_sentence_comment_popup"))
                 .open(&mut open)
                 .default_width(400.0)

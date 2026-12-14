@@ -58,7 +58,7 @@ Use `tdector gui COMMAND --help` for argument details.
 | --- | --- |
 | `start [--project FILE] [--font FILE] [--width W --height H]` | Launch a host and return its session and main-window handle. |
 | `repl` | Attach an interactive prompt. |
-| `status` | Inspect project name, dirty state, generation, and capabilities. |
+| `status` | Inspect the project name, sentence and dictionary item counts, combined segment count, dirty state, generation, and capabilities. |
 | `windows` | Discover open windows, dialogs, and context menus. |
 | `open KIND [--word WORD] [--segment ID] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
 | `inspect HANDLE` | Read target, geometry, controls, current values, and actions. |
@@ -85,7 +85,7 @@ For a popup that targets a row, pass `--segment ID` using the displayed ID witho
 
 For `word-formation`, supply `--segment ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
 
-Pass the `segment_id` string from list and lookup results directly to `--segment`. The `segment_index` field, window `target.segment` and project control IDs use the zero-based combined order of sentences followed by dictionary items.
+Pass the `segment_id` string from list and lookup results directly to `--segment`. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The `segment_index` field, window `target.segment` and project control IDs use the zero-based combined order of sentences followed by dictionary items.
 
 ## Handles, controls, and edits
 

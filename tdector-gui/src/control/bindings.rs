@@ -450,7 +450,7 @@ impl DecryptionApp {
             _ => {}
         }
         Ok(
-            json!({"handle":window.handle,"kind":window.kind,"target":window.target,"pinned":window.pinned.is_some(),"resizable":window.resizable,"geometry":window.geometry,"generation":generation,"controls":controls,"actions":actions,"scroll_areas":scroll_areas,"results":results,"displayed_segments":displayed}),
+            json!({"handle":window.handle,"kind":window.kind,"target":self.describe_target(&window.target),"pinned":window.pinned.is_some(),"resizable":window.resizable,"geometry":window.geometry,"generation":generation,"controls":controls,"actions":actions,"scroll_areas":scroll_areas,"results":results,"displayed_segments":displayed}),
         )
     }
 

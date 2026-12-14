@@ -33,8 +33,43 @@ fn dictionary_roundtrips_signed_references_and_notes() {
         serde_json::to_value(convert_to_saved_project(&project).unwrap()).unwrap(),
         value
     );
+    value["dictionary"][0]["items"][1]["words"] = json!([i64::MIN]);
+    let error = load_project_from_json(value.clone()).expect_err("invalid definition token");
+    assert!(error.to_string().contains("Dictionary item [D2], token 1"));
     value["dictionary"][0]["keyword"] = json!(i64::MIN);
-    assert!(load_project_from_json(value).is_err());
+    let error = load_project_from_json(value).expect_err("invalid keyword");
+    assert!(error.to_string().contains("Dictionary item [D1], keyword"));
+}
+
+#[test]
+fn dictionary_entries_require_keyword() {
+    let mut value = project_json();
+    value["dictionary"] =
+        json!([{"keywork": 0, "items": [{"words": [0], "meaning": "definition"}]}]);
+    let error = load_project_from_json(value).expect_err("missing keyword");
+    assert!(error.to_string().contains("keyword"));
+}
+
+#[test]
+fn repeated_dictionary_entries_keep_their_ids_after_saving() {
+    let mut value = project_json();
+    value["dictionary"] = json!([
+        {"keyword":0, "items":[{"words":[-1], "meaning":"first"}]},
+        {"keyword":-1, "items":[{"words":[0], "meaning":"plural"}]},
+        {"keyword":0, "items":[{"words":[], "meaning":"second", "comment":"note"}]}
+    ]);
+    let project = load_project_from_json(value).expect("load repeated keywords");
+    let saved = convert_to_saved_project(&project).expect("save grouped entries");
+    assert_eq!(saved.dictionary.len(), 2);
+    assert_eq!(saved.dictionary[0].items.len(), 2);
+    let reloaded = load_project_from_json(serde_json::to_value(saved).expect("JSON"))
+        .expect("reload grouped entries");
+    for snapshot in [&project, &reloaded] {
+        assert_eq!(snapshot.segments[1].translation, "first");
+        assert_eq!(snapshot.segments[2].translation, "second");
+        assert_eq!(snapshot.segments[2].comment, "note");
+        assert_eq!(snapshot.segments[3].translation, "plural");
+    }
 }
 
 #[test]

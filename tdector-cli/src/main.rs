@@ -367,7 +367,14 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                 &name,
                 &tokenization(tokenizer)?,
             )?;
-            json!({"changed": true, "project_name": name, "segment_count": session.project().segments.len()})
+            let project = session.project();
+            json!({
+                "changed": true,
+                "project_name": name,
+                "segment_count": project.segments.len(),
+                "sentence_count": project.sentence_count(),
+                "dictionary_item_count": project.dictionary_item_count(),
+            })
         }
         Command::Batch { file, .. } => {
             let input = read_string(file).map_err(|e| e.at_stage(BatchStage::Input))?;
@@ -447,29 +454,36 @@ fn validate_paths(cli: &Cli) -> Result<()> {
     } else {
         None
     };
-    if let Some(output) = output.filter(|path| !is_stdin(path)) {
-        if let Command::Import {
-            dictionary: Some(path),
-            ..
-        } = &cli.command
-            && !is_stdin(path)
-            && io::same_file(path, output)?
-        {
-            return Err(Failure::syntax(
-                "Output refers to the dictionary input file",
-            ));
-        }
-        // A fresh import's text file is also an input and must never be overwritten.
-        let input = cli.project.as_deref().or(match &cli.command {
-            Command::Import { input, .. } => Some(input.as_path()),
-            _ => None,
-        });
-        if let Some(input) = input.filter(|path| !is_stdin(path))
-            && io::same_file(input, output)?
-        {
-            return Err(Failure::syntax(
-                "Output refers to the input file; project edits must use --in-place and exports require a different destination",
-            ));
+    let output = output.filter(|path| !is_stdin(path));
+    let project = cli.project.as_deref().filter(|path| !is_stdin(path));
+    if let (Some(project), Some(output)) = (project, output)
+        && io::same_file(project, output)?
+    {
+        return Err(Failure::syntax(
+            "Output refers to the project file. Use --in-place for edits or a different export destination.",
+        ));
+    }
+    if let Command::Import {
+        input,
+        dictionary,
+        tokenizer,
+        save,
+        ..
+    } = &cli.command
+        && let Some(destination) = if save.in_place { project } else { output }
+    {
+        for (kind, source) in [
+            ("sentence", Some(input.as_path())),
+            ("dictionary", dictionary.as_deref()),
+            ("tokenizer", tokenizer.tokenizer_script.as_deref()),
+        ] {
+            if let Some(path) = source.filter(|path| !is_stdin(path))
+                && io::same_file(path, destination)?
+            {
+                return Err(Failure::syntax(format!(
+                    "Output refers to the {kind} input file"
+                )));
+            }
         }
     }
     Ok(())

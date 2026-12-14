@@ -465,6 +465,10 @@ fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
         )
         .expect("import dictionary");
     app.reset_project_view(&ctx);
+    let status = execute(&mut app, &ctx, "status", json!({}));
+    assert_eq!(status["sentence_count"], 1);
+    assert_eq!(status["dictionary_item_count"], 3);
+    assert_eq!(status["segment_count"], 4);
     for (id, segment, word) in [
         ("1", 0, "runs"),
         ("D1", 1, "animal"),
@@ -478,7 +482,16 @@ fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
         );
         let popup = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
         assert_eq!(popup["target"]["segment"], segment);
+        assert_eq!(popup["target"]["segment_id"], id);
         assert_eq!(popup["target"]["word"], word);
+        let windows = execute(&mut app, &ctx, "windows", json!({}));
+        let listed = windows["windows"]
+            .as_array()
+            .expect("windows")
+            .iter()
+            .find(|window| window["handle"] == handle)
+            .expect("open menu");
+        assert_eq!(listed["target"], popup["target"]);
         execute(&mut app, &ctx, "close", json!({"handle":handle}));
     }
     for args in [
@@ -862,7 +875,7 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
     let inspected = execute(&mut app, &ctx, "inspect", json!({"handle":menu}));
     assert_eq!(
         inspected["target"],
-        json!({"word":"cat","segment":0,"token":1})
+        json!({"word":"cat","segment":0,"segment_id":"1","token":1})
     );
     assert_eq!(app.word_menu_popup.as_ref().unwrap().0, "cat");
     let reference = execute(
