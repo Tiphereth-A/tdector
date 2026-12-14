@@ -428,7 +428,7 @@ fn segment_ids_address_sentences_and_individual_dictionary_meanings() {
     let project = Project::new("cat runs");
     let sentences = project.write("sentences.txt", "cat runs");
     let dictionary = project.write("dictionary.txt", "cat animal\ndog animal\ncat pet");
-    project.query(&[
+    let receipt = project.query(&[
         "import",
         path(&sentences),
         "--dictionary",
@@ -436,6 +436,15 @@ fn segment_ids_address_sentences_and_individual_dictionary_meanings() {
         "--replace-text",
         "--in-place",
     ]);
+    for result in [
+        receipt,
+        project.query(&["info"]),
+        project.query(&["validate"]),
+    ] {
+        assert_eq!(result["sentence_count"], 1);
+        assert_eq!(result["dictionary_item_count"], 3);
+        assert_eq!(result["segment_count"], 4);
+    }
     let rows = project.query(&["lookup", "cat", "--all"]);
     assert_eq!(rows["total"], 3);
     assert_eq!(rows["items"][0]["segment_id"], "1");
@@ -582,6 +591,35 @@ fn every_mutation_requires_one_save_choice_and_text_choice() {
         ],
     ] {
         envelope(&project.run(&args), 2);
+    }
+}
+
+#[test]
+fn replacement_import_preserves_both_source_files_even_with_overwrite() {
+    let project = Project::new("old text");
+    let sentences = project.write("sentences.txt", "cat runs");
+    let dictionary = project.write("dictionary.txt", "cat animal");
+    for destination in [&sentences, &dictionary] {
+        let output = project.run(&[
+            "import",
+            path(&sentences),
+            "--dictionary",
+            path(&dictionary),
+            "--replace-text",
+            "--output",
+            path(destination),
+            "--overwrite",
+            "--json",
+        ]);
+        envelope(&output, 2);
+        assert_eq!(
+            fs::read_to_string(&sentences).expect("sentences"),
+            "cat runs"
+        );
+        assert_eq!(
+            fs::read_to_string(&dictionary).expect("dictionary"),
+            "cat animal"
+        );
     }
 }
 

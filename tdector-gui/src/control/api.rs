@@ -111,6 +111,9 @@ impl DecryptionApp {
         let result = match command {
             "status" => Ok(json!({
                 "project_name": self.session.project().project_name,
+                "segment_count": self.session.project().segments.len(),
+                "sentence_count": self.session.project().sentence_count(),
+                "dictionary_item_count": self.session.project().dictionary_item_count(),
                 "dirty": self.session.is_dirty(), "revision": self.session.revision(),
                 "generation": self.control_windows.borrow().generation,
                 "main_handle": self.control_windows.borrow().main_handle(),
@@ -120,7 +123,7 @@ impl DecryptionApp {
             })),
             "windows" => {
                 let windows = self.control_windows.borrow().windows.iter().map(|w| {
-                    json!({"handle": w.handle, "kind": w.kind, "target": w.target,
+                    json!({"handle": w.handle, "kind": w.kind, "target": self.describe_target(&w.target),
                         "pinned": w.pinned.is_some(), "resizable": w.resizable, "geometry": w.geometry})
                 }).collect::<Vec<_>>();
                 Ok(json!({"windows": windows}))
@@ -222,6 +225,19 @@ impl DecryptionApp {
             }
         }
         ctx.request_repaint();
+        result
+    }
+
+    fn describe_target(&self, target: &Value) -> Value {
+        let mut result = target.clone();
+        if let Some(index) = target["segment"].as_u64() {
+            result["segment_id"] = json!(
+                self.session
+                    .project()
+                    .segment_id(index as usize)
+                    .to_string()
+            );
+        }
         result
     }
 

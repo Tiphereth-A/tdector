@@ -47,7 +47,7 @@ All commands below except fresh import, standalone previews, and help/version re
 
 | Command | Principal options | Behavior |
 | --- | --- | --- |
-| `info` | none | Project name, segment/token/vocabulary/rule counts, and supported project format. |
+| `info` | none | Project name, sentence and dictionary item counts, combined segment count, token, vocabulary and rule counts, and supported project format. |
 | `validate` | none | Parse, migrate, validate references, and reconstruct derived words. Does not rewrite the input. |
 | `import INPUT` | `--dictionary FILE`, `--name NAME`, tokenizer options, optional `--project BASE --replace-text`, write options | Import sentences and an optional dictionary, or explicitly replace the text of a loaded project. Edit. |
 | `segment list` | `--filter TEXT`, `--sort index|text|token-count`, `--descending`, pagination | List matching segments with their original indices and translations. |
@@ -99,6 +99,8 @@ The saved-project exporter sorts rules by type and description. Consequently rul
 ## Import and scripting semantics
 
 `import sentences.txt --dictionary dictionary.txt` tokenizes each file with the selected tokenizer. Each dictionary line begins with a keyword followed by the definition. Repeated keywords add meanings under the same entry in first-seen order.
+
+`import`, `info`, and `validate` report `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts once. Import refuses to overwrite either text file or the tokenizer script, including with `--replace-text` and `--overwrite`.
 
 Tokenizer selection is mutually exclusive:
 

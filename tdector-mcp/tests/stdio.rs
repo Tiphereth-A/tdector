@@ -638,6 +638,41 @@ fn read_only_policy_is_enforced_even_for_unadvertised_writes() {
 }
 
 #[test]
+fn dictionary_lookup_distinguishes_display_ids_from_mcp_indices() {
+    let project = Project::with_json(json!({
+        "version": 2,
+        "vocabulary": {"original": [{"word": "cat", "meaning": ""}, {"word": "dog", "meaning": ""}]},
+        "sentences": [{"words": [0, 0], "meaning": "sentence"}],
+        "dictionary": [
+            {"keyword": 0, "items": [{"words": [1], "meaning": "first"}, {"words": [], "meaning": "second"}]},
+            {"keyword": 1, "items": [{"words": [0], "meaning": "reference"}]}
+        ]
+    }));
+    let mut client = Client::start(&project.path, &[]);
+    client.initialize(BASELINE);
+    client.discover();
+    let info = client.call("project_info", json!({}));
+    assert_eq!(info["data"]["sentence_count"], 1);
+    assert_eq!(info["data"]["dictionary_item_count"], 3);
+    assert_eq!(info["data"]["segment_count"], 4);
+    let mut args = identity(&info);
+    args["word"] = json!("cat");
+    let usages = client.call("word_lookup", args.clone());
+    assert_eq!(usages["data"]["total"], 4);
+    assert_eq!(usages["data"]["items"][0]["segment_id"], "1");
+    assert_eq!(usages["data"]["items"][3]["segment_id"], "D3");
+    args["kind"] = json!("headword");
+    let headwords = client.call("word_lookup", args);
+    assert_eq!(headwords["data"]["total"], 2);
+    let mut args = identity(&info);
+    args["segment_index"] = headwords["data"]["items"][1]["segment_index"].clone();
+    let detail = client.call("segment_get", args);
+    assert_eq!(detail["data"]["segment_id"], "D2");
+    assert_eq!(detail["data"]["translation"], "second");
+    assert!(client.finish().0.success());
+}
+
+#[test]
 fn query_and_export_tools_preserve_shared_api_semantics() {
     let project = Project::new();
     let mut client = Client::start(&project.path, &[]);

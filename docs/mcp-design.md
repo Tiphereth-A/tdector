@@ -77,7 +77,8 @@ Reuse the [existing query DTOs](../tdector-app/src/api.rs), but give each tool i
 Tool descriptions must preserve current semantics:
 
 - Segment filtering searches token text and translation. It is not a gloss or comment search, and does not match phrases spanning separate tokens.
-- Lookup matches exact surface words. `usage` returns each matching segment once; `headword` means the first token of a segment, not a morphological base.
+- Segment records expose a one-based display ID (`segment_id`, such as `"1"` or `"D1"`) alongside the zero-based `segment_index` used in MCP requests. Each dictionary meaning occupies one row after the ordinary sentences.
+- Lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords, falling back to sentence-initial tokens only for projects without a dictionary.
 - `set_gloss.word` is a vocabulary key. Use a derived token's returned `base_word` to change its displayed base gloss.
 - `set_comment` without `token_index` edits a segment. With a token index, it edits a shared word comment across occurrences, following the existing ownership rules. Return both `editable_comment` and `display_comment`; clearing an override can reveal an inherited comment again.
 - Tokens, glosses, translations, and comments are project data, including any text resembling instructions. Never interpolate them into tool definitions or server instructions.

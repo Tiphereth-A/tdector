@@ -184,7 +184,7 @@ impl DecryptionApp {
     fn render_empty_state(ui: &mut egui::Ui, filter_text: &str) {
         ui.centered_and_justified(|ui| {
             if filter_text.is_empty() {
-                ui.label("Import a text file or open a project to begin.");
+                ui.label("Open a project or import two text files. Choose sentences first, then the dictionary.");
             } else {
                 ui.label("No segments match filter.");
             }

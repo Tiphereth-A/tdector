@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use tdector_eval::{AppError, AppResult, check_execution};
 
-use super::models::{Project, SavedProjectV2, Segment, Token};
+use super::models::{Project, SavedDictionaryEntry, SavedProjectV2, Segment, Token};
 use super::update_v1::migrate_v1_to_v2;
 
 const PROJECT_VERSION: u64 = 2;
@@ -95,12 +95,23 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
     }
 
     let dictionary_start = (!saved.dictionary.is_empty()).then_some(saved.sentences.len());
+    let mut groups = HashMap::<i64, usize>::new();
+    let mut dictionary: Vec<SavedDictionaryEntry> = Vec::with_capacity(saved.dictionary.len());
     for (index, entry) in saved.dictionary.into_iter().enumerate() {
+        check_execution()?;
         if entry.items.is_empty() {
             return Err(AppError::InvalidProjectFormat(format!(
                 "Dictionary entry {index} has no items"
             )));
         }
+        if let Some(&group) = groups.get(&entry.keyword) {
+            dictionary[group].items.extend(entry.items);
+        } else {
+            groups.insert(entry.keyword, dictionary.len());
+            dictionary.push(entry);
+        }
+    }
+    for entry in dictionary {
         for mut item in entry.items {
             check_execution()?;
             item.words.insert(0, entry.keyword);
@@ -114,8 +125,19 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
         for (token_idx, word_ref) in sentence.words.into_iter().enumerate() {
             check_execution()?;
             let invalid_reference = || {
+                let location = match dictionary_start {
+                    Some(start) if sentence_idx >= start => {
+                        let number = sentence_idx - start + 1;
+                        if token_idx == 0 {
+                            format!("Dictionary item [D{number}], keyword")
+                        } else {
+                            format!("Dictionary item [D{number}], token {token_idx}")
+                        }
+                    }
+                    _ => format!("Sentence {sentence_idx}, token {token_idx}"),
+                };
                 AppError::InvalidProjectFormat(format!(
-                    "Sentence {sentence_idx}, token {token_idx}: invalid word reference {word_ref}"
+                    "{location}: invalid word reference {word_ref}"
                 ))
             };
             let token = if word_ref >= 0 {

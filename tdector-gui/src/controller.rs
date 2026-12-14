@@ -10,6 +10,15 @@ use crate::enums::{AppAction, PinnedPopup};
 use crate::platform::{self, FileIO, FileType};
 use crate::ui::states::state::{DecryptionApp, ImportData};
 
+fn decode_import_text(bytes: Vec<u8>, source: &str) -> AppResult<String> {
+    let mut text = String::from_utf8(bytes)
+        .map_err(|error| AppError::IoError(format!("Failed to decode {source}: {error}")))?;
+    if text.starts_with('\u{feff}') {
+        text.remove(0);
+    }
+    Ok(text)
+}
+
 /// Deliver platform results and wake the UI, including when the browser is otherwise idle.
 fn run_file_task<T: 'static>(
     ctx: &egui::Context,
@@ -148,13 +157,9 @@ impl DecryptionApp {
             let kind = FileType::Text;
             let (bytes, name, _) =
                 FileIO::pick_file("sentences (1 of 2)", kind.extensions()).await?;
-            let content = String::from_utf8(bytes).map_err(|error| {
-                AppError::IoError(format!("Failed to decode sentences: {error}"))
-            })?;
+            let content = decode_import_text(bytes, "sentences")?;
             let (bytes, _, _) = FileIO::pick_file("dictionary (2 of 2)", kind.extensions()).await?;
-            let dictionary = String::from_utf8(bytes).map_err(|error| {
-                AppError::IoError(format!("Failed to decode dictionary: {error}"))
-            })?;
+            let dictionary = decode_import_text(bytes, "dictionary")?;
             Ok((
                 revision,
                 ImportData {
@@ -318,7 +323,7 @@ impl DecryptionApp {
             match result {
                 Ok((revision, _)) if revision != self.session.revision() => {
                     self.error_message = Some(
-                        "The project changed while the text file was loading. Please try Import again."
+                        "The project changed while the text files were loading. Please try Import again."
                             .into(),
                     );
                 }
@@ -428,6 +433,25 @@ mod tests {
             ctx,
         ));
         app
+    }
+
+    #[test]
+    fn picked_text_files_ignore_one_utf8_bom_before_tokenization() {
+        let mut app = DecryptionApp::default();
+        let data = ImportData {
+            name: "Example".into(),
+            content: decode_import_text("\u{feff}cat runs".into(), "sentences").expect("sentences"),
+            dictionary: decode_import_text("\u{feff}cat animal\ncat pet".into(), "dictionary")
+                .expect("dictionary"),
+        };
+        assert!(app.import_files(
+            &data,
+            &TokenizationRule::default_whitespace(),
+            &egui::Context::default(),
+        ));
+        let (definitions, usages) = app.session.lookup_maps();
+        assert_eq!(definitions.expect("definitions")["cat"], [1, 2]);
+        assert_eq!(usages.expect("usages")["cat"], [0, 1, 2]);
     }
 
     #[test]
