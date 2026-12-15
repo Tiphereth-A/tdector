@@ -24,6 +24,8 @@ Only one input source may consume stdin in an invocation. For example, `--projec
 
 ## Saving
 
+Project saves and JSON exports use format version 3. Versions 1 and 2 load without rewriting the original file. Both `info` and `validate` report the current output format in `project_format_version`. The CLI report and batch `schema_version` values remain independent of the project format.
+
 Every headless project mutation requires exactly one of the following. GUI-control edits remain in memory until an explicit `gui save` and do not take these headless write-mode flags:
 
 | Option | Contract |

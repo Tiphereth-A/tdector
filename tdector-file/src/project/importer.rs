@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
+use tdector_core::consts::domain::PROJECT_VERSION;
 use tdector_eval::{AppError, AppResult, check_execution};
 
-use super::models::{Project, SavedDictionaryEntry, SavedProjectV2, Segment, Token};
+use super::models::{Project, SavedDictionaryEntry, SavedProjectV3, Segment, Token};
 use super::update_v1::migrate_v1_to_v2;
-
-const PROJECT_VERSION: u64 = 2;
+use super::update_v2::migrate_v2_to_v3;
 
 /// Migrate a JSON value from any supported version to the current project format.
-pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV2> {
+pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV3> {
     check_execution()?;
     let version = value.get("version").and_then(Value::as_u64).unwrap_or(0);
     if !(1..=PROJECT_VERSION).contains(&version) {
@@ -20,6 +20,9 @@ pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV2> {
     if version == 1 {
         value = migrate_v1_to_v2(value)?;
     }
+    if version <= 2 {
+        value = migrate_v2_to_v3(value)?;
+    }
     let saved = serde_json::from_value(value).map_err(|error| {
         AppError::InvalidProjectFormat(format!("Failed to parse project: {error}"))
     })?;
@@ -29,16 +32,16 @@ pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV2> {
 
 /// Load a project, reporting invalid references and rule failures before returning any state.
 pub fn load_project_from_json(value: Value) -> AppResult<Project> {
-    try_convert_from_saved_project_v2(migrate_to_latest(value)?)
+    try_convert_from_saved_project_v3(migrate_to_latest(value)?)
 }
 
-/// Compatibility wrapper for callers that only need success or failure. New callers should use [`try_convert_from_saved_project_v2`] for diagnostics.
-pub fn convert_from_saved_project_v2(saved: SavedProjectV2) -> Option<Project> {
-    try_convert_from_saved_project_v2(saved).ok()
+/// For callers that only need success or failure. Use [`try_convert_from_saved_project_v3`] for diagnostics.
+pub fn convert_from_saved_project_v3(saved: SavedProjectV3) -> Option<Project> {
+    try_convert_from_saved_project_v3(saved).ok()
 }
 
 /// Validate and reconstruct a saved project without silently discarding invalid data.
-pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult<Project> {
+pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult<Project> {
     check_execution()?;
     if saved.version != PROJECT_VERSION {
         return Err(AppError::InvalidProjectFormat(format!(

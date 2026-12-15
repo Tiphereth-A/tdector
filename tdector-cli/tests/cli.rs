@@ -310,6 +310,7 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
     let project = Project::new("\u{feff}猫 café\n\n犬\n");
     let info = project.query(&["info"]);
     assert_eq!(info["project_name"], "試験 project");
+    assert_eq!(info["project_format_version"], 3);
     assert_eq!(info["segment_count"], 2);
     assert_eq!(info["token_count"], 3);
     let text = project.write(
@@ -357,7 +358,7 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
     let exported = project.run(&["export", "json"]);
     assert_exit(&exported, 0);
     let artifact: Value = serde_json::from_slice(&exported.stdout).expect("raw saved project");
-    assert_eq!(artifact["version"], 2);
+    assert_eq!(artifact["version"], 3);
     assert!(artifact.get("schema_version").is_none());
     envelope(
         &run(
@@ -951,7 +952,7 @@ fn dry_run_and_raw_project_output_do_not_modify_input() {
     let output = project.run(&["vocab", "set", "cat", "--text", "animal", "--output", "-"]);
     assert_exit(&output, 0);
     let artifact: Value = serde_json::from_slice(&output.stdout).expect("raw project only");
-    assert_eq!(artifact["version"], 2);
+    assert_eq!(artifact["version"], 3);
     assert!(artifact.get("ok").is_none());
     let reloaded = envelope(
         &run(
@@ -1487,11 +1488,13 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
         "sample/ginger.json",
         "sample/epigraph.json",
         "tdector-file/tests/libs/project/sample/migrate_v1_to_v2.json",
+        "tdector-file/tests/libs/project/sample/migrate_v2_to_v3.json",
     ] {
         let directory = tempfile::tempdir().expect("temporary directory");
         let source = repository.join(relative);
         let edited = directory.path().join("edited.json");
-        envelope(&run(&["-p", path(&source), "validate", "--json"], None), 0);
+        let validated = envelope(&run(&["-p", path(&source), "validate", "--json"], None), 0);
+        assert_eq!(validated["data"]["project_format_version"], 3);
         envelope(
             &run(
                 &[
@@ -1511,6 +1514,9 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
             ),
             0,
         );
+        let saved: Value = serde_json::from_slice(&fs::read(&edited).expect("edited project"))
+            .expect("project JSON");
+        assert_eq!(saved["version"], 3);
         let shown = envelope(
             &run(
                 &[
@@ -1529,6 +1535,8 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
         assert_eq!(shown["data"]["translation"], "CLI round trip 雪");
         let exported = run(&["-p", path(&edited), "export", "json"], None);
         assert_exit(&exported, 0);
+        let json: Value = serde_json::from_slice(&exported.stdout).expect("export JSON");
+        assert_eq!(json["version"], 3);
         envelope(
             &run(&["-p", "-", "validate", "--json"], Some(&exported.stdout)),
             0,

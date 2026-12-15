@@ -39,7 +39,7 @@ Token and rule indices remain zero-based. Project replacement or import can chan
 
 `import_texts` tokenizes the sentences and dictionary before changing the session. It groups repeated keywords in first-seen order and keeps each meaning as an editable row. The first token is the keyword, which the exporter stores once per dictionary entry. A successful import replaces the rows, tokenizer source, and project name while preserving the existing vocabulary, word comments, and formation rules. A failed import retains the current project. GUI presentation state is reset only after success.
 
-Version 2 project JSON stores the original Rhai source in the optional top-level `tokenizer` string. Reading the project preserves that string without compiling or executing it. Saved word references determine token boundaries. Projects without a recorded tokenizer omit the field on save.
+Version 3 project JSON stores dictionary entries under `dictionary` and the original Rhai source in the optional `tokenizer` string. Loading uses the saved word references without running the tokenizer. Version 1 files first migrate to the indexed vocabulary introduced in version 2. Version 2 files retain any dictionary entries and tokenizer source they already contain. Missing dictionaries default to an empty list, and a missing tokenizer stays absent. Migration runs in memory. Only a save or JSON export writes version 3.
 
 Custom tokenization must return strings. Mixed arrays are rejected rather than silently dropping non-string values.
 

@@ -48,13 +48,18 @@ fn tokenizer_source_round_trips_without_retokenizing_saved_rows() {
         .load_json(&saved.to_string())
         .expect("stored script is metadata");
     assert_eq!(restored.project().segments[0].tokens.len(), 2);
-    saved.as_object_mut().expect("project").remove("tokenizer");
+    saved["version"] = 2.into();
+    let fields = saved.as_object_mut().expect("project");
+    fields.remove("tokenizer");
+    fields.remove("dictionary");
     restored
         .load_json(&saved.to_string())
         .expect("older project");
     assert!(restored.project().tokenizer.is_none());
     let legacy: serde_json::Value =
         serde_json::from_slice(&restored.save_snapshot().expect("save").bytes).expect("JSON");
+    assert_eq!(legacy["version"], 3);
+    assert_eq!(legacy["dictionary"], serde_json::json!([]));
     assert!(legacy.get("tokenizer").is_none());
 }
 

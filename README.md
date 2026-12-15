@@ -100,7 +100,9 @@ Choose **File → New Project...** to select a TXT file of sentences, a TXT file
 
 The first token on each dictionary line is the keyword. Repeating it adds another meaning to the same entry. JSON stores one vocabulary reference in `dictionary[].keyword` and the remaining tokens of each line in a separate `items[].words` array.
 
-Use `tdector new` or `tdector gui new` with `--sentences FILE`, `--dictionary FILE`, or both. Both commands require `--tokenizer`. Pass `whitespace`, `character`, or the path to a Rhai script. Project JSON stores the exact script in the top-level `tokenizer` string. Older projects without this field still load.
+Use `tdector new` or `tdector gui new` with `--sentences FILE`, `--dictionary FILE`, or both. Both commands require `--tokenizer`. Pass `whitespace`, `character`, or the path to a Rhai script. Project JSON stores the exact script in the top-level `tokenizer` string.
+
+**Project compatibility.** Saves and JSON exports use version 3 so older apps that could discard the dictionary or tokenizer reject the file. You can still open versions 1 and 2. To keep a copy that opens in an older app, save the upgraded project to a new file.
 
 The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences.
 
