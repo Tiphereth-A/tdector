@@ -12,6 +12,53 @@ fn sentences_without_a_dictionary_provide_usages_but_no_definitions() {
 }
 
 #[test]
+fn tokenizer_source_round_trips_without_retokenizing_saved_rows() {
+    let mut session = imported("cat dog");
+    let snapshot = session.save_snapshot().expect("whitespace snapshot");
+    let mut saved: serde_json::Value = serde_json::from_slice(&snapshot.bytes).expect("JSON");
+    assert_eq!(
+        saved["tokenizer"],
+        TokenizationRule::default_whitespace().command
+    );
+
+    let custom = TokenizationRule {
+        command: "// separators\r\nfn tokenize(line) { line.split(\"|\") }\r\n".into(),
+        ..TokenizationRule::default_whitespace()
+    };
+    session
+        .import_texts("猫|runs", "猫|cat", "Custom", &custom)
+        .expect("custom import");
+    let snapshot = session.save_snapshot().expect("custom snapshot");
+    let mut restored = Session::default();
+    restored
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("JSON"))
+        .expect("load");
+    assert_eq!(
+        restored.project().tokenizer.as_deref(),
+        Some(custom.command.as_str())
+    );
+    assert_eq!(
+        restored.save_snapshot().expect("round trip").bytes,
+        snapshot.bytes
+    );
+
+    // Saved tokens are authoritative, even if the source is unavailable or invalid.
+    saved["tokenizer"] = "not executable".into();
+    restored
+        .load_json(&saved.to_string())
+        .expect("stored script is metadata");
+    assert_eq!(restored.project().segments[0].tokens.len(), 2);
+    saved.as_object_mut().expect("project").remove("tokenizer");
+    restored
+        .load_json(&saved.to_string())
+        .expect("older project");
+    assert!(restored.project().tokenizer.is_none());
+    let legacy: serde_json::Value =
+        serde_json::from_slice(&restored.save_snapshot().expect("save").bytes).expect("JSON");
+    assert!(legacy.get("tokenizer").is_none());
+}
+
+#[test]
 fn separate_dictionary_groups_headwords_without_indexing_sentences_as_definitions() {
     let mut session = Session::default();
     session

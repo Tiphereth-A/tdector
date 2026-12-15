@@ -85,8 +85,11 @@ impl Project {
         let file = directory.path().join("project with spaces.json");
         let imported = run(
             &[
-                "import",
+                "new",
+                "--sentences",
                 "-",
+                "--tokenizer",
+                "whitespace",
                 "--name",
                 "試験 project",
                 "--output",
@@ -132,7 +135,7 @@ fn advertised_commands_have_nested_help_and_version_is_text() {
         vec![],
         vec!["info"],
         vec!["validate"],
-        vec!["import"],
+        vec!["new"],
         vec!["segment", "list"],
         vec!["segment", "show"],
         vec!["segment", "translate"],
@@ -184,6 +187,18 @@ fn argument_errors_use_json_even_when_json_follows_the_subcommand() {
         vec!["segment", "list", "--all", "--offset", "0", "--json"],
         vec!["similar", "tokens", "cat", "--limit", "21", "--json"],
         vec!["unknown-command", "--json"],
+        vec!["import", "old.txt", "--dry-run", "--json"],
+        vec!["new", "--tokenizer", "whitespace", "--dry-run", "--json"],
+        vec!["new", "--sentences", "source.txt", "--dry-run", "--json"],
+        vec![
+            "new",
+            "--dictionary",
+            "dict.txt",
+            "--tokerizer",
+            "character",
+            "--dry-run",
+            "--json",
+        ],
     ] {
         envelope(&run(&args, None), 2);
     }
@@ -220,9 +235,21 @@ fn option_conflicts_are_rejected_before_reading_stdin() {
             "--json",
         ],
         vec![
-            "import",
+            "new",
+            "--sentences",
             "-",
-            "--tokenizer-script",
+            "--dictionary",
+            "-",
+            "--tokenizer",
+            "character",
+            "--dry-run",
+            "--json",
+        ],
+        vec![
+            "new",
+            "--dictionary",
+            "-",
+            "--tokenizer",
             "-",
             "--dry-run",
             "--json",
@@ -342,12 +369,19 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
 }
 
 #[test]
-fn leading_hyphen_input_paths_work_after_double_dash() {
+fn new_accepts_a_leading_hyphen_in_an_attached_input_path() {
     let directory = tempfile::tempdir().expect("temporary directory");
     fs::write(directory.path().join("-source.txt"), "cat").expect("source");
     let output = binary()
         .current_dir(directory.path())
-        .args(["import", "--dry-run", "--json", "--", "-source.txt"])
+        .args([
+            "new",
+            "--sentences=-source.txt",
+            "--tokenizer",
+            "whitespace",
+            "--dry-run",
+            "--json",
+        ])
         .output()
         .expect("run CLI");
     let report = envelope(&output, 0);
@@ -356,7 +390,39 @@ fn leading_hyphen_input_paths_work_after_double_dash() {
 }
 
 #[test]
-fn fresh_import_names_and_empty_tokenizer_lines_follow_the_contract() {
+fn dictionary_only_project_uses_the_dictionary_name_and_selected_tokenizer() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let dictionary = directory.path().join("meanings.txt");
+    fs::write(&dictionary, "\u{feff}猫犬\n猫鳥").expect("dictionary");
+    let output = run(
+        &[
+            "new",
+            "--dictionary",
+            path(&dictionary),
+            "--tokenizer",
+            "character",
+            "-o",
+            "-",
+        ],
+        None,
+    );
+    assert_exit(&output, 0);
+    let saved: Value = serde_json::from_slice(&output.stdout).expect("project");
+    assert_eq!(saved["project_name"], "meanings");
+    assert_eq!(
+        saved["tokenizer"],
+        tdector_eval::TokenizationRule::default_character().command
+    );
+    assert_eq!(saved["sentences"], json!([]));
+    let items = saved["dictionary"][0]["items"]
+        .as_array()
+        .expect("meanings");
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["words"].as_array().expect("definition").len(), 1);
+}
+
+#[test]
+fn new_project_names_and_empty_tokenizer_lines_follow_the_contract() {
     let directory = tempfile::tempdir().expect("temporary directory");
     let source = directory.path().join("named source.txt");
     let tokenizer = directory.path().join("skip.rhai");
@@ -368,9 +434,10 @@ fn fresh_import_names_and_empty_tokenizer_lines_follow_the_contract() {
     .expect("tokenizer");
     let output = run(
         &[
-            "import",
+            "new",
+            "--sentences",
             path(&source),
-            "--tokenizer-script",
+            "--tokenizer",
             path(&tokenizer),
             "--output",
             "-",
@@ -380,8 +447,23 @@ fn fresh_import_names_and_empty_tokenizer_lines_follow_the_contract() {
     assert_exit(&output, 0);
     let saved: Value = serde_json::from_slice(&output.stdout).expect("saved project");
     assert_eq!(saved["project_name"], "named source");
+    assert_eq!(
+        saved["tokenizer"],
+        fs::read_to_string(&tokenizer).expect("tokenizer source")
+    );
     assert_eq!(saved["sentences"].as_array().expect("segments").len(), 2);
-    let output = run(&["import", "-", "--output", "-"], Some("猫".as_bytes()));
+    let output = run(
+        &[
+            "new",
+            "--sentences",
+            "-",
+            "--tokenizer",
+            "whitespace",
+            "--output",
+            "-",
+        ],
+        Some("猫".as_bytes()),
+    );
     assert_exit(&output, 0);
     let saved: Value = serde_json::from_slice(&output.stdout).expect("saved project");
     assert_eq!(saved["project_name"], "Untitled");
@@ -429,7 +511,10 @@ fn segment_ids_address_sentences_and_individual_dictionary_meanings() {
     let sentences = project.write("sentences.txt", "cat runs");
     let dictionary = project.write("dictionary.txt", "cat animal\ndog animal\ncat pet");
     let receipt = project.query(&[
-        "import",
+        "new",
+        "--tokenizer",
+        "whitespace",
+        "--sentences",
         path(&sentences),
         "--dictionary",
         path(&dictionary),
@@ -595,13 +680,17 @@ fn every_mutation_requires_one_save_choice_and_text_choice() {
 }
 
 #[test]
-fn replacement_import_preserves_both_source_files_even_with_overwrite() {
+fn new_preserves_all_input_files_even_with_overwrite() {
     let project = Project::new("old text");
     let sentences = project.write("sentences.txt", "cat runs");
     let dictionary = project.write("dictionary.txt", "cat animal");
-    for destination in [&sentences, &dictionary] {
+    let script = project.write("script.rhai", "fn tokenize(line) { line.split() }");
+    for destination in [&sentences, &dictionary, &script] {
         let output = project.run(&[
-            "import",
+            "new",
+            "--tokenizer",
+            path(&script),
+            "--sentences",
             path(&sentences),
             "--dictionary",
             path(&dictionary),
@@ -619,6 +708,10 @@ fn replacement_import_preserves_both_source_files_even_with_overwrite() {
         assert_eq!(
             fs::read_to_string(&dictionary).expect("dictionary"),
             "cat animal"
+        );
+        assert_eq!(
+            fs::read_to_string(&script).expect("script"),
+            "fn tokenize(line) { line.split() }"
         );
     }
 }
@@ -1296,13 +1389,24 @@ fn replacement_import_preserves_project_metadata_but_replaces_segments() {
     ])), 0);
     let source = project.write("replacement.txt", "cats cat\nnew");
     envelope(
-        &project.run(&["import", path(&source), "--in-place", "--json"]),
+        &project.run(&[
+            "new",
+            "--sentences",
+            path(&source),
+            "--tokenizer",
+            "whitespace",
+            "--in-place",
+            "--json",
+        ]),
         2,
     );
     envelope(
         &run(
             &[
-                "import",
+                "new",
+                "--tokenizer",
+                "whitespace",
+                "--sentences",
                 path(&source),
                 "--replace-text",
                 "--dry-run",
@@ -1312,7 +1416,15 @@ fn replacement_import_preserves_project_metadata_but_replaces_segments() {
         ),
         2,
     );
-    project.query(&["import", path(&source), "--replace-text", "--in-place"]);
+    project.query(&[
+        "new",
+        "--sentences",
+        path(&source),
+        "--tokenizer",
+        "whitespace",
+        "--replace-text",
+        "--in-place",
+    ]);
     let info = project.query(&["info"]);
     assert_eq!(info["project_name"], "試験 project");
     assert_eq!(info["segment_count"], 2);

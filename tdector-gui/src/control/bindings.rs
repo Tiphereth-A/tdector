@@ -5,6 +5,12 @@ use tdector_app::api::{self, Pagination, Query};
 use tdector_core::enums::SortMode;
 use tdector_eval::FormationType;
 
+const TOKENIZERS: [(&str, Tokenizer); 3] = [
+    ("word-based", Tokenizer::Words),
+    ("character-based", Tokenizer::Characters),
+    ("custom-script", Tokenizer::Custom),
+];
+
 const SORTS: [&str; 12] = [
     "index-asc",
     "index-desc",
@@ -272,9 +278,26 @@ impl DecryptionApp {
                     ]);
                 }
             }
-            "custom-tokenization" => {
-                if let Some(d) = &self.custom_tokenization_popup {
-                    add("script", "text", json!(d.command), "draft", Value::Null);
+            "import-options" => {
+                if let Some(d) = &self.pending_import {
+                    let tokenizer = TOKENIZERS
+                        .iter()
+                        .find(|(_, t)| *t == d.tokenizer)
+                        .map(|(id, _)| id);
+                    add("name", "text", json!(d.name()), "read-only", Value::Null);
+                    add(
+                        "tokenizer",
+                        "enum",
+                        json!(tokenizer),
+                        "draft",
+                        json!(TOKENIZERS.map(|(name, _)| name)),
+                    );
+                    let mode = if d.tokenizer == Tokenizer::Custom {
+                        "draft"
+                    } else {
+                        "read-only"
+                    };
+                    add("script", "text", json!(d.rule().command), mode, Value::Null);
                     add(
                         "test-text",
                         "text",
@@ -285,31 +308,24 @@ impl DecryptionApp {
                     add(
                         "preview",
                         "array",
-                        json!(d.preview),
+                        json!(d.preview.as_deref().unwrap_or_default()),
                         "read-only",
                         Value::Null,
                     );
+                    results = json!({
+                        "sentence_count": d.sentences.count(),
+                        "dictionary_item_count": d.dictionary.count(),
+                        "preview_error": d.preview.as_ref().err().map(ToString::to_string),
+                    });
                     actions.extend([
+                        action("word-based", d.can_import()),
+                        action("character-based", d.can_import()),
+                        action("custom-script", true),
                         action("test", true),
-                        action("apply", true),
+                        action("apply", d.can_import()),
                         action("cancel", true),
                     ]);
                 }
-            }
-            "import-options" => {
-                add(
-                    "name",
-                    "text",
-                    json!(self.pending_import.as_ref().map(|data| &data.name)),
-                    "read-only",
-                    Value::Null,
-                );
-                actions.extend([
-                    action("word-based", true),
-                    action("character-based", true),
-                    action("custom-script", true),
-                    action("cancel", true),
-                ]);
             }
             "confirmation" => {
                 add(
@@ -426,6 +442,11 @@ impl DecryptionApp {
         actions.push(action("close", true));
         let mut scroll_areas = Vec::new();
         match window.kind.as_str() {
+            "import-options" => {
+                for area in ["sentences", "dictionary", "script", "preview"] {
+                    scroll_areas.push(json!({"id":area}));
+                }
+            }
             "main" => {
                 scroll_areas.push(json!({"id":"main"}));
                 for &s in &displayed {
@@ -654,17 +675,28 @@ impl DecryptionApp {
                     _ => return Err(invalid("Unknown draft control")),
                 }
             }
-            "custom-tokenization" => {
+            "import-options" => {
                 let d = self
-                    .custom_tokenization_popup
+                    .pending_import
                     .as_mut()
-                    .ok_or_else(|| invalid("Closed draft"))?;
+                    .ok_or_else(|| invalid("Closed import"))?;
                 match name {
-                    "script" => d.command = text()?,
-                    "test-text" => d.test_text = text()?,
+                    "tokenizer" => {
+                        let id = text()?;
+                        d.tokenizer = TOKENIZERS
+                            .iter()
+                            .find(|(name, _)| *name == id)
+                            .map(|(_, tokenizer)| *tokenizer)
+                            .ok_or_else(|| invalid("Unknown tokenizer"))?;
+                    }
+                    "script" => d.custom_script = text()?,
+                    "test-text" => {
+                        d.selected = None;
+                        d.test_text = text()?;
+                    }
                     _ => return Err(invalid("Unknown draft control")),
                 }
-                d.preview.clear();
+                d.refresh_preview();
             }
             _ => {
                 return Err(failure(
@@ -824,57 +856,29 @@ impl DecryptionApp {
                 self.execute_action(action, ctx);
             }
             "import-options" => {
-                let import_data = self
-                    .pending_import
-                    .clone()
-                    .ok_or_else(|| invalid("Closed import"))?;
-                if requested == "custom-script" {
-                    self.pending_import = None;
-                    self.custom_tokenization_popup = Some(CustomTokenizationDialog {
-                        import_data,
-                        command: "fn tokenize(line) { line.split(\" \") }".into(),
-                        test_text: String::new(),
-                        preview: Vec::new(),
-                    });
-                    self.sync_control_windows();
-                    return Ok(
-                        json!({"handle":self.control_windows.borrow().find("custom-tokenization",None).map(|w|w.handle.clone()),"kind":"custom-tokenization"}),
-                    );
-                }
-                let rule = if requested == "word-based" {
-                    TokenizationRule::default_whitespace()
-                } else {
-                    TokenizationRule::default_character()
-                };
-                if !self.import_files(&import_data, &rule, ctx) {
-                    return Err(invalid(self.error_message.clone().unwrap_or_default()));
-                }
-            }
-            "custom-tokenization" => {
                 let d = self
-                    .custom_tokenization_popup
-                    .clone()
-                    .ok_or_else(|| invalid("Closed tokenizer"))?;
-                let rule = TokenizationRule {
-                    description: "Custom tokenization".into(),
-                    command: d.command,
-                    cached_ast: tdector_eval::default_cached_ast(),
-                };
-                if requested == "test" {
-                    let preview = tdector_app::Session::preview_tokenization(&rule, &d.test_text)
-                        .map_err(app_error)?;
-                    if let Some(d) = &mut self.custom_tokenization_popup {
-                        d.preview = preview.clone();
+                    .pending_import
+                    .as_mut()
+                    .ok_or_else(|| invalid("Closed import"))?;
+                match requested {
+                    "custom-script" => {
+                        d.tokenizer = Tokenizer::Custom;
+                        d.refresh_preview();
+                        return Ok(json!({"handle":handle,"kind":kind}));
                     }
-                    return Ok(json!({"handle":handle,"preview":preview}));
+                    "test" => {
+                        d.refresh_preview();
+                        return Ok(
+                            json!({"handle":handle,"preview":d.preview.clone().map_err(app_error)?}),
+                        );
+                    }
+                    // Keep the existing one-step tokenizer actions for automation.
+                    "word-based" => d.tokenizer = Tokenizer::Words,
+                    "character-based" => d.tokenizer = Tokenizer::Characters,
+                    "apply" => {}
+                    _ => return Err(invalid("Unknown import action")),
                 }
-                if !self.import_files(&d.import_data, &rule, ctx) {
-                    return Err(failure(
-                        "script_error",
-                        self.error_message.clone().unwrap_or_default(),
-                        4,
-                    ));
-                }
+                self.apply_import(ctx).map_err(app_error)?;
             }
             "definition" | "references" | "similar-segments" => {
                 let id = self.next_popup_id;

@@ -244,11 +244,8 @@ impl DecryptionApp {
                 true,
             ));
         }
-        if self.custom_tokenization_popup.is_some() {
-            live.push(("custom-tokenization", json!({}), None, true));
-        }
         if self.pending_import.is_some() {
-            live.push(("import-options", json!({}), None, false));
+            live.push(("import-options", json!({}), None, true));
         }
         if self.error_message.is_some() {
             live.push(("error", json!({}), None, false));
@@ -389,9 +386,7 @@ impl DecryptionApp {
                     .ok_or_else(|| fail("invalid_arguments", "A scroll area is required"))?;
                 let prefix = format!("g{generation}:");
                 let area = area.strip_prefix(&prefix).unwrap_or(area);
-                if area != "main" && area != "content" && !area.starts_with("segment:") {
-                    return Err(fail("unknown_control", "Unknown scroll area"));
-                }
+                // control_execute already checked this area against the live window's inspection.
                 let offset = pair("x", "y")?;
                 if offset.iter().any(|n| *n < 0.0) {
                     return Err(fail("invalid_value", "Scroll offsets cannot be negative"));

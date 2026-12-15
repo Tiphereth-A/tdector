@@ -181,6 +181,7 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
     check_execution()?;
     Ok(Project {
         project_name: saved.project_name,
+        tokenizer: saved.tokenizer,
         vocabulary,
         vocabulary_comments,
         formatted_word_comments,

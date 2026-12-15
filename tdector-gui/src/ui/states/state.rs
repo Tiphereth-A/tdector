@@ -5,19 +5,12 @@ use std::sync::{Arc, Mutex};
 use eframe::egui;
 
 use crate::enums::{AppAction, CommentTarget, FormationType, PinnedPopup, SortMode};
+use crate::ui::states::import::ImportDialog;
 use crate::ui::{DefinitionPopup, ReferencePopup};
 use tdector_app::{SaveToken, Session};
 use tdector_eval::AppError;
 
-type AsyncFileResult<T> = Arc<Mutex<Option<Result<T, AppError>>>>;
-type PendingTextFile = AsyncFileResult<(u64, ImportData)>;
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ImportData {
-    pub content: String,
-    pub name: String,
-    pub dictionary: String,
-}
+pub(super) type AsyncFileResult<T> = Arc<Mutex<Option<Result<T, AppError>>>>;
 type PendingProjectFile = AsyncFileResult<(u64, String, String, Option<String>)>;
 type PendingFontFile = AsyncFileResult<(Vec<u8>, String)>;
 type PendingSaveResult = AsyncFileResult<(SaveToken, Option<String>)>;
@@ -98,18 +91,6 @@ pub struct UpdateSentenceCommentDialog {
     pub comment: String,
 }
 
-/// Dialog for creating a custom tokenization rule during import
-#[derive(Debug, Clone)]
-pub struct CustomTokenizationDialog {
-    pub import_data: ImportData,
-    /// Rhai script implementing the tokenization logic
-    pub command: String,
-    /// Test text to preview the rule's effect
-    pub test_text: String,
-    /// Preview of tokens generated from test text
-    pub preview: Vec<String>,
-}
-
 /// Main application state for the decryption UI
 pub struct DecryptionApp {
     #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
@@ -130,9 +111,7 @@ pub struct DecryptionApp {
     pub(crate) current_page: usize,
     /// Number of segments per page
     pub(crate) page_size: usize,
-    pub(crate) pending_import: Option<ImportData>,
-    /// Result of async text file load operation
-    pub(crate) pending_text_file: PendingTextFile,
+    pub(crate) pending_import: Option<ImportDialog>,
     /// Result of async project file load operation
     pub(crate) pending_project_file: PendingProjectFile,
     /// Result of async font file load operation
@@ -171,8 +150,6 @@ pub struct DecryptionApp {
     pub(crate) update_comment_popup: Option<UpdateCommentDialog>,
     /// Segment comment editing dialog
     pub(crate) update_sentence_comment_popup: Option<UpdateSentenceCommentDialog>,
-    /// Custom tokenization rule creation dialog during import
-    pub(crate) custom_tokenization_popup: Option<CustomTokenizationDialog>,
     /// Popups pinned to remain visible (not auto-closing)
     pub(crate) pinned_popups: Vec<PinnedPopup>,
     /// Counter for generating unique popup IDs
@@ -222,7 +199,6 @@ impl Default for DecryptionApp {
             current_page: 0,
             page_size: 10,
             pending_import: None,
-            pending_text_file: Arc::new(Mutex::new(None)),
             pending_project_file: Arc::new(Mutex::new(None)),
             pending_font_file: Arc::new(Mutex::new(None)),
             pending_save_result: Arc::new(Mutex::new(None)),
@@ -243,7 +219,6 @@ impl Default for DecryptionApp {
             new_formation_rule_popup: None,
             update_comment_popup: None,
             update_sentence_comment_popup: None,
-            custom_tokenization_popup: None,
             pinned_popups: Vec::new(),
             next_popup_id: 0,
             cached_filtered_indices: Vec::new(),

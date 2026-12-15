@@ -5,10 +5,12 @@ use std::path::{Path, PathBuf};
 use egui::Context;
 use serde_json::{Value, json};
 use tdector_app::{Command, PreparedLoad};
+#[cfg(test)]
 use tdector_eval::TokenizationRule;
 
 use super::protocol::{ControlError, Result};
 use crate::enums::{AppAction, PinnedPopup};
+use crate::ui::states::import::{ImportDialog, ImportFile, Source, Tokenizer};
 use crate::ui::states::state::*;
 use crate::ui::{DefinitionPopup, ReferencePopup};
 
@@ -40,7 +42,10 @@ pub(crate) enum PendingOperation {
         path: PathBuf,
         bytes: Vec<u8>,
     },
-    Import(ImportData),
+    New {
+        dialog: Box<ImportDialog>,
+        review: bool,
+    },
 }
 
 pub(super) fn failure(code: &str, message: impl Into<String>, exit_code: u8) -> ControlError {
@@ -92,6 +97,26 @@ pub(super) fn index(args: &Value, field: &str) -> Result<usize> {
         .and_then(Value::as_u64)
         .and_then(|n| usize::try_from(n).ok())
         .ok_or_else(|| invalid(format!("{field} must be a non-negative integer")))
+}
+
+fn read_text(path: &Path) -> Result<String> {
+    let bytes = tdector_io::read_file(path).map_err(io_error)?;
+    Ok(tdector_io::decode_utf8(&bytes)
+        .map_err(io_error)?
+        .to_owned())
+}
+
+fn new_project_input(args: &Value, key: &str) -> Result<ImportFile> {
+    if args[key].is_null() {
+        return Ok(ImportFile::default());
+    }
+    let path = Path::new(string(args, key)?);
+    let name = path
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    Ok(ImportFile::new(name, read_text(path)?))
 }
 
 fn already_open(handle: &str) -> ControlError {
@@ -193,7 +218,7 @@ impl DecryptionApp {
             }
             "move" | "resize" => self.control_geometry(ctx, command, &args),
             "close" => self.control_close(ctx, string(&args, "handle")?),
-            "load" | "import" => self.control_read(ctx, command, &args),
+            "load" | "new" => self.control_read(ctx, command, &args),
             "font" => self.control_font(ctx, Path::new(string(&args, "path")?)),
             "save" => self.control_save(ctx, &args),
             "export" => self.control_export(&args),
@@ -520,7 +545,6 @@ impl DecryptionApp {
                 "new-formation-rule" => self.new_formation_rule_popup = None,
                 "word-comment" => self.update_comment_popup = None,
                 "segment-comment" => self.update_sentence_comment_popup = None,
-                "custom-tokenization" => self.custom_tokenization_popup = None,
                 "import-options" => self.pending_import = None,
                 "error" => self.error_message = None,
                 "confirmation" => {
@@ -557,43 +581,44 @@ impl DecryptionApp {
     }
 
     fn control_read(&mut self, ctx: &Context, command: &str, args: &Value) -> Result<Value> {
-        let path = PathBuf::from(string(args, "path")?);
-        let bytes = tdector_io::read_file(&path).map_err(io_error)?;
-        let content = tdector_io::decode_utf8(&bytes).map_err(io_error)?;
-        let pending =
-            if command == "load" {
-                PendingOperation::Load {
-                    prepared: self.session.prepare_load_json(content).map_err(app_error)?,
-                    path,
-                    bytes,
-                }
-            } else {
-                if let Some(w) =
-                    self.control_windows.borrow().windows.iter().find(|w| {
-                        matches!(w.kind.as_str(), "import-options" | "custom-tokenization")
-                    })
-                {
-                    return Err(already_open(&w.handle));
-                }
-                let dictionary = if args["dictionary"].is_null() {
-                    String::new()
-                } else {
-                    let path = Path::new(string(args, "dictionary")?);
-                    let bytes = tdector_io::read_file(path).map_err(io_error)?;
-                    tdector_io::decode_utf8(&bytes)
-                        .map_err(io_error)?
-                        .to_owned()
-                };
-                PendingOperation::Import(ImportData {
-                    content: content.to_owned(),
-                    dictionary,
-                    name: path
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                })
+        let pending = if command == "load" {
+            let path = PathBuf::from(string(args, "path")?);
+            let bytes = tdector_io::read_file(&path).map_err(io_error)?;
+            let content = tdector_io::decode_utf8(&bytes).map_err(io_error)?;
+            PendingOperation::Load {
+                prepared: self.session.prepare_load_json(content).map_err(app_error)?,
+                path,
+                bytes,
+            }
+        } else {
+            if let Some(w) = self.control_windows.borrow().find("import-options", None) {
+                return Err(already_open(&w.handle));
+            }
+            if args["sentences"].is_null() && args["dictionary"].is_null() {
+                return Err(invalid(
+                    "Specify --sentences FILE, --dictionary FILE, or both",
+                ));
+            }
+            let review = match args.get("review") {
+                None => false,
+                Some(value) => value
+                    .as_bool()
+                    .ok_or_else(|| invalid("review must be a boolean"))?,
             };
+            let mut dialog = Box::new(ImportDialog::new(self.session.revision()));
+            dialog.tokenizer = match string(args, "tokenizer")? {
+                "whitespace" => Tokenizer::Words,
+                "character" => Tokenizer::Characters,
+                "" => return Err(invalid("Specify a tokenizer or Rhai script file")),
+                path => {
+                    dialog.custom_script = read_text(Path::new(path))?;
+                    Tokenizer::Custom
+                }
+            };
+            dialog.sentences = new_project_input(args, "sentences")?;
+            dialog.dictionary = new_project_input(args, "dictionary")?;
+            PendingOperation::New { dialog, review }
+        };
         if self.session.is_dirty() {
             if let Some(w) = self
                 .control_windows
@@ -611,12 +636,12 @@ impl DecryptionApp {
             };
             self.control_data.pending = Some(pending);
             self.confirmation = Some((
-                "You have unsaved changes. Continue with the requested file?".into(),
+                "You have unsaved changes. Continue with the requested project?".into(),
                 action,
             ));
             self.sync_control_windows();
             return Ok(
-                json!({"applied":false,"handle":self.control_windows.borrow().find("confirmation",None).map(|w| w.handle.clone())}),
+                json!({"applied":false,"kind":"confirmation","handle":self.control_windows.borrow().find("confirmation",None).map(|w| w.handle.clone())}),
             );
         }
         self.control_commit_read(ctx, pending)
@@ -636,12 +661,27 @@ impl DecryptionApp {
                 self.sync_control_windows();
                 Ok(json!({"loaded":true,"generation":self.control_windows.borrow().generation}))
             }
-            PendingOperation::Import(data) => {
-                self.pending_import = Some(data);
-                self.sync_control_windows();
-                Ok(
-                    json!({"handle":self.control_windows.borrow().find("import-options",None).map(|w| w.handle.clone()),"kind":"import-options"}),
-                )
+            PendingOperation::New { mut dialog, review } => {
+                if review {
+                    dialog.select_first_line(Source::Sentences);
+                    self.pending_import = Some(*dialog);
+                    self.sync_control_windows();
+                    return Ok(json!({
+                        "applied": false,
+                        "handle": self.control_windows.borrow().find("import-options", None).map(|w| w.handle.clone()),
+                        "kind": "import-options",
+                    }));
+                }
+                self.create_project(&dialog, ctx).map_err(app_error)?;
+                let project = self.session.project();
+                Ok(json!({
+                    "applied": true,
+                    "project_name": project.project_name,
+                    "sentence_count": project.sentence_count(),
+                    "dictionary_item_count": project.dictionary_item_count(),
+                    "segment_count": project.segments.len(),
+                    "generation": self.control_windows.borrow().generation,
+                }))
             }
         }
     }
@@ -651,7 +691,7 @@ impl DecryptionApp {
         let matches = matches!(
             (&self.control_data.pending, action),
             (Some(PendingOperation::Load { .. }), AppAction::Open)
-                | (Some(PendingOperation::Import(_)), AppAction::Import)
+                | (Some(PendingOperation::New { .. }), AppAction::Import)
         );
         if matches && let Some(pending) = self.control_data.pending.take() {
             if let Err(error) = self.control_commit_read(ctx, pending) {

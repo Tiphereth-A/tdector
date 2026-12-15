@@ -71,6 +71,10 @@ pub struct SavedProjectV2 {
     #[serde(default)]
     pub project_name: String,
 
+    /// Tokenizer source is metadata. Loading uses the saved word references.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokenizer: Option<String>,
+
     /// All word formation rules in the project
     #[serde(default)]
     pub formation: Vec<FormationRule>,

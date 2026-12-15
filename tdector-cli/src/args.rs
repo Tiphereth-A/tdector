@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use clap::builder::TypedValueParser;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use tdector_app::SegmentId;
 use tdector_app::api::{FormationKind, LookupKind, Pagination, RuleSelector, SegmentSort};
@@ -38,17 +39,13 @@ pub enum Command {
     /// Parse, migrate, validate references, and reconstruct derived words without saving
     Validate,
     /// Create a project or explicitly replace its text, retaining vocabulary and rules
-    Import {
-        input: PathBuf,
-        /// Dictionary text, one headword followed by its definition per line
-        #[arg(long)]
-        dictionary: Option<PathBuf>,
+    New {
+        #[command(flatten)]
+        inputs: NewProjectOptions,
         #[arg(long)]
         name: Option<String>,
         #[arg(long)]
         replace_text: bool,
-        #[command(flatten)]
-        tokenizer: TokenizerOptions,
         #[command(flatten)]
         save: SaveOptions,
     },
@@ -340,7 +337,36 @@ pub struct TokenTarget {
     pub token: usize,
 }
 
+/// Shared input contract for headless, GUI and interactive project creation.
 #[derive(Debug, Args)]
+#[command(group(clap::ArgGroup::new("inputs")
+    .required(true)
+    .multiple(true)
+    .args(["sentences", "dictionary"])))]
+pub struct NewProjectOptions {
+    /// UTF-8 sentence text, one sentence per line
+    #[arg(long, value_name = "FILE")]
+    pub sentences: Option<PathBuf>,
+    /// UTF-8 dictionary text, one meaning per line
+    #[arg(long, value_name = "FILE")]
+    pub dictionary: Option<PathBuf>,
+    /// Use a built-in tokenizer or a UTF-8 Rhai file defining tokenize(line)
+    #[arg(long, value_name = "whitespace|character|FILE",
+        value_parser = clap::builder::PathBufValueParser::new().map(TokenizerOptions::from_selector))]
+    pub tokenizer: TokenizerOptions,
+}
+
+impl NewProjectOptions {
+    pub fn paths(&self) -> [(&'static str, Option<&Path>); 3] {
+        [
+            ("sentence", self.sentences.as_deref()),
+            ("dictionary", self.dictionary.as_deref()),
+            ("tokenizer", self.tokenizer.tokenizer_script.as_deref()),
+        ]
+    }
+}
+
+#[derive(Debug, Clone, Args)]
 #[group(multiple = true)]
 pub struct TokenizerOptions {
     /// Built-in strategy (default: whitespace)
@@ -349,6 +375,18 @@ pub struct TokenizerOptions {
     /// UTF-8 Rhai source defining tokenize(line); '-' reads stdin
     #[arg(long, value_name = "FILE")]
     pub tokenizer_script: Option<PathBuf>,
+}
+
+impl TokenizerOptions {
+    fn from_selector(value: PathBuf) -> Self {
+        let tokenizer = value
+            .to_str()
+            .and_then(|s| TokenizerArg::from_str(s, false).ok());
+        Self {
+            tokenizer,
+            tokenizer_script: tokenizer.is_none().then_some(value),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -429,7 +467,7 @@ pub fn is_stdin(path: &Path) -> bool {
 impl Cli {
     pub fn save_options(&self) -> Option<&SaveOptions> {
         match &self.command {
-            Command::Import { save, .. }
+            Command::New { save, .. }
             | Command::Batch { save, .. }
             | Command::Segment(SegmentCommand::Translate { save, .. })
             | Command::Vocab(VocabCommand::Set { save, .. })
@@ -444,10 +482,10 @@ impl Cli {
 
     pub fn validate(&self) -> Result<()> {
         let needs_project = match &self.command {
-            Command::Import { replace_text, .. } => {
+            Command::New { replace_text, .. } => {
                 if self.project.is_some() != *replace_text {
                     return Err(Failure::syntax(
-                        "Import with --project requires --replace-text, and --replace-text requires --project",
+                        "new with --project requires --replace-text, and --replace-text requires --project",
                     ));
                 }
                 false
@@ -506,15 +544,10 @@ impl Cli {
             stdin_count += usize::from(path.is_some_and(is_stdin));
         };
         match &self.command {
-            Command::Import {
-                input,
-                dictionary,
-                tokenizer,
-                ..
-            } => {
-                count(Some(input));
-                count(dictionary.as_deref());
-                count(tokenizer.tokenizer_script.as_deref());
+            Command::New { inputs, .. } => {
+                for (_, path) in inputs.paths() {
+                    count(path);
+                }
             }
             Command::Batch { file, .. } => count(Some(file)),
             Command::Rule(RuleCommand::Add { script_file, .. }) => count(Some(script_file)),

@@ -41,6 +41,9 @@ pub struct Project {
     /// User-assigned name for this project
     pub project_name: String,
 
+    /// Exact Rhai source used to import the rows, if recorded by the importing app.
+    pub tokenizer: Option<String>,
+
     /// Map of word -> definition for the project vocabulary. Deduplicates words across all segments to minimize file size.
     pub vocabulary: HashMap<String, String>,
 
