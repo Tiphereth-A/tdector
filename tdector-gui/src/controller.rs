@@ -4,11 +4,17 @@ use std::sync::{Arc, Mutex};
 
 use eframe::egui;
 use tdector_app::{Command, SaveToken};
-use tdector_eval::{AppError, AppResult, TokenizationRule};
+#[cfg(test)]
+use tdector_eval::TokenizationRule;
+use tdector_eval::{AppError, AppResult};
 
 use crate::enums::{AppAction, PinnedPopup};
 use crate::platform::{self, FileIO, FileType};
-use crate::ui::states::state::{DecryptionApp, ImportData};
+use crate::ui::states::import::{ImportDialog, ImportFile, Source};
+use crate::ui::states::state::DecryptionApp;
+
+const STALE_IMPORT: &str =
+    "The project changed. Close this dialog and choose New Project... again.";
 
 fn decode_import_text(bytes: Vec<u8>, source: &str) -> AppResult<String> {
     let mut text = String::from_utf8(bytes)
@@ -99,38 +105,47 @@ impl DecryptionApp {
         rule: &TokenizationRule,
         ctx: &egui::Context,
     ) -> bool {
-        self.import_files(
-            &ImportData {
-                content: content.into(),
-                name: name.into(),
-                dictionary: String::new(),
-            },
-            rule,
-            ctx,
-        )
+        if self.session.import_text(content, name, rule).is_err() {
+            return false;
+        }
+        self.project_filename = None;
+        self.reset_project_view(ctx);
+        true
     }
 
-    pub(crate) fn import_files(
-        &mut self,
-        data: &ImportData,
-        rule: &TokenizationRule,
-        ctx: &egui::Context,
-    ) -> bool {
-        match self
-            .session
-            .import_texts(&data.content, &data.dictionary, &data.name, rule)
-        {
-            Ok(()) => {
-                self.project_filename = None;
-                self.reset_project_view(ctx);
-                true
-            }
-            Err(error) => {
-                self.error_message = Some(error.to_string());
-                ctx.request_repaint();
-                false
-            }
+    pub(crate) fn apply_import(&mut self, ctx: &egui::Context) -> tdector_app::Result<()> {
+        let dialog = self.pending_import.take().ok_or_else(|| {
+            tdector_app::Error::InvalidInput("The New Project dialog is closed.".into())
+        })?;
+        let result = self.create_project(&dialog, ctx);
+        if result.is_err() {
+            self.pending_import = Some(dialog);
         }
+        result
+    }
+
+    pub(crate) fn create_project(
+        &mut self,
+        dialog: &ImportDialog,
+        ctx: &egui::Context,
+    ) -> tdector_app::Result<()> {
+        if !dialog.can_import() {
+            return Err(tdector_app::Error::InvalidInput(
+                "Choose a nonempty text file first.".into(),
+            ));
+        }
+        if dialog.revision != self.session.revision() {
+            return Err(tdector_app::Error::InvalidInput(STALE_IMPORT.into()));
+        }
+        self.session.import_texts(
+            &dialog.sentences.text,
+            &dialog.dictionary.text,
+            dialog.name(),
+            &dialog.rule(),
+        )?;
+        self.project_filename = None;
+        self.reset_project_view(ctx);
+        Ok(())
     }
 
     pub(crate) fn reset_project_view(&mut self, ctx: &egui::Context) {
@@ -151,23 +166,17 @@ impl DecryptionApp {
         self.update_title(ctx);
     }
 
-    pub(crate) fn load_text_file(&mut self, ctx: &egui::Context) {
-        let revision = self.session.revision();
-        run_file_task(ctx, self.pending_text_file.clone(), async move {
-            let kind = FileType::Text;
+    pub(crate) fn pick_import_file(&mut self, source: Source, ctx: &egui::Context) {
+        let Some(dialog) = &mut self.pending_import else {
+            return;
+        };
+        let pending = Arc::new(Mutex::new(None));
+        dialog.pending_read = Some(pending.clone());
+        run_file_task(ctx, pending, async move {
             let (bytes, name, _) =
-                FileIO::pick_file("sentences (1 of 2)", kind.extensions()).await?;
-            let content = decode_import_text(bytes, "sentences")?;
-            let (bytes, _, _) = FileIO::pick_file("dictionary (2 of 2)", kind.extensions()).await?;
-            let dictionary = decode_import_text(bytes, "dictionary")?;
-            Ok((
-                revision,
-                ImportData {
-                    content,
-                    name,
-                    dictionary,
-                },
-            ))
+                FileIO::pick_file(source.label(), FileType::Text.extensions()).await?;
+            let text = decode_import_text(bytes, source.label())?;
+            Ok((source, ImportFile::new(name, text)))
         });
     }
 
@@ -297,7 +306,10 @@ impl DecryptionApp {
             return;
         }
         match action {
-            AppAction::Import => self.load_text_file(ctx),
+            AppAction::Import => {
+                self.pending_import
+                    .get_or_insert_with(|| ImportDialog::new(self.session.revision()));
+            }
             AppAction::Open => self.load_project(ctx),
             AppAction::Export => self.export_typst(ctx),
             AppAction::Quit => {
@@ -314,22 +326,21 @@ impl DecryptionApp {
     }
 
     pub(crate) fn process_pending_file_operations(&mut self, ctx: &egui::Context) {
-        let result = self
-            .pending_text_file
-            .lock()
-            .ok()
-            .and_then(|mut pending| pending.take());
-        if let Some(result) = result {
-            match result {
-                Ok((revision, _)) if revision != self.session.revision() => {
-                    self.error_message = Some(
-                        "The project changed while the text files were loading. Please try Import again."
-                            .into(),
-                    );
+        if let Some(dialog) = &mut self.pending_import {
+            let result = dialog
+                .pending_read
+                .as_ref()
+                .and_then(|pending| pending.lock().ok()?.take());
+            if let Some(result) = result {
+                dialog.pending_read = None;
+                match result {
+                    Ok(_) if dialog.revision != self.session.revision() => {
+                        self.error_message = Some(STALE_IMPORT.into());
+                    }
+                    Ok((source, file)) => dialog.set_file(source, file),
+                    Err(AppError::OperationCancelled) => {}
+                    Err(error) => self.error_message = Some(error.to_string()),
                 }
-                Ok((_, data)) => self.pending_import = Some(data),
-                Err(AppError::OperationCancelled) => {}
-                Err(error) => self.error_message = Some(error.to_string()),
             }
         }
 
@@ -438,17 +449,24 @@ mod tests {
     #[test]
     fn picked_text_files_ignore_one_utf8_bom_before_tokenization() {
         let mut app = DecryptionApp::default();
-        let data = ImportData {
-            name: "Example".into(),
-            content: decode_import_text("\u{feff}cat runs".into(), "sentences").expect("sentences"),
-            dictionary: decode_import_text("\u{feff}cat animal\ncat pet".into(), "dictionary")
-                .expect("dictionary"),
-        };
-        assert!(app.import_files(
-            &data,
-            &TokenizationRule::default_whitespace(),
-            &egui::Context::default(),
-        ));
+        let ctx = egui::Context::default();
+        app.trigger_action(AppAction::Import, &ctx);
+        let draft = app.pending_import.as_mut().expect("empty dialog");
+        assert!(!draft.can_import());
+        for (source, text) in [
+            (Source::Dictionary, "\u{feff}cat animal\ncat pet"),
+            (Source::Sentences, "\u{feff}cat runs"),
+        ] {
+            let content = decode_import_text(text.into(), source.label()).expect("text");
+            let file = ImportFile::new(source.label().into(), content);
+            let draft = app.pending_import.as_mut().expect("draft");
+            draft.pending_read = Some(Arc::new(Mutex::new(Some(Ok((source, file))))));
+            app.process_pending_file_operations(&ctx);
+        }
+        assert!(!app.session.is_dirty());
+        app.apply_import(&ctx).expect("commit both files");
+        assert!(app.pending_import.is_none());
+        assert_eq!(app.session.project().project_name, "sentences");
         let (definitions, usages) = app.session.lookup_maps();
         assert_eq!(definitions.expect("definitions")["cat"], [1, 2]);
         assert_eq!(usages.expect("usages")["cat"], [0, 1, 2]);
@@ -522,11 +540,7 @@ mod tests {
 
         let imported = app.session.save_snapshot().expect("replacement snapshot");
         let json = String::from_utf8(old.bytes).expect("JSON");
-        app.pending_import = Some(ImportData {
-            content: "stale text".into(),
-            name: "Old import".into(),
-            dictionary: String::new(),
-        });
+        app.execute_action(AppAction::Import, &ctx);
         *app.pending_project_file.lock().expect("project result") = Some(Ok((
             app.session.revision(),
             json,
@@ -724,7 +738,12 @@ mod tests {
         let ctx = egui::Context::default();
         for replace_project in [false, true] {
             let mut app = imported_app("cat", &ctx);
-            let requested_revision = app.session.revision();
+            app.execute_action(AppAction::Import, &ctx);
+            let pending = Arc::new(Mutex::new(None));
+            app.pending_import
+                .as_mut()
+                .expect("import dialog")
+                .pending_read = Some(pending.clone());
             if replace_project {
                 assert!(app.import_text(
                     "dog",
@@ -732,6 +751,7 @@ mod tests {
                     &TokenizationRule::default_whitespace(),
                     &ctx,
                 ));
+                app.execute_action(AppAction::Import, &ctx);
             } else {
                 assert!(app.apply_command(
                     Command::SetTranslation {
@@ -741,24 +761,35 @@ mod tests {
                     &ctx
                 ));
             }
-            let current_import = ImportData {
-                content: "current text".into(),
-                name: "current.txt".into(),
-                dictionary: "current definition".into(),
-            };
-            app.pending_import = Some(current_import.clone());
+            app.pending_import
+                .as_mut()
+                .expect("import dialog")
+                .set_file(
+                    Source::Sentences,
+                    ImportFile::new("current.txt".into(), "current text".into()),
+                );
             let before = app.session.save_snapshot().expect("current state").bytes;
             let current_revision = app.session.revision();
-            *app.pending_text_file.lock().expect("text result") = Some(Ok((
-                requested_revision,
-                ImportData {
-                    content: "stale text".into(),
-                    name: "stale.txt".into(),
-                    dictionary: String::new(),
-                },
+            *pending.lock().expect("picker result") = Some(Ok((
+                Source::Sentences,
+                ImportFile::new("stale.txt".into(), "stale text".into()),
             )));
             app.process_pending_file_operations(&ctx);
-            assert_eq!(app.pending_import, Some(current_import));
+            assert_eq!(
+                app.pending_import.as_ref().expect("import dialog").name(),
+                "current.txt"
+            );
+            if replace_project {
+                assert!(app.error_message.is_none());
+            } else {
+                assert!(
+                    app.error_message
+                        .as_deref()
+                        .expect("stale revision")
+                        .contains(STALE_IMPORT)
+                );
+                assert!(app.apply_import(&ctx).is_err());
+            }
             assert_eq!(
                 app.session.save_snapshot().expect("preserved state").bytes,
                 before
@@ -766,39 +797,6 @@ mod tests {
             assert_eq!(app.session.revision(), current_revision);
             assert!(app.session.is_dirty());
             assert!(app.unsaved_changes.get());
-            assert!(
-                app.error_message
-                    .as_deref()
-                    .is_some_and(|error| error.contains("try Import again"))
-            );
-
-            app.error_message = None;
-            *app.pending_text_file.lock().expect("retried text result") = Some(Ok((
-                current_revision,
-                ImportData {
-                    content: "retried text".into(),
-                    name: "retry.txt".into(),
-                    dictionary: "retry definition".into(),
-                },
-            )));
-            app.process_pending_file_operations(&ctx);
-            assert_eq!(
-                app.pending_import,
-                Some(ImportData {
-                    content: "retried text".into(),
-                    name: "retry.txt".into(),
-                    dictionary: "retry definition".into()
-                })
-            );
-            assert_eq!(
-                app.session
-                    .save_snapshot()
-                    .expect("unchanged project")
-                    .bytes,
-                before
-            );
-            assert_eq!(app.session.revision(), current_revision);
-            assert!(app.error_message.is_none());
         }
     }
 }

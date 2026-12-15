@@ -19,7 +19,6 @@ impl DecryptionApp {
         self.new_formation_rule_popup = None;
         self.update_comment_popup = None;
         self.update_sentence_comment_popup = None;
-        self.custom_tokenization_popup = None;
         self.pinned_popups.clear();
     }
 

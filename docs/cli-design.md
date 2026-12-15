@@ -43,13 +43,13 @@ Raw artifact output and reports must not share stdout. `--output -` emits only t
 
 ## Command surface
 
-All commands below except fresh import, standalone previews, and help/version require `--project`. The write options above apply to every command marked edit.
+Every command except standalone previews, help, version, and `new` without `--replace-text` requires `--project`. The write options above apply to every command marked edit.
 
 | Command | Principal options | Behavior |
 | --- | --- | --- |
 | `info` | none | Project name, sentence and dictionary item counts, combined segment count, token, vocabulary and rule counts, and supported project format. |
 | `validate` | none | Parse, migrate, validate references, and reconstruct derived words. Does not rewrite the input. |
-| `import INPUT` | `--dictionary FILE`, `--name NAME`, tokenizer options, optional `--project BASE --replace-text`, write options | Import sentences and an optional dictionary, or explicitly replace the text of a loaded project. Edit. |
+| `new` | `--sentences FILE` or `--dictionary FILE` or both, required `--tokenizer TOKENIZER`, optional `--name NAME` and `--project BASE --replace-text`, write options | Create a project or replace the text of a loaded project. Edit. |
 | `segment list` | `--filter TEXT`, `--sort index|text|token-count`, `--descending`, pagination | List matching segments with their original indices and translations. |
 | `segment show` | `--segment ID` | Row, translation, comment, and annotated tokens, including each token index. |
 | `segment translate` | `--segment ID`, text options, write options | Set or clear the row's translation. Edit. |
@@ -96,22 +96,19 @@ A rule selector is exactly one of:
 
 The saved-project exporter sorts rules by type and description. Consequently rule indices can change when a modified project is saved and reloaded. `rule add` must not report its appended in-memory index as a persistent ID. Its receipt reports the description and type; `rule list` reports indices in the currently loaded snapshot. Segment/token indices also cease to identify the same data after replacement imports. No `--if-revision` flag is exposed.
 
-## Import and scripting semantics
+## Creating projects and using scripts
 
-`import sentences.txt --dictionary dictionary.txt` tokenizes each file with the selected tokenizer. Each dictionary line begins with a keyword followed by the definition. Repeated keywords add meanings under the same entry in first-seen order.
+`new` replaces the previous `import` command. Supply at least one of `--sentences FILE` and `--dictionary FILE`. Each nonblank line is tokenized separately. Lines producing no tokens are omitted. The first token of a dictionary line is its keyword. Repeated keywords add meanings under the same entry in first-seen order.
 
-`import`, `info`, and `validate` report `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts once. Import refuses to overwrite either text file or the tokenizer script, including with `--replace-text` and `--overwrite`.
+`new` requires `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer FILE` with a UTF-8 Rhai script. One of the three input files can be `-` to read stdin. The saved project's `tokenizer` string contains the source used for both inputs. Loading a saved project uses the recorded word references and never runs the tokenizer. A project created before this field was added can still be loaded and saved without it.
 
-Tokenizer selection is mutually exclusive:
+`new`, `info`, and `validate` report `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts once. The destination cannot refer to either text input or the script, including with `--replace-text` and `--overwrite`.
 
-```text
---tokenizer whitespace|character    # default: whitespace
---tokenizer-script FILE|-
-```
+A fresh project takes its name from the sentence filename stem, falling back to the dictionary filename stem for dictionary-only projects. The name defaults to `Untitled` for stdin. Use `--name` to override it.
 
-Fresh import starts with an empty session. Its default name is the input filename stem, or `Untitled` for stdin. An explicit `--name` overrides it. Supplying `--project` to import requires `--replace-text`; supplying `--replace-text` without a project is an error. Replacement import preserves the current project name unless `--name` is specified.
+`new --project BASE` requires `--replace-text`, and `--replace-text` requires a project. Replacement retains the current name unless overridden, as well as vocabulary, formation rules, and word comments. It replaces all segments, translations, segment comments, and the tokenizer. Existing formation rules are not automatically applied to new tokens.
 
-Replacement import retains vocabulary, formation rules, and word-comment maps but replaces all segments, including their translations and segment comments. The stored rules are retained; they are not automatically applied to new tokens. Each nonblank input line is tokenized separately. Lines producing no tokens are omitted. There is no append/merge mode.
+The standalone `tokenize preview` command retains its optional `--tokenizer whitespace|character` (default `whitespace`) and mutually exclusive `--tokenizer-script FILE|-`.
 
 Formation types are `derivation`, `inflection`, and `nonmorphological`. A formation script defines `fn transform(word)` and returns a string. A tokenizer script defines `fn tokenize(line)` and returns only strings in an array. Scripts are loaded as file contents; the adapter passes data as function arguments without interpolating it into the script.
 
@@ -212,7 +209,7 @@ This guarantees a single file commit for a CLI batch, not rollback of script dia
 ## Examples
 
 ```text
-tdector import source.txt --dictionary dictionary.txt --name Example --tokenizer whitespace -o project.json
+tdector new --sentences source.txt --dictionary dictionary.txt --name Example --tokenizer whitespace -o project.json
 tdector -p project.json info --json
 tdector -p project.json segment list --filter cat --limit 10
 tdector -p project.json segment show --segment 1 --json

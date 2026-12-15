@@ -96,12 +96,16 @@ cargo run --locked --release -p tdector-cli -- --help
 
 The executable is `target/release/tdector` (`tdector.exe` on Windows). The following examples assume it is on your `PATH`.
 
-To import a dictionary, select the sentences TXT first and the dictionary TXT second in the GUI, or use the import command below. The first token on each dictionary line is the keyword. Repeating it adds another meaning to the same entry. JSON stores one vocabulary reference in `dictionary[].keyword` and the remaining tokens of each line in a separate `items[].words` array.
+Choose **File → New Project...** to select a TXT file of sentences, a TXT file of dictionary items, or both in either order. Each preview counts nonblank lines. Click a line or type test text to see the highlighted tokens separated by `␣` (U+2423). The word-based tokenizer is selected by default. The two built-in scripts are read-only. Choose **Custom Script** to edit the Rhai code. Click **Create project** to apply the tokenizer to both files, or **Cancel** to discard the draft.
+
+The first token on each dictionary line is the keyword. Repeating it adds another meaning to the same entry. JSON stores one vocabulary reference in `dictionary[].keyword` and the remaining tokens of each line in a separate `items[].words` array.
+
+Use `tdector new` or `tdector gui new` with `--sentences FILE`, `--dictionary FILE`, or both. Both commands require `--tokenizer`. Pass `whitespace`, `character`, or the path to a Rhai script. Project JSON stores the exact script in the top-level `tokenizer` string. Older projects without this field still load.
 
 The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences.
 
 ```bash
-tdector import sample/ginger.txt --dictionary sample/ginger-dict.txt --name Example -o project.json
+tdector new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer whitespace --name Example -o project.json
 tdector -p project.json info --json
 tdector -p project.json segment list --limit 10
 tdector -p project.json segment show --segment D1 --json
@@ -133,7 +137,9 @@ See [the CLI reference](docs/cli-design.md) for all commands, batch request sche
 
 ### Controlling a Desktop Session from the CLI
 
-Build the optional native GUI-control executable in its own output directory on Windows, macOS, or Linux:
+In a running GUI session, `tdector gui new --dictionary sample/ginger-dict.txt --tokenizer whitespace` creates a dictionary-only project. Add `--review` to inspect the files and tokenizer in the New Project dialog before committing.
+
+Build the optional native GUI-control executable in its own output directory on Windows, macOS, or Linux.
 
 ```text
 cargo build --locked --release -p tdector-cli --features gui-control --target-dir target/gui-control

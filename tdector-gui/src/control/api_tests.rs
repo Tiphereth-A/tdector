@@ -678,7 +678,187 @@ fn dirty_load_confirmation_retains_its_prepared_path_operation() {
 }
 
 #[test]
-fn import_custom_tokenizer_test_apply_and_cancel_follow_draft_semantics() {
+fn new_requires_input_and_a_tokenizer_and_never_commits_failed_tokenization() {
+    let (mut app, ctx, _) = app();
+    let before = app.session.save_snapshot().expect("before").bytes;
+    for (command, args, code) in [
+        ("import", json!({"path":"old.txt"}), "unknown_command"),
+        ("new", json!({"tokenizer":"character"}), "invalid_input"),
+        ("new", json!({"sentences":"unread.txt"}), "invalid_input"),
+    ] {
+        assert_eq!(
+            app.control_execute(&ctx, command, args)
+                .expect_err("invalid command")
+                .code,
+            code
+        );
+    }
+    let files = Files::new();
+    let input = files.path("sentences.txt");
+    let script = files.path("invalid.rhai");
+    std::fs::write(&input, "cat runs").expect("sentences");
+    std::fs::write(&script, "fn tokenize(line) { [123] }").expect("invalid script");
+    let error = app
+        .control_execute(
+            &ctx,
+            "new",
+            json!({"sentences": input, "tokenizer": script}),
+        )
+        .expect_err("wrong token type");
+    assert_eq!(error.code, "script_error");
+    assert_eq!(app.session.save_snapshot().expect("after").bytes, before);
+    assert!(!app.session.is_dirty());
+    assert!(app.pending_import.is_none());
+}
+
+#[test]
+fn new_creates_dictionary_only_and_preserves_requested_review_through_confirmation() {
+    let files = Files::new();
+    let dictionary = files.path("meanings.txt");
+    let script = files.path("split.rhai");
+    let source = "fn tokenize(line) { line.split(\"|\") }\n";
+    std::fs::write(&dictionary, "猫犬\n猫鳥").expect("dictionary");
+    let (mut app, ctx, _) = app();
+    let created = execute(
+        &mut app,
+        &ctx,
+        "new",
+        json!({"dictionary":dictionary,"tokenizer":"character"}),
+    );
+    assert_eq!(created["applied"], true);
+    assert_eq!(created["project_name"], "meanings");
+    assert_eq!(created["sentence_count"], 0);
+    assert_eq!(created["dictionary_item_count"], 2);
+    assert_eq!(app.session.project().segments[0].tokens[1].original, "犬");
+    assert!(app.pending_import.is_none());
+    assert!(app.session.is_dirty());
+
+    std::fs::write(&dictionary, "cat|pet").expect("replacement");
+    std::fs::write(&script, source).expect("custom script");
+    let pending = execute(
+        &mut app,
+        &ctx,
+        "new",
+        json!({"dictionary":dictionary,"tokenizer":script,"review":true}),
+    );
+    assert_eq!(pending["kind"], "confirmation");
+    assert!(app.pending_import.is_none());
+    std::fs::write(&script, "changed after request").expect("modify source");
+    let draft = execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":pending["handle"],"action":"confirm"}),
+    );
+    assert_eq!(draft["kind"], "import-options");
+    assert_eq!(app.session.project().dictionary_item_count(), 2);
+    let preview = execute(
+        &mut app,
+        &ctx,
+        "get",
+        json!({"handle":draft["handle"],"control":"preview"}),
+    );
+    assert_eq!(preview["value"], json!(["cat", "pet"]));
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":draft["handle"],"action":"apply"}),
+    );
+    assert_eq!(app.session.project().tokenizer.as_deref(), Some(source));
+    assert_eq!(app.session.project().dictionary_item_count(), 1);
+}
+
+#[test]
+fn import_previews_both_builtins_and_preserves_the_custom_draft_until_cancel() {
+    let files = Files::new();
+    let path = files.path("import.txt");
+    std::fs::write(&path, "\r\nα β\r\n  \nnext").expect("text");
+    let (mut app, ctx, _) = app();
+    let before = app.session.revision();
+    let handle = execute(
+        &mut app,
+        &ctx,
+        "new",
+        json!({"sentences":path,"tokenizer":"whitespace","review":true}),
+    )["handle"]
+        .clone();
+    let get = |app: &mut DecryptionApp, name: &str| {
+        execute(app, &ctx, "get", json!({"handle":handle,"control":name}))["value"].clone()
+    };
+    let set = |app: &mut DecryptionApp, name: &str, value: &str| {
+        execute(
+            app,
+            &ctx,
+            "set",
+            json!({"handle":handle,"control":name,"value":value}),
+        );
+    };
+
+    let inspection = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
+    assert_eq!(inspection["results"]["sentence_count"], 2);
+    assert_eq!(inspection["results"]["dictionary_item_count"], 0);
+    for area in ["sentences", "dictionary", "script", "preview"] {
+        execute(
+            &mut app,
+            &ctx,
+            "scroll",
+            json!({"handle":handle, "area":area, "x":0, "y":12}),
+        );
+    }
+    assert_eq!(get(&mut app, "tokenizer"), "word-based");
+    for (choice, rule, tokens) in [
+        (
+            "word-based",
+            TokenizationRule::default_whitespace(),
+            json!(["α", "β"]),
+        ),
+        (
+            "character-based",
+            TokenizationRule::default_character(),
+            json!(["α", " ", "β"]),
+        ),
+    ] {
+        set(&mut app, "tokenizer", choice);
+        assert_eq!(get(&mut app, "script"), rule.command);
+        assert_eq!(get(&mut app, "preview"), tokens);
+        let error = app
+            .control_execute(
+                &ctx,
+                "set",
+                json!({
+                    "handle":handle,"control":"script","value":"bad edit"
+                }),
+            )
+            .expect_err("built-in script is read-only");
+        assert_eq!(error.code, "read_only_control");
+    }
+
+    set(&mut app, "tokenizer", "custom-script");
+    set(&mut app, "script", "fn tokenize(line) {");
+    assert_eq!(get(&mut app, "preview"), json!([]));
+    assert!(app.pending_import.as_ref().expect("draft").preview.is_err());
+    assert!(app.error_message.is_none());
+    let script = "fn tokenize(line) { [line] }";
+    set(&mut app, "script", script);
+    set(&mut app, "tokenizer", "word-based");
+    set(&mut app, "tokenizer", "custom-script");
+    assert_eq!(get(&mut app, "script"), script);
+    assert_eq!(get(&mut app, "preview"), json!(["α β"]));
+
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":handle,"action":"cancel"}),
+    );
+    assert!(app.pending_import.is_none());
+    assert_eq!(app.session.revision(), before);
+    assert!(!app.session.is_dirty());
+}
+
+#[test]
+fn import_custom_tokenizer_previews_and_applies_in_the_same_dialog() {
     let files = Files::new();
     let input = files.path("import.txt");
     let dictionary = files.path("dictionary.txt");
@@ -688,8 +868,8 @@ fn import_custom_tokenizer_test_apply_and_cancel_follow_draft_semantics() {
     let imported = execute(
         &mut app,
         &ctx,
-        "import",
-        json!({"path":input,"dictionary":dictionary}),
+        "new",
+        json!({"sentences":input,"dictionary":dictionary,"tokenizer":"whitespace","review":true}),
     );
     let custom = execute(
         &mut app,
@@ -697,6 +877,7 @@ fn import_custom_tokenizer_test_apply_and_cancel_follow_draft_semantics() {
         "invoke",
         json!({"handle":imported["handle"],"action":"custom-script"}),
     );
+    assert_eq!(imported["handle"], custom["handle"]);
     let h = custom["handle"].as_str().expect("custom handle");
     execute(
         &mut app,
@@ -737,7 +918,7 @@ fn import_custom_tokenizer_test_apply_and_cancel_follow_draft_semantics() {
         app.session.project().segments[3].tokens[1].original,
         "second"
     );
-    assert!(app.custom_tokenization_popup.is_none());
+    assert!(app.pending_import.is_none());
 }
 
 #[test]

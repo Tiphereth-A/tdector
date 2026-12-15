@@ -1,8 +1,8 @@
 pub(crate) mod comments;
 pub(crate) mod coordinator;
-pub(crate) mod custom_tokenization;
 pub(crate) mod definition;
 pub(crate) mod formatting_chain;
+pub(crate) mod import;
 mod lookup;
 pub(crate) mod menu_sentence;
 pub(crate) mod menu_word;

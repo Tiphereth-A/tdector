@@ -330,6 +330,7 @@ impl Session {
         self.project.dictionary_start = (segments.len() > start).then_some(start);
         self.project.segments = segments;
         self.project.project_name = name.to_owned();
+        self.project.tokenizer = Some(rule.command.clone());
         self.generation = self.generation.wrapping_add(1);
         self.changed(true);
         Ok(())

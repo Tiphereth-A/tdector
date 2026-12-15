@@ -71,7 +71,7 @@ Use `tdector gui COMMAND --help` for argument details.
 | `invoke HANDLE ACTION` | Run an advertised action. |
 | `close HANDLE` | Close a popup or request shutdown of the main window. |
 | `load FILE` | Replace the live project from an explicit path. |
-| `import FILE [--dictionary FILE]` | Read the sentence file and optional dictionary, then open Import Options to choose a tokenizer for both. |
+| `new [--sentences FILE] [--dictionary FILE] --tokenizer TOKENIZER [--review]` | Create a project in the GUI session. Supply one or both text files. Add `--review` to open the prefilled New Project dialog. |
 | `font FILE` | Load a sentence font and repaint. |
 | `save [--output FILE] [--overwrite]` | Explicitly save the live project. |
 | `export typst --output FILE [--overwrite]` | Export the current project. |
@@ -79,7 +79,15 @@ Use `tdector gui COMMAND --help` for argument details.
 | `screenshot --output FILE [--overwrite]` | Save the rendered GUI framebuffer as PNG for visual checks. |
 | `quit [--discard]` | Request shutdown; `--discard` explicitly abandons unsaved edits. |
 
-The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. Import Options, Custom Tokenization, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
+The `new` command replaces the previous GUI `import` command. Use `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer PATH` for a UTF-8 Rhai script. Paths resolve in the client. The saved JSON contains the tokenizer source, including for built-in tokenizers.
+
+```bash
+tdector gui new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer whitespace --review
+```
+
+Without `--review`, the command applies the inputs immediately and reports the row counts. With `--review`, it returns the `import-options` handle. If the current project has unsaved changes, either mode returns a confirmation handle first. Invoke `confirm` to continue with the selected mode or `cancel` to keep the current project. Use `gui save --output FILE` to write the new project.
+
+The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. New Project, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
 
 For a popup that targets a row, pass `--segment ID` using the displayed ID without brackets. `--segment 1` selects the first sentence `[1]` and `--segment D1` selects the first dictionary item `[D1]`. Each dictionary meaning has its own ID. Token indices stay zero-based. For example, `open word-menu --segment D1 --token 0` opens the menu for the first dictionary keyword.
 
@@ -106,13 +114,14 @@ Word-comment identity includes the full comment target: base-word and derived-wo
 | Apply formation rule | Base word, search, and selected rule update the preview; Apply commits. |
 | New formation rule | Description, type, script, and test word update a draft and preview; Create commits. |
 | Formation chain/removal | Chain inspection is read-only; removal requires the advertised confirmation action. |
-| Custom tokenizer | Script and test text are drafts; Test previews and Apply imports. |
-| Import Options | Select word-based, character-based, or custom-script tokenization, or Cancel. |
+| New Project | Set `tokenizer` to `word-based` (default), `character-based`, or `custom-script`. Only the custom script is editable. The `preview` updates as `script` or `test-text` changes. Invoke `apply` to import both inputs or `cancel` to discard them. |
 | Context menus, Error, Confirmation | Invoke the same available operations as the visible UI. |
+
+The `import-options` handle stays open across tokenizer changes. Its inspection results include nonblank sentence and dictionary line counts and any preview error. The `test` action returns the current tokens. The `word-based` and `character-based` actions still import immediately. The `custom-script` action selects that mode and returns the same handle.
 
 Unavailable actions return `action_disabled`; writes to derived or otherwise read-only values return `read_only_control`. Closing a dirty main window returns `closed: false` with a confirmation handle. Invoke the advertised confirmation/cancellation action on that handle; it is associated with the pending operation. A successful shutdown replies before terminating the host.
 
-Direct file paths remove the need to automate OS file pickers. Controlled project saves use native atomic replacement and conflict checks and acknowledge the exact saved snapshot only after success. As with headless CLI and MCP saves, use one writer per project; these checks are not interprocess locking. Project edits never autosave. GUI handles, layout, and session locators are not stored in project JSON, and the saved-project format is unchanged.
+Direct file paths remove the need to automate OS file pickers. Controlled project saves use native atomic replacement and conflict checks and acknowledge the exact saved snapshot only after success. As with headless CLI and MCP saves, use one writer per project; these checks are not interprocess locking. Project edits never autosave. GUI handles, layout, and session locators stay outside project JSON.
 
 ## Geometry and rendering
 

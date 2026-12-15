@@ -74,6 +74,7 @@ fn recognizes_json(arguments: &[OsString]) -> bool {
         "--offset",
         "--limit",
         "--segment",
+        "--sentences",
         "--dictionary",
         "--token",
         "--kind",
@@ -337,35 +338,30 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
         Command::Tokenize(TokenizeCommand::Preview { line, tokenizer }) => {
             value(api::preview_tokenization(&tokenization(tokenizer)?, line)?)?
         }
-        Command::Import {
-            input,
-            dictionary,
-            name,
-            tokenizer,
-            ..
-        } => {
+        Command::New { inputs, name, .. } => {
             let name = name.clone().unwrap_or_else(|| {
                 if cli.project.is_some() {
-                    session.project().project_name.clone()
-                } else if is_stdin(input) {
-                    "Untitled".into()
-                } else {
-                    input
-                        .file_stem()
-                        .map(|stem| stem.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "Untitled".into())
+                    return session.project().project_name.clone();
                 }
+                inputs
+                    .sentences
+                    .as_deref()
+                    .or(inputs.dictionary.as_deref())
+                    .filter(|path| !is_stdin(path))
+                    .and_then(Path::file_stem)
+                    .map(|stem| stem.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "Untitled".into())
             });
-            let dictionary = dictionary
-                .as_deref()
-                .map(read_string)
-                .transpose()?
-                .unwrap_or_default();
+            let read_text = |path: Option<&Path>| {
+                path.map(read_string)
+                    .transpose()
+                    .map(Option::unwrap_or_default)
+            };
             session.import_texts(
-                &read_string(input)?,
-                &dictionary,
+                &read_text(inputs.sentences.as_deref())?,
+                &read_text(inputs.dictionary.as_deref())?,
                 &name,
-                &tokenization(tokenizer)?,
+                &tokenization(&inputs.tokenizer)?,
             )?;
             let project = session.project();
             json!({
@@ -463,20 +459,10 @@ fn validate_paths(cli: &Cli) -> Result<()> {
             "Output refers to the project file. Use --in-place for edits or a different export destination.",
         ));
     }
-    if let Command::Import {
-        input,
-        dictionary,
-        tokenizer,
-        save,
-        ..
-    } = &cli.command
+    if let Command::New { inputs, save, .. } = &cli.command
         && let Some(destination) = if save.in_place { project } else { output }
     {
-        for (kind, source) in [
-            ("sentence", Some(input.as_path())),
-            ("dictionary", dictionary.as_deref()),
-            ("tokenizer", tokenizer.tokenizer_script.as_deref()),
-        ] {
+        for (kind, source) in inputs.paths() {
             if let Some(path) = source.filter(|path| !is_stdin(path))
                 && io::same_file(path, destination)?
             {

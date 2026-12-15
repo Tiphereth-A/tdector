@@ -238,6 +238,7 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV2> 
     Ok(SavedProjectV2 {
         version: PROJECT_VERSION,
         project_name: project.project_name.clone(),
+        tokenizer: project.tokenizer.clone(),
         formation: sorted_formation_rules,
         vocabulary: SavedVocabularyV2 {
             original: vocabulary,

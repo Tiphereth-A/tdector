@@ -4,7 +4,7 @@
 #[path = "gui_windows.rs"]
 mod windows;
 use crate::{
-    args::{Cli, Command},
+    args::{Cli, Command, NewProjectOptions},
     error::{Failure, Result},
     report,
 };
@@ -109,14 +109,13 @@ pub enum GuiCommand {
     Load {
         file: PathBuf,
     },
-    Import {
-        file: PathBuf,
-        #[arg(
-            long,
-            value_name = "FILE",
-            help = "Dictionary text to import alongside the sentences"
-        )]
-        dictionary: Option<PathBuf>,
+    /// Create a project from sentence text, dictionary text, or both
+    New {
+        #[command(flatten)]
+        inputs: NewProjectOptions,
+        /// Open the prefilled New Project dialog for review before creating the project
+        #[arg(long)]
+        review: bool,
     },
     Font {
         file: PathBuf,
@@ -371,13 +370,23 @@ fn request(command: &GuiCommand, in_repl: bool) -> Result<(&'static str, Value)>
         }
         GuiCommand::Close { handle } => ("close", json!({"handle":handle})),
         GuiCommand::Load { file } => ("load", json!({"path":absolute_path(file)?})),
-        GuiCommand::Import { file, dictionary } => (
-            "import",
-            json!({
-                "path": absolute_path(file)?,
-                "dictionary": dictionary.as_deref().map(absolute_path).transpose()?,
-            }),
-        ),
+        GuiCommand::New { inputs, review } => {
+            let tokenizer = if let Some(script) = &inputs.tokenizer.tokenizer_script {
+                json!(absolute_path(script)?)
+            } else {
+                let builtin = inputs.tokenizer.tokenizer.expect("required tokenizer");
+                json!(builtin.to_possible_value().expect("enum name").get_name())
+            };
+            (
+                "new",
+                json!({
+                    "sentences": inputs.sentences.as_deref().map(absolute_path).transpose()?,
+                    "dictionary": inputs.dictionary.as_deref().map(absolute_path).transpose()?,
+                    "tokenizer": tokenizer,
+                    "review": review,
+                }),
+            )
+        }
         GuiCommand::Font { file } => ("font", json!({"path":absolute_path(file)?})),
         GuiCommand::Save { output, overwrite } => (
             "save",
@@ -641,26 +650,77 @@ mod tests {
     }
 
     #[test]
-    fn gui_import_resolves_both_files_in_the_client() {
-        let cli = Cli::try_parse_from([
-            "tdector",
-            "gui",
-            "import",
-            "sentences.txt",
-            "--dictionary",
-            "dictionary.txt",
-        ])
-        .expect("parse two input files");
-        let Command::Gui(options) = cli.command else {
-            panic!("gui command");
-        };
-        let (name, args) = request(&options.command, false).expect("import request");
-        assert_eq!(name, "import");
-        for (field, file) in [("path", "sentences.txt"), ("dictionary", "dictionary.txt")] {
-            assert_eq!(
-                args[field],
-                json!(absolute_path(Path::new(file)).expect("path"))
+    fn gui_new_requires_at_least_one_input_and_the_tokenizer() {
+        for args in [
+            &["import", "sentences.txt"][..],
+            &["new", "--tokenizer", "whitespace"],
+            &["new", "--sentences", "sentences.txt"],
+            &[
+                "new",
+                "--dictionary",
+                "dict.txt",
+                "--tokerizer",
+                "character",
+            ],
+        ] {
+            assert!(
+                Cli::try_parse_from(["tdector", "gui"].into_iter().chain(args.iter().copied()))
+                    .is_err()
             );
+        }
+    }
+
+    #[test]
+    fn gui_new_resolves_input_and_script_paths_for_shell_and_repl() {
+        for (sentences, dictionary, tokenizer, review) in [
+            (true, false, "whitespace", false),
+            (false, true, "character", true),
+            (true, true, "my tokenizer.rhai", true),
+        ] {
+            let mut argv = vec!["tdector", "gui", "new", "--tokenizer", tokenizer];
+            if sentences {
+                argv.extend(["--sentences", "sentences.txt"]);
+            }
+            if dictionary {
+                argv.extend(["--dictionary", "dictionary.txt"]);
+            }
+            if review {
+                argv.push("--review");
+            }
+            let Command::Gui(options) = Cli::try_parse_from(argv).expect("new command").command
+            else {
+                panic!("gui command");
+            };
+            for in_repl in [false, true] {
+                let (name, args) = request(&options.command, in_repl).expect("new request");
+                assert_eq!(name, "new");
+                let absolute = |file: &str| json!(absolute_path(Path::new(file)).expect("path"));
+                assert_eq!(
+                    args["sentences"],
+                    if sentences {
+                        absolute("sentences.txt")
+                    } else {
+                        Value::Null
+                    }
+                );
+                assert_eq!(
+                    args["dictionary"],
+                    if dictionary {
+                        absolute("dictionary.txt")
+                    } else {
+                        Value::Null
+                    }
+                );
+                assert_eq!(
+                    args["tokenizer"],
+                    if tokenizer.ends_with(".rhai") {
+                        absolute(tokenizer)
+                    } else {
+                        json!(tokenizer)
+                    }
+                );
+                assert_eq!(args["review"], review);
+            }
         }
     }
 
