@@ -28,7 +28,7 @@ pub struct FormattedWordEntry {
     pub comment: String,
 }
 
-/// Vocabulary storage for project version 2 format. Separates original vocabulary from derived/formatted words for efficient storage.
+/// Indexed vocabulary shared by project versions 2 and 3.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedVocabularyV2 {
     /// Collection of base vocabulary words
@@ -61,9 +61,9 @@ pub struct SavedDictionaryEntry {
     pub items: Vec<SavedSentenceV2>,
 }
 
-/// Complete project serialization format (version 2). This is the format used for saving and loading projects from JSON files.
+/// Version 3 marks projects that can contain dictionary items and tokenizer source.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SavedProjectV2 {
+pub struct SavedProjectV3 {
     /// Version number for format compatibility checking and migration
     pub version: u64,
 
@@ -82,9 +82,9 @@ pub struct SavedProjectV2 {
     /// Vocabulary (original and derived/formatted words)
     pub vocabulary: SavedVocabularyV2,
 
-    /// All text segments in the project
+    /// Ordinary sentences, in display order.
     pub sentences: Vec<SavedSentenceV2>,
 
-    #[serde(default)]
+    /// Definitions grouped by vocabulary reference, in display order.
     pub dictionary: Vec<SavedDictionaryEntry>,
 }

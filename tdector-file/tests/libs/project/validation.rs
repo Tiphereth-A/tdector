@@ -4,7 +4,7 @@ use tdector_file::project::{convert_to_saved_project, load_project_from_json};
 
 fn project_json() -> Value {
     json!({
-        "version": 2,
+        "version": 3,
         "dictionary": [],
         "project_name": "Plural forms",
         "formation": [{
@@ -18,6 +18,16 @@ fn project_json() -> Value {
         },
         "sentences": [{"words": [0, -1], "meaning": "translation", "comment": "sentence note"}]
     })
+}
+
+#[test]
+fn unsupported_versions_are_rejected_even_with_valid_project_data() {
+    for version in [0, 4] {
+        let mut value = project_json();
+        value["version"] = json!(version);
+        let error = load_project_from_json(value).expect_err("unsupported version");
+        assert!(error.to_string().contains("Unsupported project version"));
+    }
 }
 
 #[test]

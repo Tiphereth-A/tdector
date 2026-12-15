@@ -1,4 +1,4 @@
-pub const PROJECT_VERSION: u64 = 2;
+pub const PROJECT_VERSION: u64 = 3;
 
 pub const DEFAULT_SIMILARITY_RESULTS: usize = 5;
 

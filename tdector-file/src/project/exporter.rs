@@ -1,19 +1,19 @@
 use std::collections::HashMap;
 
-use super::models::{
-    FormattedWordEntry, Project, SavedDictionaryEntry, SavedProjectV2, SavedSentenceV2,
-    SavedVocabularyV2, VocabEntry,
-};
+use tdector_core::consts::domain::PROJECT_VERSION;
 use tdector_eval::{AppError, AppResult, check_execution};
 
-const PROJECT_VERSION: u64 = 2;
+use super::models::{
+    FormattedWordEntry, Project, SavedDictionaryEntry, SavedProjectV3, SavedSentenceV2,
+    SavedVocabularyV2, VocabEntry,
+};
 
-/// Convert a runtime Project to its serializable `SavedProjectV2` format for JSON export. This handles:
+/// Convert a runtime project to the current saved format. This handles
 /// 1. Deduplicating vocabulary across all segments
 /// 2. Mapping token references to vocabulary indices
 /// 3. Preserving word formation rules and their application chains
 /// 4. Handling both base words and derived words with their rule histories
-pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV2> {
+pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV3> {
     check_execution()?;
     // Collect all unique vocabulary words from the project (for deduplication)
     let mut all_words: std::collections::BTreeSet<&String> = project.vocabulary.keys().collect();
@@ -235,7 +235,7 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV2> 
     }
 
     check_execution()?;
-    Ok(SavedProjectV2 {
+    Ok(SavedProjectV3 {
         version: PROJECT_VERSION,
         project_name: project.project_name.clone(),
         tokenizer: project.tokenizer.clone(),
