@@ -1,18 +1,3 @@
-# Unreleased
-
-## Breaking changes
-- GUI control and headless commands now require `--segment ID` for row targets. Use the displayed ID without brackets, starting at `1` for sentences and `D1` for dictionary items. Token and rule indices remain zero-based.
-- Dictionary entries in project JSON require `keyword`. Rename the previously misspelled field in older dictionary files before opening them.
-
-## Features
-- Import sentences and dictionary meanings from separate text files. Repeated keywords share one entry, and each meaning gets a separate ID.
-- Show Definition searches dictionary keywords. Show References includes both sentences and dictionary items. Sentence similarity excludes the keyword from each dictionary item.
-
-## Fixes
-- Preserve dictionary IDs when opening and saving records with repeated keywords.
-- Protect both text inputs during replacement imports and handle UTF-8 byte order marks consistently.
-- Refresh the Ginger sample and generate both screenshots using the displayed IDs.
-
 # v0.4.1
 
 ## Fixes
