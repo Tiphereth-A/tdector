@@ -17,7 +17,7 @@ pub(super) fn render_token_label(
     text_color: egui::Color32,
 ) -> egui::Response {
     // Shape the entire word together. Splitting at a match boundary can move
-    // contextual marks, and a final mark can sit well before the word's end.
+    // contextual marks away from the center of the word.
     let query = query.filter(|q| !q.is_empty());
     let whole_word = query == Some(text);
     let color = if whole_word { HIGHLIGHT_FG } else { text_color };
@@ -120,7 +120,8 @@ mod tests {
             let mut output = ctx.run_ui(Default::default(), |ui| {
                 render_token_label(
                     ui,
-                    "\u{f000a}\u{f0015}\u{f0001}",
+                    // Plural "god" in visual order, with the mark after KO BU.
+                    "\u{f0015}\u{f000a}\u{f0001}",
                     query,
                     egui::FontId::new(20.0, egui::FontFamily::Name("SentenceFont".into())),
                     egui::Color32::WHITE,
@@ -144,6 +145,8 @@ mod tests {
         let (filtered, background) = render(Some("\u{f000a}"));
         assert_eq!(plain.len(), 3);
         assert_eq!(plain, filtered);
+        // The zero-width mark's origin should sit between the two syllables.
+        assert!((plain[2].x - plain[1].x).abs() < 1.0);
         assert!(background.is_positive());
         assert!((background.width() - (plain[1].x - plain[0].x)).abs() <= 3.0);
     }

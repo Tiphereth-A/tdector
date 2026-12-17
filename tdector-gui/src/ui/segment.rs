@@ -218,6 +218,10 @@ fn render_token_column(
         .width();
 
     let width = (original_width.max(gloss_width) + GLOSS_BOX_EXTRA_WIDTH).max(GLOSS_BOX_MIN_WIDTH);
+    // TextEdit enforces the theme's minimum interaction height even without a frame.
+    let line_height =
+        ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().extra_text_line_spacing;
+    let gloss_size = egui::vec2(width, line_height.max(ui.spacing().interact_size.y));
 
     let text_color = if ui.visuals().dark_mode {
         FONT_DARK
@@ -246,7 +250,7 @@ fn render_token_column(
                 .show(ui, |ui| {
                     if has_rule {
                         let label_resp = ui.add_sized(
-                            egui::vec2(width, ui.text_style_height(&egui::TextStyle::Body)),
+                            gloss_size,
                             egui::Label::new(egui::RichText::new(&gloss).color(text_color))
                                 .truncate(),
                         );
@@ -258,13 +262,14 @@ fn render_token_column(
                         let mut current_gloss = annotation.base_gloss.clone();
 
                         let edit_resp = ui.add_sized(
-                            egui::vec2(width, ui.text_style_height(&egui::TextStyle::Body)),
+                            gloss_size,
                             egui::TextEdit::singleline(&mut current_gloss)
                                 .id(crate::ui::managed::control_id(
                                     ui,
                                     &format!("segment:{segment_idx}:token:{word_idx}:gloss"),
                                 ))
                                 .text_color(text_color)
+                                .align(egui::Align2::LEFT_CENTER)
                                 .frame(egui::Frame::NONE),
                         );
 
@@ -343,14 +348,72 @@ mod tests {
     use crate::consts::colors::{HIGHLIGHT_BG, HIGHLIGHT_FG};
 
     #[test]
+    fn formed_and_plain_words_share_gloss_height_and_baseline() {
+        let mut project = Project::default();
+        project.vocabulary.insert("cat".into(), "feline".into());
+        project.formation_rules.push(tdector_eval::FormationRule {
+            description: "plural".into(),
+            rule_type: tdector_eval::FormationType::Inflection,
+            command: r#"fn transform(word) { word + "s" }"#.into(),
+            cached_ast: Default::default(),
+        });
+        let segment = Segment {
+            tokens: vec![
+                Token {
+                    original: "cat".into(),
+                    ..Default::default()
+                },
+                Token {
+                    original: "cats".into(),
+                    base_word: Some("cat".into()),
+                    formation_rule_indices: vec![0],
+                },
+            ],
+            ..Default::default()
+        };
+
+        let mut output = egui::Context::default().run_ui(Default::default(), |ui| {
+            render_segment(ui, &segment, &project, 1, None, false, &mut Vec::new());
+        });
+        output.textures_delta.clear();
+        let mut boxes = Vec::new();
+        let mut words = Vec::new();
+        let mut glosses = Vec::new();
+        for shape in output.shapes {
+            match shape.shape {
+                egui::Shape::Rect(rect)
+                    if matches!(rect.stroke.color, GLOSSBOX | GLOSSBOX_BYFORMATION) =>
+                {
+                    boxes.push(rect.rect.y_range());
+                }
+                egui::Shape::Text(text) => {
+                    let bounds = text.galley.rect.translate(text.pos.to_vec2()).y_range();
+                    match text.galley.text() {
+                        "cat" | "cats" => words.push(bounds),
+                        "feline" | "feline (plural)" => glosses.push(bounds),
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(boxes.len(), 2);
+        assert_eq!(boxes[0], boxes[1]);
+        assert_eq!(words.len(), 2);
+        assert_eq!(words[0], words[1]);
+        assert_eq!(glosses.len(), 2);
+        assert_eq!(glosses[0], glosses[1]);
+    }
+
+    #[test]
     fn reference_highlight_covers_the_word_under_a_centered_mark() {
         let ctx = egui::Context::default();
         crate::platform::register_custom_font(
             &ctx,
             include_bytes!("../../../sample/epigraph.otf").to_vec(),
         );
-        // Epigraph's plural “god” ends in a zero-advance mark centered over two glyphs.
-        let word = "\u{f000a}\u{f0015}\u{f0001}";
+        // Epigraph's plural “god” ends with a zero-advance mark centered over two glyphs.
+        let word = "\u{f0015}\u{f000a}\u{f0001}";
         let token = Token {
             original: word.into(),
             ..Default::default()
