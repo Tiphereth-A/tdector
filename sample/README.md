@@ -1,3 +1,26 @@
+## Reading the Epigraph sample
+
+Load [epigraph.json](epigraph.json) with [epigraph.otf](epigraph.otf) and read
+each segment from right to left, including the syllables in a word and the
+digits in a number. For example, the [statue inscription](https://images.steamusercontent.com/ugc/11924678144676496/A30DFE88F43A4ACA8FB7FDE9FEDF3EF92959EF95/)
+shows **RI** on the left and **NA** on the right for *Nari*. Likewise,
+[Tablet α](https://images.steamusercontent.com/ugc/11924678144677128/1F9E3EEFF8FE33646386261CF39C6C77EA469527/)
+shows the digits of 3154 as **4 5 1 3** from left to right.
+
+The font uses private-use characters, which ordinary text layout treats as
+left-to-right. Both the project and [epigraph.txt](epigraph.txt) store each
+line in visual order, so enter the leftmost glyph first and separate words
+with spaces. Each formation rule puts a mark (U+F0000–U+F0006) before the
+base glyphs. The font centers it over the following syllables or digits
+(U+F0007–U+F0040). It also centers trailing marks in older projects.
+
+To rebuild the font from [NewNariSans.sfd](NewNariSans.sfd), run this from
+the repository root with FontForge's Python module installed.
+
+```sh
+python -c "import fontforge; fontforge.open('sample/NewNariSans.sfd').generate('sample/epigraph.otf', flags=('opentype',))"
+```
+
 ## Regenerate screenshots
 
 [generate_screenshots.py](generate_screenshots.py) regenerates `epigraph.png` and `ginger.png` using the current GUI. This single script requires Python 3.9 or later, uses only the standard library, and needs a working graphical desktop.
@@ -34,7 +57,8 @@ The generator arranges each sample, captures its rendered framebuffer, and close
 - https://github.com/jcoglan/ginger/blob/main/translations.txt
 - https://github.com/kai-tk/Ginger
 
-[epigraph.txt](epigraph.txt) and it's translation come from:
+The [Epigraph transcription](epigraph.txt) and its translations are based on
+these Steam guides.
 
 - https://steamcommunity.com/sharedfiles/filedetails/?id=3428231195
 - https://steamcommunity.com/sharedfiles/filedetails/?id=3171688772

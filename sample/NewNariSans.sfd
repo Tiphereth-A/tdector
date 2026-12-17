@@ -5,7 +5,7 @@ FamilyName: NewNariSans
 Weight: Regular
 Copyright: Copyright (c) 2026, Tiphereth-A
 UComments: "2026-1-18: Created with FontForge (http://fontforge.org)"
-Version: 001.000
+Version: 001.001
 ItalicAngle: 0
 UnderlinePosition: -99
 UnderlineWidth: 49
@@ -118,6 +118,71 @@ Lookup: 257 0 0 "WordMarkShift62" { "WordMarkShift62 subtable"  } []
 Lookup: 257 0 0 "WordMarkShift63" { "WordMarkShift63 subtable"  } []
 Lookup: 257 0 0 "WordMarkShift64" { "WordMarkShift64 subtable"  } []
 Lookup: 264 0 0 "WordMarkCenter" { "WordMarkCenter contextual 0"  "WordMarkCenter contextual 1"  "WordMarkCenter contextual 2"  "WordMarkCenter contextual 3"  "WordMarkCenter contextual 4"  "WordMarkCenter contextual 5"  "WordMarkCenter contextual 6"  "WordMarkCenter contextual 7"  "WordMarkCenter contextual 8"  "WordMarkCenter contextual 9"  "WordMarkCenter contextual 10"  "WordMarkCenter contextual 11"  "WordMarkCenter contextual 12"  "WordMarkCenter contextual 13"  "WordMarkCenter contextual 14"  "WordMarkCenter contextual 15"  "WordMarkCenter contextual 16"  "WordMarkCenter contextual 17"  "WordMarkCenter contextual 18"  "WordMarkCenter contextual 19"  "WordMarkCenter contextual 20"  "WordMarkCenter contextual 21"  "WordMarkCenter contextual 22"  "WordMarkCenter contextual 23"  "WordMarkCenter contextual 24"  "WordMarkCenter contextual 25"  "WordMarkCenter contextual 26"  "WordMarkCenter contextual 27"  "WordMarkCenter contextual 28"  "WordMarkCenter contextual 29"  "WordMarkCenter contextual 30"  "WordMarkCenter contextual 31"  "WordMarkCenter contextual 32"  "WordMarkCenter contextual 33"  "WordMarkCenter contextual 34"  "WordMarkCenter contextual 35"  "WordMarkCenter contextual 36"  "WordMarkCenter contextual 37"  "WordMarkCenter contextual 38"  "WordMarkCenter contextual 39"  "WordMarkCenter contextual 40"  "WordMarkCenter contextual 41"  "WordMarkCenter contextual 42"  "WordMarkCenter contextual 43"  "WordMarkCenter contextual 44"  "WordMarkCenter contextual 45"  "WordMarkCenter contextual 46"  "WordMarkCenter contextual 47"  "WordMarkCenter contextual 48"  "WordMarkCenter contextual 49"  "WordMarkCenter contextual 50"  "WordMarkCenter contextual 51"  "WordMarkCenter contextual 52"  "WordMarkCenter contextual 53"  "WordMarkCenter contextual 54"  "WordMarkCenter contextual 55"  "WordMarkCenter contextual 56"  "WordMarkCenter contextual 57"  "WordMarkCenter contextual 58"  "WordMarkCenter contextual 59"  "WordMarkCenter contextual 60"  "WordMarkCenter contextual 61"  "WordMarkCenter contextual 62"  "WordMarkCenter contextual 63"  "WordMarkCenter contextual 64"  "WordMarkCenter contextual 65"  "WordMarkCenter contextual 66"  "WordMarkCenter contextual 67"  "WordMarkCenter contextual 68"  "WordMarkCenter contextual 69"  "WordMarkCenter contextual 70"  "WordMarkCenter contextual 71"  "WordMarkCenter contextual 72"  "WordMarkCenter contextual 73"  "WordMarkCenter contextual 74"  "WordMarkCenter contextual 75"  "WordMarkCenter contextual 76"  "WordMarkCenter contextual 77"  "WordMarkCenter contextual 78"  "WordMarkCenter contextual 79"  "WordMarkCenter contextual 80"  "WordMarkCenter contextual 81"  "WordMarkCenter contextual 82"  "WordMarkCenter contextual 83"  "WordMarkCenter contextual 84"  "WordMarkCenter contextual 85"  "WordMarkCenter contextual 86"  "WordMarkCenter contextual 87"  "WordMarkCenter contextual 88"  "WordMarkCenter contextual 89"  "WordMarkCenter contextual 90"  "WordMarkCenter contextual 91"  "WordMarkCenter contextual 92"  "WordMarkCenter contextual 93"  "WordMarkCenter contextual 94"  "WordMarkCenter contextual 95"  "WordMarkCenter contextual 96"  "WordMarkCenter contextual 97"  "WordMarkCenter contextual 98"  "WordMarkCenter contextual 99"  "WordMarkCenter contextual 100"  "WordMarkCenter contextual 101"  "WordMarkCenter contextual 102"  "WordMarkCenter contextual 103"  "WordMarkCenter contextual 104"  "WordMarkCenter contextual 105"  "WordMarkCenter contextual 106"  "WordMarkCenter contextual 107"  "WordMarkCenter contextual 108"  "WordMarkCenter contextual 109"  "WordMarkCenter contextual 110"  "WordMarkCenter contextual 111"  "WordMarkCenter contextual 112"  "WordMarkCenter contextual 113"  "WordMarkCenter contextual 114"  "WordMarkCenter contextual 115"  "WordMarkCenter contextual 116"  "WordMarkCenter contextual 117"  "WordMarkCenter contextual 118"  "WordMarkCenter contextual 119"  "WordMarkCenter contextual 120"  "WordMarkCenter contextual 121"  "WordMarkCenter contextual 122"  "WordMarkCenter contextual 123"  "WordMarkCenter contextual 124"  "WordMarkCenter contextual 125"  "WordMarkCenter contextual 126"  "WordMarkCenter contextual 127"  "WordMarkCenter contextual 128"  "WordMarkCenter contextual 129"  } ['mark' ('latn' <'dflt' > 'DFLT' <'dflt' > ) ]
+Lookup: 257 0 0 "LeadingWordMarkShift01" { "LeadingWordMarkShift01 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift02" { "LeadingWordMarkShift02 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift03" { "LeadingWordMarkShift03 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift04" { "LeadingWordMarkShift04 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift05" { "LeadingWordMarkShift05 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift06" { "LeadingWordMarkShift06 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift07" { "LeadingWordMarkShift07 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift08" { "LeadingWordMarkShift08 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift09" { "LeadingWordMarkShift09 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift10" { "LeadingWordMarkShift10 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift11" { "LeadingWordMarkShift11 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift12" { "LeadingWordMarkShift12 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift13" { "LeadingWordMarkShift13 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift14" { "LeadingWordMarkShift14 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift15" { "LeadingWordMarkShift15 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift16" { "LeadingWordMarkShift16 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift17" { "LeadingWordMarkShift17 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift18" { "LeadingWordMarkShift18 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift19" { "LeadingWordMarkShift19 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift20" { "LeadingWordMarkShift20 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift21" { "LeadingWordMarkShift21 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift22" { "LeadingWordMarkShift22 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift23" { "LeadingWordMarkShift23 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift24" { "LeadingWordMarkShift24 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift25" { "LeadingWordMarkShift25 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift26" { "LeadingWordMarkShift26 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift27" { "LeadingWordMarkShift27 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift28" { "LeadingWordMarkShift28 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift29" { "LeadingWordMarkShift29 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift30" { "LeadingWordMarkShift30 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift31" { "LeadingWordMarkShift31 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift32" { "LeadingWordMarkShift32 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift33" { "LeadingWordMarkShift33 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift34" { "LeadingWordMarkShift34 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift35" { "LeadingWordMarkShift35 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift36" { "LeadingWordMarkShift36 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift37" { "LeadingWordMarkShift37 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift38" { "LeadingWordMarkShift38 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift39" { "LeadingWordMarkShift39 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift40" { "LeadingWordMarkShift40 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift41" { "LeadingWordMarkShift41 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift42" { "LeadingWordMarkShift42 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift43" { "LeadingWordMarkShift43 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift44" { "LeadingWordMarkShift44 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift45" { "LeadingWordMarkShift45 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift46" { "LeadingWordMarkShift46 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift47" { "LeadingWordMarkShift47 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift48" { "LeadingWordMarkShift48 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift49" { "LeadingWordMarkShift49 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift50" { "LeadingWordMarkShift50 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift51" { "LeadingWordMarkShift51 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift52" { "LeadingWordMarkShift52 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift53" { "LeadingWordMarkShift53 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift54" { "LeadingWordMarkShift54 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift55" { "LeadingWordMarkShift55 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift56" { "LeadingWordMarkShift56 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift57" { "LeadingWordMarkShift57 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift58" { "LeadingWordMarkShift58 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift59" { "LeadingWordMarkShift59 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift60" { "LeadingWordMarkShift60 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift61" { "LeadingWordMarkShift61 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift62" { "LeadingWordMarkShift62 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift63" { "LeadingWordMarkShift63 subtable"  } []
+Lookup: 257 0 0 "LeadingWordMarkShift64" { "LeadingWordMarkShift64 subtable"  } []
+Lookup: 264 0 0 "LeadingWordMarkCenter" { "LeadingWordMarkCenter contextual"  } ['mark' ('latn' <'dflt' > 'DFLT' <'dflt' > ) ]
 MarkAttachClasses: 1
 DEI: 91125
 ChainPos2: coverage "WordMarkCenter contextual 129" 0 0 0 1
@@ -5124,6 +5189,729 @@ ChainPos2: coverage "WordMarkCenter contextual 0" 0 0 0 1
   FCoverage: 454 uF0007 uF0008 uF0009 uF000A uF000B uF000C uF000D uF000E uF000F uF0010 uF0011 uF0012 uF0013 uF0014 uF0015 uF0016 uF0017 uF0018 uF0019 uF001A uF001B uF001C uF001D uF001E uF001F uF0020 uF0021 uF0022 uF0023 uF0024 uF0025 uF0026 uF0027 uF0028 uF0029 uF002A uF002B uF002C uF002D uF002E uF002F uF0030 uF0031 uF0032 uF0033 uF0034 uF0035 uF0036 uF0037 uF0038 uF0039 uF003A uF003B uF003C uF003D uF003E uF003F uF0040 uF0000 uF0001 uF0002 uF0003 uF0004 uF0005 uF0006
  0
 EndFPST
+ChainPos2: class "LeadingWordMarkCenter contextual" 2 2 3 130
+  Class: 48 uF0000 uF0001 uF0002 uF0003 uF0004 uF0005 uF0006
+  BClass: 454 uF0007 uF0008 uF0009 uF000A uF000B uF000C uF000D uF000E uF000F uF0010 uF0011 uF0012 uF0013 uF0014 uF0015 uF0016 uF0017 uF0018 uF0019 uF001A uF001B uF001C uF001D uF001E uF001F uF0020 uF0021 uF0022 uF0023 uF0024 uF0025 uF0026 uF0027 uF0028 uF0029 uF002A uF002B uF002C uF002D uF002E uF002F uF0030 uF0031 uF0032 uF0033 uF0034 uF0035 uF0036 uF0037 uF0038 uF0039 uF003A uF003B uF003C uF003D uF003E uF003F uF0040 uF0000 uF0001 uF0002 uF0003 uF0004 uF0005 uF0006
+  FClass: 405 uF0007 uF0008 uF0009 uF000A uF000B uF000C uF000D uF000E uF000F uF0010 uF0011 uF0012 uF0013 uF0014 uF0015 uF0016 uF0017 uF0018 uF0019 uF001A uF001B uF001C uF001D uF001E uF001F uF0020 uF0021 uF0022 uF0023 uF0024 uF0025 uF0026 uF0027 uF0028 uF0029 uF002A uF002B uF002C uF002D uF002E uF002F uF0030 uF0031 uF0032 uF0033 uF0034 uF0035 uF0036 uF0037 uF0038 uF0039 uF003A uF003B uF003C uF003D uF003E uF003F uF0040
+  FClass: 48 uF0000 uF0001 uF0002 uF0003 uF0004 uF0005 uF0006
+ 1 1 0
+  ClsList: 1
+  BClsList: 1
+  FClsList:
+ 0
+ 1 0 65
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 0
+ 1 0 2
+  ClsList: 1
+  BClsList:
+  FClsList: 1 2
+ 0
+ 1 0 3
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 2
+ 0
+ 1 0 4
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 2
+ 0
+ 1 0 5
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 2
+ 0
+ 1 0 6
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 2
+ 0
+ 1 0 7
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 2
+ 0
+ 1 0 8
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 2
+ 0
+ 1 0 9
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 10
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 11
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 12
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 13
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 14
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 15
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 16
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 17
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 18
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 19
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 20
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 21
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 22
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 23
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 24
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 25
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 26
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 27
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 28
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 29
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 30
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 31
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 32
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 33
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 34
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 35
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 36
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 37
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 38
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 39
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 40
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 41
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 42
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 43
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 44
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 45
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 46
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 47
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 48
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 49
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 50
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 51
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 52
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 53
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 54
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 55
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 56
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 57
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 58
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 59
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 60
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 61
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 62
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 63
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 64
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 65
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2
+ 0
+ 1 0 64
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift64"
+ 1 0 63
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift63"
+ 1 0 62
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift62"
+ 1 0 61
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift61"
+ 1 0 60
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift60"
+ 1 0 59
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift59"
+ 1 0 58
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift58"
+ 1 0 57
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift57"
+ 1 0 56
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift56"
+ 1 0 55
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift55"
+ 1 0 54
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift54"
+ 1 0 53
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift53"
+ 1 0 52
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift52"
+ 1 0 51
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift51"
+ 1 0 50
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift50"
+ 1 0 49
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift49"
+ 1 0 48
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift48"
+ 1 0 47
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift47"
+ 1 0 46
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift46"
+ 1 0 45
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift45"
+ 1 0 44
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift44"
+ 1 0 43
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift43"
+ 1 0 42
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift42"
+ 1 0 41
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift41"
+ 1 0 40
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift40"
+ 1 0 39
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift39"
+ 1 0 38
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift38"
+ 1 0 37
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift37"
+ 1 0 36
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift36"
+ 1 0 35
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift35"
+ 1 0 34
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift34"
+ 1 0 33
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift33"
+ 1 0 32
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift32"
+ 1 0 31
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift31"
+ 1 0 30
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift30"
+ 1 0 29
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift29"
+ 1 0 28
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift28"
+ 1 0 27
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift27"
+ 1 0 26
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift26"
+ 1 0 25
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift25"
+ 1 0 24
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift24"
+ 1 0 23
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift23"
+ 1 0 22
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift22"
+ 1 0 21
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift21"
+ 1 0 20
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift20"
+ 1 0 19
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift19"
+ 1 0 18
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift18"
+ 1 0 17
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift17"
+ 1 0 16
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift16"
+ 1 0 15
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift15"
+ 1 0 14
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift14"
+ 1 0 13
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift13"
+ 1 0 12
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift12"
+ 1 0 11
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift11"
+ 1 0 10
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift10"
+ 1 0 9
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift09"
+ 1 0 8
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift08"
+ 1 0 7
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift07"
+ 1 0 6
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift06"
+ 1 0 5
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift05"
+ 1 0 4
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift04"
+ 1 0 3
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift03"
+ 1 0 2
+  ClsList: 1
+  BClsList:
+  FClsList: 1 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift02"
+ 1 0 1
+  ClsList: 1
+  BClsList:
+  FClsList: 1
+ 1
+  SeqLookup: 0 "LeadingWordMarkShift01"
+  ClassNames: "0" "Modifiers"
+  BClassNames: "0" "Nari"
+  FClassNames: "0" "Bases" "Modifiers"
+EndFPST
 LangName: 1033
 Encoding: UnicodeFull
 Compacted: 1
@@ -5151,6 +5939,70 @@ SplineSet
  0 900 l 1
  -199 1244 l 1
 EndSplineSet
+Position2: "LeadingWordMarkShift64 subtable" dx=32000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift63 subtable" dx=31500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift62 subtable" dx=31000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift61 subtable" dx=30500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift60 subtable" dx=30000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift59 subtable" dx=29500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift58 subtable" dx=29000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift57 subtable" dx=28500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift56 subtable" dx=28000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift55 subtable" dx=27500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift54 subtable" dx=27000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift53 subtable" dx=26500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift52 subtable" dx=26000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift51 subtable" dx=25500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift50 subtable" dx=25000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift49 subtable" dx=24500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift48 subtable" dx=24000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift47 subtable" dx=23500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift46 subtable" dx=23000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift45 subtable" dx=22500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift44 subtable" dx=22000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift43 subtable" dx=21500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift42 subtable" dx=21000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift41 subtable" dx=20500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift40 subtable" dx=20000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift39 subtable" dx=19500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift38 subtable" dx=19000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift37 subtable" dx=18500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift36 subtable" dx=18000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift35 subtable" dx=17500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift34 subtable" dx=17000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift33 subtable" dx=16500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift32 subtable" dx=16000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift31 subtable" dx=15500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift30 subtable" dx=15000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift29 subtable" dx=14500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift28 subtable" dx=14000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift27 subtable" dx=13500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift26 subtable" dx=13000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift25 subtable" dx=12500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift24 subtable" dx=12000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift23 subtable" dx=11500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift22 subtable" dx=11000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift21 subtable" dx=10500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift20 subtable" dx=10000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift19 subtable" dx=9500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift18 subtable" dx=9000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift17 subtable" dx=8500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift16 subtable" dx=8000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift15 subtable" dx=7500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift14 subtable" dx=7000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift13 subtable" dx=6500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift12 subtable" dx=6000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift11 subtable" dx=5500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift10 subtable" dx=5000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift09 subtable" dx=4500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift08 subtable" dx=4000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift07 subtable" dx=3500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift06 subtable" dx=3000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift05 subtable" dx=2500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift04 subtable" dx=2000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift03 subtable" dx=1500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift02 subtable" dx=1000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift01 subtable" dx=500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift64 subtable" dx=-32000 dy=0 dh=0 dv=0
 Position2: "WordMarkShift63 subtable" dx=-31500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift62 subtable" dx=-31000 dy=0 dh=0 dv=0
@@ -5235,6 +6087,70 @@ SplineSet
  -251 900 l 1
  -449 1244 l 1
 EndSplineSet
+Position2: "LeadingWordMarkShift64 subtable" dx=32000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift63 subtable" dx=31500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift62 subtable" dx=31000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift61 subtable" dx=30500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift60 subtable" dx=30000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift59 subtable" dx=29500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift58 subtable" dx=29000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift57 subtable" dx=28500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift56 subtable" dx=28000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift55 subtable" dx=27500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift54 subtable" dx=27000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift53 subtable" dx=26500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift52 subtable" dx=26000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift51 subtable" dx=25500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift50 subtable" dx=25000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift49 subtable" dx=24500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift48 subtable" dx=24000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift47 subtable" dx=23500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift46 subtable" dx=23000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift45 subtable" dx=22500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift44 subtable" dx=22000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift43 subtable" dx=21500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift42 subtable" dx=21000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift41 subtable" dx=20500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift40 subtable" dx=20000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift39 subtable" dx=19500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift38 subtable" dx=19000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift37 subtable" dx=18500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift36 subtable" dx=18000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift35 subtable" dx=17500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift34 subtable" dx=17000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift33 subtable" dx=16500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift32 subtable" dx=16000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift31 subtable" dx=15500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift30 subtable" dx=15000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift29 subtable" dx=14500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift28 subtable" dx=14000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift27 subtable" dx=13500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift26 subtable" dx=13000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift25 subtable" dx=12500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift24 subtable" dx=12000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift23 subtable" dx=11500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift22 subtable" dx=11000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift21 subtable" dx=10500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift20 subtable" dx=10000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift19 subtable" dx=9500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift18 subtable" dx=9000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift17 subtable" dx=8500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift16 subtable" dx=8000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift15 subtable" dx=7500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift14 subtable" dx=7000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift13 subtable" dx=6500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift12 subtable" dx=6000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift11 subtable" dx=5500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift10 subtable" dx=5000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift09 subtable" dx=4500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift08 subtable" dx=4000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift07 subtable" dx=3500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift06 subtable" dx=3000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift05 subtable" dx=2500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift04 subtable" dx=2000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift03 subtable" dx=1500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift02 subtable" dx=1000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift01 subtable" dx=500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift64 subtable" dx=-32000 dy=0 dh=0 dv=0
 Position2: "WordMarkShift63 subtable" dx=-31500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift62 subtable" dx=-31000 dy=0 dh=0 dv=0
@@ -5318,6 +6234,70 @@ SplineSet
  -165 900 l 1
  -165 1230 l 1
 EndSplineSet
+Position2: "LeadingWordMarkShift64 subtable" dx=32000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift63 subtable" dx=31500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift62 subtable" dx=31000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift61 subtable" dx=30500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift60 subtable" dx=30000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift59 subtable" dx=29500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift58 subtable" dx=29000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift57 subtable" dx=28500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift56 subtable" dx=28000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift55 subtable" dx=27500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift54 subtable" dx=27000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift53 subtable" dx=26500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift52 subtable" dx=26000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift51 subtable" dx=25500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift50 subtable" dx=25000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift49 subtable" dx=24500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift48 subtable" dx=24000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift47 subtable" dx=23500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift46 subtable" dx=23000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift45 subtable" dx=22500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift44 subtable" dx=22000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift43 subtable" dx=21500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift42 subtable" dx=21000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift41 subtable" dx=20500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift40 subtable" dx=20000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift39 subtable" dx=19500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift38 subtable" dx=19000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift37 subtable" dx=18500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift36 subtable" dx=18000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift35 subtable" dx=17500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift34 subtable" dx=17000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift33 subtable" dx=16500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift32 subtable" dx=16000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift31 subtable" dx=15500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift30 subtable" dx=15000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift29 subtable" dx=14500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift28 subtable" dx=14000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift27 subtable" dx=13500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift26 subtable" dx=13000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift25 subtable" dx=12500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift24 subtable" dx=12000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift23 subtable" dx=11500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift22 subtable" dx=11000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift21 subtable" dx=10500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift20 subtable" dx=10000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift19 subtable" dx=9500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift18 subtable" dx=9000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift17 subtable" dx=8500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift16 subtable" dx=8000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift15 subtable" dx=7500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift14 subtable" dx=7000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift13 subtable" dx=6500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift12 subtable" dx=6000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift11 subtable" dx=5500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift10 subtable" dx=5000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift09 subtable" dx=4500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift08 subtable" dx=4000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift07 subtable" dx=3500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift06 subtable" dx=3000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift05 subtable" dx=2500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift04 subtable" dx=2000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift03 subtable" dx=1500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift02 subtable" dx=1000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift01 subtable" dx=500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift64 subtable" dx=-32000 dy=0 dh=0 dv=0
 Position2: "WordMarkShift63 subtable" dx=-31500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift62 subtable" dx=-31000 dy=0 dh=0 dv=0
@@ -5406,6 +6386,70 @@ SplineSet
  -392 900 l 1
  -392 1232 l 1
 EndSplineSet
+Position2: "LeadingWordMarkShift64 subtable" dx=32000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift63 subtable" dx=31500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift62 subtable" dx=31000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift61 subtable" dx=30500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift60 subtable" dx=30000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift59 subtable" dx=29500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift58 subtable" dx=29000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift57 subtable" dx=28500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift56 subtable" dx=28000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift55 subtable" dx=27500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift54 subtable" dx=27000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift53 subtable" dx=26500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift52 subtable" dx=26000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift51 subtable" dx=25500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift50 subtable" dx=25000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift49 subtable" dx=24500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift48 subtable" dx=24000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift47 subtable" dx=23500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift46 subtable" dx=23000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift45 subtable" dx=22500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift44 subtable" dx=22000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift43 subtable" dx=21500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift42 subtable" dx=21000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift41 subtable" dx=20500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift40 subtable" dx=20000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift39 subtable" dx=19500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift38 subtable" dx=19000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift37 subtable" dx=18500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift36 subtable" dx=18000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift35 subtable" dx=17500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift34 subtable" dx=17000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift33 subtable" dx=16500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift32 subtable" dx=16000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift31 subtable" dx=15500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift30 subtable" dx=15000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift29 subtable" dx=14500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift28 subtable" dx=14000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift27 subtable" dx=13500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift26 subtable" dx=13000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift25 subtable" dx=12500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift24 subtable" dx=12000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift23 subtable" dx=11500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift22 subtable" dx=11000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift21 subtable" dx=10500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift20 subtable" dx=10000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift19 subtable" dx=9500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift18 subtable" dx=9000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift17 subtable" dx=8500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift16 subtable" dx=8000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift15 subtable" dx=7500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift14 subtable" dx=7000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift13 subtable" dx=6500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift12 subtable" dx=6000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift11 subtable" dx=5500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift10 subtable" dx=5000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift09 subtable" dx=4500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift08 subtable" dx=4000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift07 subtable" dx=3500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift06 subtable" dx=3000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift05 subtable" dx=2500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift04 subtable" dx=2000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift03 subtable" dx=1500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift02 subtable" dx=1000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift01 subtable" dx=500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift64 subtable" dx=-32000 dy=0 dh=0 dv=0
 Position2: "WordMarkShift63 subtable" dx=-31500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift62 subtable" dx=-31000 dy=0 dh=0 dv=0
@@ -5487,6 +6531,70 @@ SplineSet
  155 1040 16 900 -156 900 c 1
  -156 1524 l 1
 EndSplineSet
+Position2: "LeadingWordMarkShift64 subtable" dx=32000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift63 subtable" dx=31500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift62 subtable" dx=31000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift61 subtable" dx=30500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift60 subtable" dx=30000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift59 subtable" dx=29500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift58 subtable" dx=29000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift57 subtable" dx=28500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift56 subtable" dx=28000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift55 subtable" dx=27500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift54 subtable" dx=27000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift53 subtable" dx=26500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift52 subtable" dx=26000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift51 subtable" dx=25500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift50 subtable" dx=25000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift49 subtable" dx=24500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift48 subtable" dx=24000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift47 subtable" dx=23500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift46 subtable" dx=23000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift45 subtable" dx=22500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift44 subtable" dx=22000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift43 subtable" dx=21500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift42 subtable" dx=21000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift41 subtable" dx=20500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift40 subtable" dx=20000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift39 subtable" dx=19500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift38 subtable" dx=19000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift37 subtable" dx=18500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift36 subtable" dx=18000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift35 subtable" dx=17500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift34 subtable" dx=17000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift33 subtable" dx=16500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift32 subtable" dx=16000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift31 subtable" dx=15500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift30 subtable" dx=15000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift29 subtable" dx=14500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift28 subtable" dx=14000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift27 subtable" dx=13500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift26 subtable" dx=13000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift25 subtable" dx=12500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift24 subtable" dx=12000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift23 subtable" dx=11500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift22 subtable" dx=11000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift21 subtable" dx=10500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift20 subtable" dx=10000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift19 subtable" dx=9500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift18 subtable" dx=9000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift17 subtable" dx=8500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift16 subtable" dx=8000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift15 subtable" dx=7500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift14 subtable" dx=7000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift13 subtable" dx=6500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift12 subtable" dx=6000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift11 subtable" dx=5500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift10 subtable" dx=5000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift09 subtable" dx=4500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift08 subtable" dx=4000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift07 subtable" dx=3500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift06 subtable" dx=3000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift05 subtable" dx=2500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift04 subtable" dx=2000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift03 subtable" dx=1500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift02 subtable" dx=1000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift01 subtable" dx=500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift64 subtable" dx=-32000 dy=0 dh=0 dv=0
 Position2: "WordMarkShift63 subtable" dx=-31500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift62 subtable" dx=-31000 dy=0 dh=0 dv=0
@@ -5568,6 +6676,70 @@ SplineSet
  172 1211 312 1072 312 900 c 1
  -312 900 l 1
 EndSplineSet
+Position2: "LeadingWordMarkShift64 subtable" dx=32000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift63 subtable" dx=31500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift62 subtable" dx=31000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift61 subtable" dx=30500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift60 subtable" dx=30000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift59 subtable" dx=29500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift58 subtable" dx=29000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift57 subtable" dx=28500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift56 subtable" dx=28000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift55 subtable" dx=27500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift54 subtable" dx=27000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift53 subtable" dx=26500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift52 subtable" dx=26000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift51 subtable" dx=25500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift50 subtable" dx=25000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift49 subtable" dx=24500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift48 subtable" dx=24000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift47 subtable" dx=23500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift46 subtable" dx=23000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift45 subtable" dx=22500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift44 subtable" dx=22000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift43 subtable" dx=21500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift42 subtable" dx=21000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift41 subtable" dx=20500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift40 subtable" dx=20000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift39 subtable" dx=19500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift38 subtable" dx=19000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift37 subtable" dx=18500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift36 subtable" dx=18000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift35 subtable" dx=17500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift34 subtable" dx=17000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift33 subtable" dx=16500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift32 subtable" dx=16000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift31 subtable" dx=15500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift30 subtable" dx=15000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift29 subtable" dx=14500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift28 subtable" dx=14000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift27 subtable" dx=13500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift26 subtable" dx=13000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift25 subtable" dx=12500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift24 subtable" dx=12000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift23 subtable" dx=11500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift22 subtable" dx=11000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift21 subtable" dx=10500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift20 subtable" dx=10000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift19 subtable" dx=9500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift18 subtable" dx=9000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift17 subtable" dx=8500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift16 subtable" dx=8000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift15 subtable" dx=7500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift14 subtable" dx=7000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift13 subtable" dx=6500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift12 subtable" dx=6000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift11 subtable" dx=5500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift10 subtable" dx=5000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift09 subtable" dx=4500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift08 subtable" dx=4000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift07 subtable" dx=3500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift06 subtable" dx=3000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift05 subtable" dx=2500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift04 subtable" dx=2000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift03 subtable" dx=1500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift02 subtable" dx=1000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift01 subtable" dx=500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift64 subtable" dx=-32000 dy=0 dh=0 dv=0
 Position2: "WordMarkShift63 subtable" dx=-31500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift62 subtable" dx=-31000 dy=0 dh=0 dv=0
@@ -5651,6 +6823,70 @@ SplineSet
  240 1008 132 900 0 900 c 0
  -132 900 -240 1008 -240 1140 c 0
 EndSplineSet
+Position2: "LeadingWordMarkShift64 subtable" dx=32000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift63 subtable" dx=31500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift62 subtable" dx=31000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift61 subtable" dx=30500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift60 subtable" dx=30000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift59 subtable" dx=29500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift58 subtable" dx=29000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift57 subtable" dx=28500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift56 subtable" dx=28000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift55 subtable" dx=27500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift54 subtable" dx=27000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift53 subtable" dx=26500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift52 subtable" dx=26000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift51 subtable" dx=25500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift50 subtable" dx=25000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift49 subtable" dx=24500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift48 subtable" dx=24000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift47 subtable" dx=23500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift46 subtable" dx=23000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift45 subtable" dx=22500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift44 subtable" dx=22000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift43 subtable" dx=21500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift42 subtable" dx=21000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift41 subtable" dx=20500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift40 subtable" dx=20000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift39 subtable" dx=19500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift38 subtable" dx=19000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift37 subtable" dx=18500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift36 subtable" dx=18000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift35 subtable" dx=17500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift34 subtable" dx=17000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift33 subtable" dx=16500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift32 subtable" dx=16000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift31 subtable" dx=15500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift30 subtable" dx=15000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift29 subtable" dx=14500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift28 subtable" dx=14000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift27 subtable" dx=13500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift26 subtable" dx=13000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift25 subtable" dx=12500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift24 subtable" dx=12000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift23 subtable" dx=11500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift22 subtable" dx=11000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift21 subtable" dx=10500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift20 subtable" dx=10000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift19 subtable" dx=9500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift18 subtable" dx=9000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift17 subtable" dx=8500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift16 subtable" dx=8000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift15 subtable" dx=7500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift14 subtable" dx=7000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift13 subtable" dx=6500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift12 subtable" dx=6000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift11 subtable" dx=5500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift10 subtable" dx=5000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift09 subtable" dx=4500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift08 subtable" dx=4000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift07 subtable" dx=3500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift06 subtable" dx=3000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift05 subtable" dx=2500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift04 subtable" dx=2000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift03 subtable" dx=1500 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift02 subtable" dx=1000 dy=0 dh=0 dv=0
+Position2: "LeadingWordMarkShift01 subtable" dx=500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift64 subtable" dx=-32000 dy=0 dh=0 dv=0
 Position2: "WordMarkShift63 subtable" dx=-31500 dy=0 dh=0 dv=0
 Position2: "WordMarkShift62 subtable" dx=-31000 dy=0 dh=0 dv=0

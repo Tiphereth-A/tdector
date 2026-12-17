@@ -1,6 +1,36 @@
 use tdector_app::Session;
 
 #[test]
+fn epigraph_matches_the_right_to_left_inscriptions() {
+    let mut session = Session::default();
+    session
+        .load_json(include_str!("../../sample/epigraph.json"))
+        .expect("Epigraph project");
+    let project = session.project();
+    let lines: Vec<_> = include_str!("../../sample/epigraph.txt").lines().collect();
+    assert_eq!(project.segments.len(), lines.len());
+    for (segment, line) in project.segments.iter().zip(&lines) {
+        let words: Vec<_> = segment.tokens.iter().map(|t| t.original.as_str()).collect();
+        assert_eq!(words.join(" "), *line);
+    }
+
+    // Statue, in visual order: singular mark + RI NA, GI BU GU, NA MI.
+    assert_eq!(
+        lines[6],
+        "\u{f0000}\u{f0024}\u{f001b} \u{f0010}\u{f000a}\u{f0012} \u{f001b}\u{f0018}"
+    );
+    // Tablet alpha has 3154 at the right and the same "create" as the obelisk.
+    assert!(lines[13].ends_with("\u{f003b}\u{f003c}\u{f0038}\u{f003a}"));
+    let tablet = &project.segments[13].tokens[0];
+    let obelisk = &project.segments[0].tokens[6];
+    assert_eq!(
+        tablet.base_word.as_deref(),
+        Some("\u{f001f}\u{f002f}\u{f0032}")
+    );
+    assert_eq!(tablet.base_word, obelisk.base_word);
+}
+
+#[test]
 fn bundled_projects_load_and_roundtrip_through_the_headless_api() {
     for name in ["ginger", "epigraph"] {
         let path =
