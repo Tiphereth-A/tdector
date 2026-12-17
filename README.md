@@ -98,23 +98,25 @@ The executable is `target/release/tdector` (`tdector.exe` on Windows). The follo
 
 Choose **File → New Project...** to select a TXT file of sentences, a TXT file of dictionary items, or both in either order. Each preview counts nonblank lines. Click a line or type test text to see the highlighted tokens separated by `␣` (U+2423). The word-based tokenizer is selected by default. The two built-in scripts are read-only. Choose **Custom Script** to edit the Rhai code. Click **Create project** to apply the tokenizer to both files, or **Cancel** to discard the draft.
 
-The first token on each dictionary line is the keyword. Repeating it adds another meaning to the same entry. JSON stores one vocabulary reference in `dictionary[].keyword` and the remaining tokens of each line in a separate `items[].words` array.
+Each dictionary line needs a nonblank first token as its keyword. A keyword alone is valid. Repeating it adds another meaning to the same entry. JSON stores one vocabulary reference in `dictionary[].keyword` and the remaining tokens of each line in a separate `items[].words` array.
 
 Use `tdector new` or `tdector gui new` with `--sentences FILE`, `--dictionary FILE`, or both. Both commands require `--tokenizer`. Pass `whitespace`, `character`, or the path to a Rhai script. Project JSON stores the exact script in the top-level `tokenizer` string.
 
-New projects start fresh. To reuse vocabulary, word comments and formation rules, select **Keep vocabulary, word comments and formation rules from the current project** or pass `--replace-text` to `tdector gui new`. For headless replacement, use `tdector --project BASE.json new --replace-text` with your inputs and save options. At least one line must produce tokens across both files.
+New projects start fresh. To reuse vocabulary, word comments and formation rules, select **Keep vocabulary, word comments and formation rules from the current project** or pass `--replace-text` to `tdector gui new`. For headless replacement, use `tdector --project BASE.json new --replace-text` with your inputs and save options. The new text starts with plain tokens. Comments on derived words are available again when you reapply the formation rules. At least one line must produce a nonblank token across both files.
 
 **Project compatibility.** Saves and JSON exports use version 3 so older apps that could discard the dictionary or tokenizer reject the file. You can still open versions 1 and 2. To keep a copy that opens in an older app, save the upgraded project to a new file.
 
-The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences.
+The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences. If a formation edit merges two keywords, their meanings move together immediately. Check the edit's `moved_segments` result for any changed IDs.
+
+The [Ginger tokenizer](sample/ginger.rhai) reproduces the token boundaries and lookups in [ginger.json](sample/ginger.json). Open the JSON to see the translations, comments and formation rules.
 
 ```bash
-tdector new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer whitespace --name Example -o project.json
+tdector new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai --name Example -o project.json
 tdector -p project.json info --json
 tdector -p project.json segment list --limit 10
-tdector -p project.json segment show --segment D1 --json
-tdector -p project.json segment translate --segment 1 --text "A translated segment" --in-place
-tdector -p project.json comment set --segment 1 --text "Review this passage" --dry-run --json
+tdector -p project.json segment show D1 --json
+tdector -p project.json segment translate 1 --text "A translated segment" --in-place
+tdector -p project.json comment set 1 --text "Review this passage" --dry-run --json
 tdector -p project.json export typst -o project.typ
 tdector -p project.json batch edits.json --in-place --json
 ```
@@ -133,7 +135,9 @@ For the batch example, `edits.json` contains a versioned list of commands:
 
 Project queries require an explicit `--project` path. Every edit requires exactly one of `--output FILE`, `--in-place`, or `--dry-run`. Existing separate output files require `--overwrite`; editing the input file requires `--in-place`. Saves stage a complete result beside the destination before atomic replacement, and a failed batch leaves the destination unchanged. An in-place save rejects changes observed in the source since it was loaded; it assumes one writer per project.
 
-Use `--segment ID` for every row command. Copy the ID inside the brackets in the GUI, so `--segment 1` selects `[1]` and `--segment D1` selects `[D1]`. Each dictionary meaning has its own ID. List and lookup results include `segment_id` for reuse with this flag. Token and rule indices stay zero-based. In a dictionary item, `--token 0` selects the keyword.
+Pass the displayed ID without brackets as a positional argument. For example, `segment show 1` selects `[1]` and `segment show D1` selects `[D1]`. Each dictionary meaning has its own ID. You can reuse the `segment_id` from list and lookup results. Token and rule indices stay zero-based. In a dictionary item, `--token 0` selects the keyword.
+
+**Updating scripts** — The CLI rejects the old `--segment` flag. If your script used zero-based sentence indices, add one when converting to displayed IDs. For example, the second sentence now uses `comment set 2 --text "Reviewed" --in-place`. Batch JSON and MCP still use zero-based `segment_index`.
 
 Use `--project -` for project JSON on stdin, or `--output -` for a saved project on stdout. Only one input can consume stdin. `--json` produces a versioned report and cannot be combined with a project or export artifact on stdout. Text inputs use UTF-8 and accept one leading BOM.
 
@@ -141,7 +145,7 @@ See [the CLI reference](docs/cli-design.md) for all commands, batch request sche
 
 ### Controlling a Desktop Session from the CLI
 
-In a running GUI session, `tdector gui new --dictionary sample/ginger-dict.txt --tokenizer whitespace` creates a dictionary-only project. Add `--review` to inspect the files and tokenizer in the New Project dialog before committing.
+In a running GUI session, `tdector gui new --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai` creates a dictionary-only project. Add `--review` to inspect the files and tokenizer in the New Project dialog before committing.
 
 Build the optional native GUI-control executable in its own output directory on Windows, macOS, or Linux.
 

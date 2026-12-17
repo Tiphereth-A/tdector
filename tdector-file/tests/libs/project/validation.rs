@@ -52,6 +52,25 @@ fn dictionary_roundtrips_signed_references_and_notes() {
 }
 
 #[test]
+fn dictionary_keywords_must_resolve_to_nonblank_words() {
+    for keyword in [0, -1] {
+        let mut value = project_json();
+        if keyword == 0 {
+            value["vocabulary"]["original"][0]["word"] = json!("");
+        } else {
+            value["formation"][0]["command"] = json!("fn transform(word) { \"  \" }");
+        }
+        value["dictionary"] = json!([{"keyword":keyword,"items":[{"words":[],"meaning":""}]}]);
+        let error = load_project_from_json(value).expect_err("blank keyword");
+        assert!(
+            error
+                .to_string()
+                .contains("Dictionary item [D1], keyword must not be blank")
+        );
+    }
+}
+
+#[test]
 fn dictionary_entries_require_keyword() {
     let mut value = project_json();
     value["dictionary"] =

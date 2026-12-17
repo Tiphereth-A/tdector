@@ -53,24 +53,24 @@ Every command except standalone previews, help, version, and `new` without `--re
 | `validate` | none | Parse, migrate, validate references, and reconstruct derived words. Does not rewrite the input. |
 | `new` | `--sentences FILE` or `--dictionary FILE` or both, required `--tokenizer TOKENIZER`, optional `--name NAME` and `--project BASE --replace-text`, write options | Create a project or replace the text of a loaded project. Edit. |
 | `segment list` | `--filter TEXT`, `--sort index|text|token-count`, `--descending`, pagination | List matching segments with their original indices and translations. |
-| `segment show` | `--segment ID` | Row, translation, comment, and annotated tokens, including each token index. |
-| `segment translate` | `--segment ID`, text options, write options | Set or clear the row's translation. Edit. |
+| `segment show ID` | none | Row, translation, comment, and annotated tokens, including each token index. |
+| `segment translate ID` | text options, write options | Set or clear the row's translation. Edit. |
 | `vocab list` | pagination | List vocabulary entries in lexical word order. |
 | `vocab get WORD` | none | Exact base vocabulary entry, including its gloss and own comment. |
 | `vocab set WORD` | text options; write options | Set a gloss, creating a vocabulary entry when needed. Edit. |
 | `vocab search TEXT` | `--limit N` | Case-insensitive substring search of vocabulary words, prefix matches first. |
-| `comment get` | `--segment ID`, optional `--token N` | Read a row comment or the selected token's editable comment target. |
-| `comment set` | same target options, text options, write options | Set or clear that comment. Edit. |
+| `comment get ID` | optional `--token N` | Read a row comment or the selected token's editable comment target. |
+| `comment set ID` | optional `--token N`, text options, write options | Set or clear that comment. Edit. |
 | `lookup WORD` | `--kind usage|headword`, pagination | Exact surface-word lookup; usage is the default. |
-| `similar segments` | `--segment ID`, `--limit N` | Compare rows using TF-IDF. Dictionary keywords are excluded from scoring. |
+| `similar segments ID` | `--limit N` | Compare rows using TF-IDF. Dictionary keywords are excluded from scoring. |
 | `similar tokens WORD` | `--limit N` | Token spelling similarity; version 1 accepts limits from 1 through 20. |
 | `rule list` | pagination | Rule indices, descriptions, and types. |
 | `rule show` | rule selector | Show the selected rule, including its script. |
 | `rule add` | `--description TEXT`, `--type TYPE`, `--script-file FILE|-`; write options | Register a formation rule. Edit. |
 | `rule preview` | rule selector or `--script-file FILE|-`; `--word WORD` | Evaluate a transformation without applying it. |
 | `formation apply` | rule selector, `--word WORD`, `--base WORD`; write options | Associate existing occurrences with a derivation. Edit. |
-| `formation chain` | `--segment ID`, required `--token N` | Show the selected token's base and transformation steps. |
-| `formation pop` | `--segment ID`, required `--token N`, write options | Remove one final formation step from all matching occurrences. Edit. |
+| `formation chain ID` | required `--token N` | Show the selected token's base and transformation steps. |
+| `formation pop ID` | required `--token N`, write options | Remove one final formation step from all matching occurrences. Edit. |
 | `tokenize preview` | `--line TEXT`, tokenizer options | Tokenize a single line without loading or changing a project. |
 | `export json|typst` | `-o, --output FILE|-`, `--overwrite` | Export an artifact; output defaults to stdout. |
 | `batch FILE|-` | write options | Apply a versioned JSON command list and commit once. Edit. |
@@ -83,9 +83,11 @@ Only the three unambiguous existing segment sort modes are exposed initially. `t
 
 ## Indices and selectors
 
-Every command that targets a row requires `--segment ID`. Use the one-based ID shown in the GUI without brackets. `--segment 1` selects the first sentence `[1]` and `--segment D1` selects the first dictionary item `[D1]` regardless of the sentence count. Each meaning under a keyword has a separate ID. `0` and `D0` are invalid. Token and rule indices are zero-based. In a dictionary item, `--token 0` selects the keyword.
+Every command that targets a row takes the one-based displayed ID as a positional argument. Omit the brackets. `segment show 1` selects the first sentence `[1]` and `segment show D1` selects the first dictionary item `[D1]` regardless of the sentence count. Each meaning under a keyword has a separate ID. `0` and `D0` are invalid. Token and rule indices are zero-based. In a dictionary item, `--token 0` selects the keyword.
 
-Segment lists and details, lookup results, similar segments, comments, and formation chains include a `segment_id` string such as `"1"` or `"D1"`. Pass it directly to `--segment`. The `segment_index` field remains the zero-based combined index used in batch JSON, with all sentences first and dictionary items following them.
+The CLI rejects the old `--segment` flag with exit code 2. Convert zero-based sentence indices to displayed IDs by adding one. For example, the old `comment set --segment 1` targeted the second sentence, now `comment set 2`. Scripts already using displayed IDs can drop the flag and keep the ID.
+
+Segment lists and details, lookup results, similar segments, comments, and formation chains include a `segment_id` string such as `"1"` or `"D1"`. Use it as the positional ID. The `segment_index` field remains the zero-based combined index used in batch JSON, with all sentences first and dictionary items following them.
 
 A rule selector is exactly one of:
 
@@ -100,9 +102,9 @@ The saved-project exporter sorts rules by type and description. Consequently rul
 
 ## Creating projects and using scripts
 
-`new` replaces the previous `import` command. Supply at least one of `--sentences FILE` and `--dictionary FILE`. Each nonblank line is tokenized separately. Lines producing no tokens are omitted. The first token of a dictionary line is its keyword. Repeated keywords add meanings under the same entry in first-seen order.
+`new` replaces the previous `import` command. Supply at least one of `--sentences FILE` and `--dictionary FILE`. Each nonblank line is tokenized separately. Lines producing no tokens are omitted. The first token of a dictionary line is its keyword. An empty or whitespace-only keyword fails the import with the source line number. A keyword without a definition is valid. Repeated keywords add meanings under the same entry in first-seen order.
 
-The tokenizer must compile and define `tokenize(line)` even when both inputs are blank. Invalid scripts return `script_error` (exit 4). At least one nonblank line across the two inputs must produce tokens. Otherwise `new` returns `invalid_input` (exit 3). Both failures leave the destination unchanged, including with `--replace-text --in-place`.
+The tokenizer must compile and define `tokenize(line)` even when both inputs are blank. Invalid scripts return `script_error` (exit 4). At least one line across the two inputs must produce a nonblank token. Otherwise `new` returns `invalid_input` (exit 3). Both failures leave the destination unchanged, including with `--replace-text --in-place`.
 
 `new` requires `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer FILE` with a UTF-8 Rhai script. One of the three input files can be `-` to read stdin. The saved project's `tokenizer` string contains the source used for both inputs. Loading a saved project uses the recorded word references and never runs the tokenizer. A project created before this field was added can still be loaded and saved without it.
 
@@ -110,7 +112,7 @@ The tokenizer must compile and define `tokenize(line)` even when both inputs are
 
 A fresh project takes its name from the sentence filename stem, falling back to the dictionary filename stem for dictionary-only projects. The name defaults to `Untitled` for stdin. Use `--name` to override it.
 
-`new --project BASE` requires `--replace-text`, and `--replace-text` requires a project. Replacement retains the current name unless overridden, as well as vocabulary, formation rules, and word comments. It replaces all segments, translations, segment comments, and the tokenizer. Existing formation rules are not automatically applied to new tokens.
+`new --project BASE` requires `--replace-text`, and `--replace-text` requires a project. Replacement retains the current name unless overridden, as well as vocabulary, formation rules, and word comments. It replaces all segments, translations, segment comments, and the tokenizer. Imported tokens start plain. Derived word comments survive saving and reopening, even for words absent from the new text. To edit one again, reapply its formation rule.
 
 The standalone `tokenize preview` command retains its optional `--tokenizer whitespace|character` (default `whitespace`) and mutually exclusive `--tokenizer-script FILE|-`.
 
@@ -124,13 +126,15 @@ Formation types are `derivation`, `inflection`, and `nonmorphological`. A format
 
 `formation apply --word cats --base cat --rule Plural` requires `cats` to already occur and requires the rule to transform `cat` to exactly `cats`. It updates formation metadata on all occurrences of that surface word. It does not append newly generated words. The base must be in the vocabulary or resolve through an unambiguous existing derived chain.
 
-`formation pop --segment 1 --token 1` identifies a surface/base/chain combination. It removes the last step on every matching occurrence, recomputes their surface text, and preserves preceding steps. It does not delete a stored rule. The help and operation receipt must state this scope. Do not expose `--single-occurrence` without a shared application operation supporting it.
+`formation pop 1 --token 1` identifies a surface/base/chain combination. It removes the last step on every matching occurrence, recomputes their surface text, and preserves preceding steps. It does not delete a stored rule. The help and operation receipt must state this scope. Do not expose `--single-occurrence` without a shared application operation supporting it.
+
+When a formation edit merges dictionary keywords, all meanings of the keyword become adjacent immediately. The receipt includes `moved_segments` only when IDs change. For example, `{"D2":"D3","D3":"D2"}` means the old `D2` is now `D3` and vice versa. Use the new IDs or list the rows again. Saving and reloading preserves that order.
 
 `comment get` and `comment set` target the selected sentence or dictionary item. Adding `--token N` edits a shared comment for the base word of a plain token or the derived surface of a formed token. A get result distinguishes the editable comment from any inherited comment displayed by token annotations.
 
 Version 1 deliberately uses token coordinates for word-comment writes. The current application command accepts arbitrary nonempty word keys, but comments without a persistable vocabulary/derived entry can disappear on export. Arbitrary word-target flags require shared target validation before exposure.
 
-Headword lookup matches dictionary keywords. For legacy projects without a dictionary, it matches the first token of each sentence. Usage lookup returns each matching sentence and dictionary item once. Both use exact surface text.
+Headword lookup matches dictionary keywords only. A project without a dictionary has no headword results. Usage lookup returns each matching sentence and dictionary item once. Both use exact surface text.
 
 ## Structured results and errors
 
@@ -206,7 +210,9 @@ The version-1 command fields are:
 
 `type` uses the same formation types as `rule add --type`. Text values are literal strings; use an empty string to clear text. Batch requests do not read additional files. Successful batch reports include `commands`, an ordered list of individual operation receipts, together with the overall save receipt. Batch errors put `stage` and optional `command_index` on the `error` object.
 
-Parse the entire request before execution. Apply commands sequentially to the invocation's private session and persist only if every command and serialization succeeds. On failure discard that session and leave the destination unchanged. Errors identify a `stage`: `input`, `command`, `serialize`, or `commit`. Include a zero-based `command_index` when a particular command fails decoding, selector resolution, or execution; omit it for whole-document parsing, serialization, and commit failures. Indices/selectors are resolved against the evolving session at each step. There is no intermediate save.
+Parse the entire request before execution. Apply commands sequentially to the invocation's private session and persist only if every command and serialization succeeds. On failure discard that session and leave the destination unchanged. Errors identify a `stage`: `input`, `command`, `serialize`, or `commit`. Include a zero-based `command_index` when a particular command fails decoding, selector resolution, or execution; omit it for whole-document parsing, serialization, and commit failures. Indices and selectors are resolved against the evolving session at each step. There is no intermediate save.
+
+A formation command that moves meanings invalidates the affected dictionary positions for the rest of that batch. A later command using one of those positions fails with `invalid_input` and leaves the file unchanged. You can still edit unaffected rows. Edit a moving row before the formation command, or read the `moved_segments` receipt and use the new position in a separate command.
 
 This guarantees a single file commit for a CLI batch, not rollback of script diagnostic output. A future long-lived MCP session needs an application-owned transaction operation before it can promise the same in-memory atomicity.
 
@@ -216,14 +222,14 @@ This guarantees a single file commit for a CLI batch, not rollback of script dia
 tdector new --sentences source.txt --dictionary dictionary.txt --name Example --tokenizer whitespace -o project.json
 tdector -p project.json info --json
 tdector -p project.json segment list --filter cat --limit 10
-tdector -p project.json segment show --segment 1 --json
+tdector -p project.json segment show 1 --json
 tdector -p project.json vocab set cat --text animal --in-place
-tdector -p project.json segment translate --segment 1 --text "a cat and a dog" --in-place
-tdector -p project.json comment set --segment 1 --token 1 --text-file note.txt --in-place
+tdector -p project.json segment translate 1 --text "a cat and a dog" --in-place
+tdector -p project.json comment set 1 --token 1 --text-file note.txt --in-place
 tdector -p project.json rule add --description Plural --type inflection --script-file plural.rhai --in-place
 tdector -p project.json rule preview --rule Plural --word cat
 tdector -p project.json formation apply --rule Plural --word cats --base cat --dry-run --json
-tdector -p project.json similar segments --segment D1 --limit 10 --json
+tdector -p project.json similar segments D1 --limit 10 --json
 tdector -p project.json export typst -o project.typ
 tdector -p project.json vocab set cat --text feline -o -
 ```

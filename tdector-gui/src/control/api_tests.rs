@@ -508,6 +508,114 @@ fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
 }
 
 #[test]
+fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
+    let (mut app, ctx, main) = app();
+    app.session
+        .import_texts(
+            "cats",
+            "cat first\ndog second\ncats third",
+            "Fixture",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("dictionary");
+    app.reset_project_view(&ctx);
+    for command in [
+        Command::CreateFormationRule {
+            description: "Plural".into(),
+            rule_type: tdector_eval::FormationType::Inflection,
+            command: r#"fn transform(word) { word + "s" }"#.into(),
+        },
+        Command::ApplyFormationRule {
+            word: "cats".into(),
+            base_word: "cat".into(),
+            rule: 0,
+        },
+    ] {
+        assert!(app.apply_command(command, &ctx));
+    }
+    let generation = app.control_windows.borrow().generation;
+    let draft = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"segment-comment","segment_id":"D3"}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "set",
+        json!({"handle":draft,"control":"comment","value":"on third"}),
+    );
+    let similarity = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"similar-segments","segment_id":"D2"}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":similarity,"action":"pin"}),
+    );
+
+    // Popping a sentence occurrence also changes the matching dictionary keyword.
+    let removal = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"remove-formation-rule","segment_id":"1","token":0}),
+    );
+    let result = execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":removal,"action":"remove"}),
+    );
+    assert_eq!(result["moved_segments"], json!({"D2":"D3","D3":"D2"}));
+    assert_eq!(app.control_windows.borrow().generation, generation + 1);
+    for handle in [draft, similarity] {
+        assert_eq!(
+            app.control_execute(&ctx, "inspect", json!({"handle":handle}))
+                .expect_err("old target")
+                .code,
+            "stale_handle"
+        );
+    }
+    let stale_control = format!("g{generation}:segment:3:translation");
+    assert_eq!(
+        app.control_execute(
+            &ctx,
+            "set",
+            json!({"handle":main,"control":stale_control,"value":"wrong"})
+        )
+        .expect_err("old row")
+        .code,
+        "unknown_control"
+    );
+    let windows = execute(&mut app, &ctx, "windows", json!({}));
+    let windows = windows["windows"].as_array().expect("open windows");
+    let pinned = windows
+        .iter()
+        .find(|w| w["kind"] == "similar-segments")
+        .expect("pinned search");
+    assert_eq!(pinned["target"]["segment_id"], "D3");
+    let draft = windows
+        .iter()
+        .find(|w| w["kind"] == "segment-comment")
+        .expect("open comment draft");
+    assert_eq!(draft["target"]["segment_id"], "D2");
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":draft["handle"],"action":"save"}),
+    );
+    let rows = &app.session.project().segments;
+    assert_eq!(rows[2].tokens[1].original, "third");
+    assert_eq!(rows[2].comment, "on third");
+    assert_eq!(rows[3].tokens[1].original, "second");
+    assert!(rows[3].comment.is_empty() && rows[3].translation.is_empty());
+}
+
+#[test]
 fn all_direct_popup_kinds_support_inspection() {
     let (mut app, ctx, _) = app();
     for args in [
@@ -740,7 +848,14 @@ fn new_project_excludes_previous_metadata_unless_replace_text_is_explicit() {
             words.insert(0, previous["vocabulary"]["original"][0].clone());
         }
         assert_eq!(saved["vocabulary"]["original"], json!(words));
-        assert_eq!(saved["vocabulary"]["formatted"], json!([]));
+        assert_eq!(
+            saved["vocabulary"]["formatted"],
+            if replace_text {
+                previous["vocabulary"]["formatted"].clone()
+            } else {
+                json!([])
+            }
+        );
         assert_eq!(
             saved["formation"],
             if replace_text {

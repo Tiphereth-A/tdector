@@ -772,10 +772,12 @@ impl DecryptionApp {
         Ok(json!({"exported":true,"format":"typst","output":path}))
     }
 
-    fn control_apply(&mut self, ctx: &Context, command: Command) -> Result<()> {
-        self.execute_gui_command(command, ctx)
-            .map(|_| ())
-            .map_err(app_error)
+    fn control_apply(
+        &mut self,
+        ctx: &Context,
+        command: Command,
+    ) -> Result<tdector_app::CommandOutcome> {
+        self.execute_gui_command(command, ctx).map_err(app_error)
     }
 }
 

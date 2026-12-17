@@ -11,7 +11,7 @@ use crate::error::{Failure, Result};
 
 pub const SEGMENT_HELP: &str =
     "One-based ID as displayed in the GUI, e.g. 1 for [1] or D1 for [D1]";
-const INDICES: &str = "Use --segment 1 for [1] or --segment D1 for [D1]. Token and rule indices are zero-based. Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
+const INDICES: &str = "Pass the displayed ID as a positional argument, e.g. 1 for [1] or D1 for [D1]. Token and rule indices are zero-based. Formation edits that regroup dictionary meanings report changed IDs in moved_segments. Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
 
 #[derive(Debug, Parser)]
 #[command(name = "tdector", version, about, after_help = INDICES, propagate_version = true)]
@@ -100,11 +100,11 @@ pub enum SegmentCommand {
     },
     /// Show a sentence or dictionary item and its annotated tokens
     Show {
-        #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+        #[arg(value_name = "ID", help = SEGMENT_HELP)]
         segment: SegmentId,
     },
     Translate {
-        #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+        #[arg(value_name = "ID", help = SEGMENT_HELP)]
         segment: SegmentId,
         #[command(flatten)]
         text: TextOptions,
@@ -156,7 +156,7 @@ pub enum CommentCommand {
 #[derive(Debug, Subcommand)]
 pub enum SimilarCommand {
     Segments {
-        #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+        #[arg(value_name = "ID", help = SEGMENT_HELP)]
         segment: SegmentId,
         #[arg(long, default_value_t = 20, value_parser = positive)]
         limit: usize,
@@ -321,7 +321,7 @@ impl Selector {
 
 #[derive(Debug, Args)]
 pub struct CommentTarget {
-    #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+    #[arg(value_name = "ID", help = SEGMENT_HELP)]
     pub segment: SegmentId,
     #[arg(long)]
     pub token: Option<usize>,
@@ -329,7 +329,7 @@ pub struct CommentTarget {
 
 #[derive(Debug, Args)]
 pub struct TokenTarget {
-    #[arg(long, value_name = "ID", help = SEGMENT_HELP)]
+    #[arg(value_name = "ID", help = SEGMENT_HELP)]
     pub segment: SegmentId,
     #[arg(long)]
     pub token: usize,
@@ -597,22 +597,23 @@ mod tests {
             };
             for invalid in [
                 &[][..],
-                &["1"],
-                &["D1"],
-                &["--segment", "0"],
-                &["--segment", "D0"],
-                &["--segment", "D"],
-                &["--segment", "-1"],
-                &["--segment", "D+1"],
-                &["--segment", "D1x"],
-                &["--segment", "1", "--segment", "D1"],
+                &["0"],
+                &["D0"],
+                &["D"],
+                &["-1"],
+                &["D+1"],
+                &["D1x"],
+                &["1", "D1"],
+                &["--segment", "1"],
+                &["--segment", "D1"],
+                &["--segment=1"],
                 &["--sentence", "1"],
                 &["--dictionary", "1"],
             ] {
                 assert!(parse(invalid).is_err(), "{command:?} {invalid:?}");
             }
             for id in ["1", "D1", "24", "D24"] {
-                parse(&["--segment", id]).expect("one valid segment ID");
+                parse(&[id]).expect("one valid segment ID");
             }
         }
     }

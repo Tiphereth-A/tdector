@@ -119,14 +119,19 @@ fn separate_dictionary_groups_headwords_without_indexing_sentences_as_definition
 }
 
 #[test]
-fn ginger_sample_and_text_import_assign_the_same_rows_to_each_keyword() {
+fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
+    let tokenizer = TokenizationRule {
+        description: "Ginger".into(),
+        command: include_str!("../../sample/ginger.rhai").into(),
+        cached_ast: tdector_eval::default_cached_ast(),
+    };
     let mut imported = Session::default();
     imported
         .import_texts(
             include_str!("../../sample/ginger.txt"),
             include_str!("../../sample/ginger-dict.txt"),
             "Ginger",
-            &TokenizationRule::default_whitespace(),
+            &tokenizer,
         )
         .expect("import both Ginger text files");
     let mut annotated = Session::default();
@@ -137,10 +142,118 @@ fn ginger_sample_and_text_import_assign_the_same_rows_to_each_keyword() {
         imported.project().dictionary_start,
         annotated.project().dictionary_start
     );
+    let actual = &imported.project().segments;
+    let expected = &annotated.project().segments;
+    assert_eq!(actual.len(), expected.len());
+    for (index, (left, right)) in actual.iter().zip(expected).enumerate() {
+        assert_eq!(
+            left.tokens.iter().map(|t| &t.original).collect::<Vec<_>>(),
+            right.tokens.iter().map(|t| &t.original).collect::<Vec<_>>(),
+            "{}",
+            annotated.project().segment_label(index),
+        );
+    }
+    assert_eq!(imported.lookup_maps(), annotated.lookup_maps());
+}
+
+#[test]
+fn ginger_keyword_pop_regroups_live_rows_before_save_and_preserves_ids_on_reload() {
+    let mut session = Session::default();
+    session
+        .load_json(include_str!("../../sample/ginger.json"))
+        .expect("Ginger");
+    let row = session
+        .resolve_segment("D1087".parse().expect("ID"))
+        .expect("dictionary row");
+    assert_eq!(session.project().segments[row].tokens[0].original, "uxin");
+    session
+        .execute(Command::SetSegmentComment {
+            segment: row,
+            comment: "edited meaning".into(),
+        })
+        .expect("mark row");
+    let before = session.lookup_maps();
+    let outcome = session
+        .execute_with_row_moves(Command::RemoveFormationRule {
+            segment: row,
+            token: 0,
+        })
+        .expect("pop keyword formation");
+    assert_eq!(outcome.moved_segments.len(), 3);
+    assert_eq!(outcome.moved_segments[&row], row - 2);
+    assert_ne!(session.lookup_maps(), before);
+    // The two meanings of uxaux must already be adjacent before saving.
+    for (id, keyword) in [
+        ("D1084", "uxaux"),
+        ("D1085", "uxaux"),
+        ("D1086", "uxauxf"),
+        ("D1087", "uxi"),
+    ] {
+        let index = session
+            .resolve_segment(id.parse().expect("ID"))
+            .expect("row");
+        let item = &session.project().segments[index];
+        assert_eq!(item.tokens[0].original, keyword, "{id}");
+        assert_eq!(item.comment == "edited meaning", id == "D1085", "{id}");
+    }
+    let saved = session.save_snapshot().expect("save");
+    let mut reloaded = Session::default();
+    reloaded
+        .load_json(std::str::from_utf8(&saved.bytes).expect("UTF-8"))
+        .expect("reload");
+    let actual = &reloaded.project().segments;
+    let expected = &session.project().segments;
+    assert_eq!(actual.len(), expected.len());
+    for (index, (after, before)) in actual.iter().zip(expected).enumerate() {
+        let id = session.project().segment_label(index);
+        assert_eq!(after.comment, before.comment, "{id}");
+        assert_eq!(after.translation, before.translation, "{id}");
+        assert!(
+            after
+                .tokens
+                .iter()
+                .map(|t| &t.original)
+                .eq(before.tokens.iter().map(|t| &t.original)),
+            "{id}"
+        );
+    }
+    assert_eq!(reloaded.lookup_maps(), session.lookup_maps());
     assert_eq!(
-        imported.lookup_maps().0.expect("imported keywords"),
-        annotated.lookup_maps().0.expect("annotated keywords")
+        reloaded.save_snapshot().expect("save again").bytes,
+        saved.bytes
     );
+}
+
+#[test]
+fn applying_a_formation_can_merge_keywords_without_changing_their_spelling() {
+    let mut session = Session::default();
+    let project = serde_json::json!({
+        "version":3,
+        "formation":[{"description":"Plural","type":"inflection","command":r#"fn transform(word) { word + "s" }"#}],
+        "vocabulary":{
+            "original":[{"word":"cat","meaning":""},{"word":"cats","meaning":""}],
+            "formatted":[{"word":[0,0]}]
+        },
+        "sentences":[],
+        "dictionary":[
+            {"keyword":1,"items":[{"words":[],"meaning":"plain"}]},
+            {"keyword":0,"items":[{"words":[],"meaning":"singular"}]},
+            {"keyword":-1,"items":[{"words":[],"meaning":"derived"}]}
+        ]
+    });
+    session
+        .load_json(&project.to_string())
+        .expect("distinct references");
+    let before = session.lookup_maps().0.expect("headwords");
+    assert_eq!(before["cats"], [0, 2]);
+    let revision = session.text_revision();
+    apply(&mut session, "cats", "cat", 0);
+    assert_ne!(session.text_revision(), revision);
+    let after = session.lookup_maps().0.expect("updated headwords");
+    assert_eq!(after["cats"], [0, 1]);
+    assert_eq!(after["cat"], [2]);
+    assert_eq!(session.project().segments[0].translation, "plain");
+    assert_eq!(session.project().segments[1].translation, "derived");
 }
 
 #[test]
@@ -173,6 +286,70 @@ fn dictionary_similarity_uses_only_the_body_on_both_sides() {
         session.lookup_maps().1.expect("references")["cat"],
         [0, 2, 3]
     );
+}
+
+#[test]
+fn invalid_dictionary_keywords_report_the_physical_line_and_keep_the_session() {
+    let mut session = imported("original");
+    let before = session.save_snapshot().expect("original project");
+    let rule = TokenizationRule {
+        description: "Skip one line and emit invalid keywords".into(),
+        command: r#"
+            fn tokenize(line) {
+                if line == "skip" { return []; }
+                if line == "empty" { return [""]; }
+                if line == "spaces" { return ["  ", line]; }
+                if line == "missing" { return ["", line]; }
+                [line]
+            }
+        "#
+        .into(),
+        cached_ast: tdector_eval::default_cached_ast(),
+    };
+    for keyword in ["empty", "spaces", "missing"] {
+        let dictionary = format!("keyword-only\r\n\r\nskip\r\n{keyword}");
+        let error = session
+            .import_texts("new", &dictionary, "Replacement", &rule)
+            .expect_err("a blank keyword cannot be annotated");
+        assert!(matches!(error, Error::InvalidInput(_)));
+        assert!(error.to_string().contains("Dictionary line 4"), "{error}");
+    }
+    assert!(session.import_text("empty", "Empty", &rule).is_err());
+    let after = session.save_snapshot().expect("unchanged project");
+    assert_eq!(after.bytes, before.bytes);
+    assert_eq!(after.token, before.token);
+}
+
+#[test]
+fn popping_a_matching_sentence_token_cannot_blank_a_dictionary_keyword() {
+    let mut session = Session::default();
+    let project = serde_json::json!({
+        "version": 3,
+        "formation": [
+            {"description":"Empty","type":"inflection","command":"fn transform(word) { \"\" }"},
+            {"description":"Add","type":"inflection","command":"fn transform(word) { word + \"a\" }"}
+        ],
+        "vocabulary": {
+            "original":[{"word":"base","meaning":""}],
+            "formatted":[{"word":[0,0,1]}]
+        },
+        "sentences":[{"words":[-1],"meaning":""}],
+        "dictionary":[{"keyword":-1,"items":[{"words":[],"meaning":""}]}]
+    });
+    session
+        .load_json(&project.to_string())
+        .expect("nonblank final form");
+    let before = session.save_snapshot().expect("snapshot");
+    let error = session
+        .execute(Command::RemoveFormationRule {
+            segment: 0,
+            token: 0,
+        })
+        .expect_err("the edit affects all matching occurrences");
+    assert!(error.to_string().contains("dictionary keyword"));
+    let after = session.save_snapshot().expect("snapshot");
+    assert_eq!(after.bytes, before.bytes);
+    assert_eq!(after.token, before.token);
 }
 
 #[test]
@@ -450,6 +627,76 @@ fn two_step_formation_removes_only_last_step_and_updates_matching_occurrences() 
         Some("animal")
     );
     assert!(session.save_snapshot().is_ok());
+}
+
+#[test]
+fn replacement_keeps_only_commented_derivations_and_remaps_their_rule_indices() {
+    let mut session = imported("cat cats catsx");
+    gloss(&mut session, "cat", "animal");
+    rule(
+        &mut session,
+        "Plural",
+        r#"fn transform(word) { word + "s" }"#,
+    );
+    rule(
+        &mut session,
+        "Marker",
+        r#"fn transform(word) { word + "x" }"#,
+    );
+    apply(&mut session, "cats", "cat", 0);
+    apply(&mut session, "catsx", "cats", 1);
+    let target = CommentTarget::FormattedWord("catsx".into());
+    session
+        .execute(Command::SetWordComment {
+            target: target.clone(),
+            comment: "marked plural".into(),
+        })
+        .expect("annotate before the first save");
+    session
+        .import_texts(
+            "",
+            "dog",
+            "Replacement",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("replace with dictionary");
+    let snapshot = session.save_snapshot().expect("save");
+    let json: serde_json::Value = serde_json::from_slice(&snapshot.bytes).expect("JSON");
+    // The exporter sorts Marker before Plural, reversing their indices.
+    assert_eq!(
+        json["vocabulary"]["formatted"],
+        serde_json::json!([
+            {"word":[0, 1, 0], "comment":"marked plural"}
+        ])
+    );
+    let mut restored = Session::default();
+    restored
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload");
+    assert_eq!(
+        restored.project().formatted_word_comments["catsx"],
+        "marked plural"
+    );
+    assert!(
+        !restored
+            .lookup_maps()
+            .1
+            .expect("usage")
+            .contains_key("catsx")
+    );
+    assert_eq!(
+        restored.save_snapshot().expect("save again").bytes,
+        snapshot.bytes
+    );
+    restored
+        .execute(Command::SetWordComment {
+            target,
+            comment: String::new(),
+        })
+        .expect("clear comment");
+    let cleared: serde_json::Value =
+        serde_json::from_slice(&restored.save_snapshot().expect("save").bytes).expect("JSON");
+    assert_eq!(cleared["vocabulary"]["formatted"], serde_json::json!([]));
 }
 
 #[test]

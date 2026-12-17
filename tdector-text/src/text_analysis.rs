@@ -15,33 +15,31 @@ impl TextProcessor {
         })?;
         rule.validate()?;
 
-        let mut segments = Vec::new();
-        for line in text.lines().filter(|line| !line.trim().is_empty()) {
-            let token_strings = rule.tokenize(line)?;
+        text.lines()
+            .filter_map(|line| Self::segment_line_with_rule(line, rule).transpose())
+            .collect()
+    }
 
-            // Convert token strings to Token objects
-            let tokens = token_strings
-                .into_iter()
-                .map(|text| Token {
-                    original: text,
-                    base_word: None,
-                    formation_rule_indices: Vec::new(),
-                })
-                .collect();
-
-            // Create and add segment if it has tokens
-            let segment = Segment {
-                tokens,
-                translation: String::new(),
-                comment: String::new(),
-            };
-
-            if !segment.tokens.is_empty() {
-                segments.push(segment);
-            }
+    /// Process one source line so dictionary imports can report its original line number.
+    pub fn segment_line_with_rule(
+        line: &str,
+        rule: &TokenizationRule,
+    ) -> AppResult<Option<Segment>> {
+        if line.trim().is_empty() {
+            return Ok(None);
         }
-
-        Ok(segments)
+        let tokens: Vec<_> = rule
+            .tokenize(line)?
+            .into_iter()
+            .map(|original| Token {
+                original,
+                ..Token::default()
+            })
+            .collect();
+        Ok((!tokens.is_empty()).then_some(Segment {
+            tokens,
+            ..Segment::default()
+        }))
     }
 
     /// Calculate what percentage of a segment has been translated. Returns 1.0 if translation is present and non-empty, 0.0 otherwise.

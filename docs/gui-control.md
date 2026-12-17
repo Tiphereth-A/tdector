@@ -60,7 +60,7 @@ Use `tdector gui COMMAND --help` for argument details.
 | `repl` | Attach an interactive prompt. |
 | `status` | Inspect the project name, sentence and dictionary item counts, combined segment count, dirty state, generation, and capabilities. |
 | `windows` | Discover open windows, dialogs, and context menus. |
-| `open KIND [--word WORD] [--segment ID] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
+| `open KIND [ID] [--word WORD] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
 | `inspect HANDLE` | Read target, geometry, controls, current values, and actions. |
 | `move HANDLE --x X --y Y` | Move the main window or an internal view. |
 | `resize HANDLE --width W --height H` | Resize a resizable window; inspect the resulting constraints. |
@@ -81,25 +81,27 @@ Use `tdector gui COMMAND --help` for argument details.
 
 The `new` command replaces the previous GUI `import` command. Use `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer PATH` for a UTF-8 Rhai script. Paths resolve in the client. The saved JSON contains the tokenizer source, including for built-in tokenizers.
 
-By default, the new project starts without vocabulary, word comments or formation rules from the current project. `--replace-text` keeps those fields and preselects the corresponding checkbox during review. Both modes use the selected text file's name and clear the previous save path. At least one sentence or dictionary line must produce tokens.
+By default, the new project starts without vocabulary, word comments or formation rules from the current project. `--replace-text` keeps those fields and preselects the corresponding checkbox during review. Both modes use the selected text file's name and clear the previous save path. At least one sentence or dictionary line must produce a nonblank token. A dictionary line can contain just a keyword. Empty or whitespace-only keywords are rejected.
 
 ```bash
-tdector gui new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer whitespace --review
+tdector gui new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai --review
 ```
 
 Without `--review`, the command applies the inputs immediately and reports the row counts. With `--review`, it returns the `import-options` handle. If the current project has unsaved changes, either mode returns a confirmation handle first. Invoke `confirm` to continue with the selected mode or `cancel` to keep the current project. Use `gui save --output FILE` to write the new project.
 
 The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. New Project, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
 
-For a popup that targets a row, pass `--segment ID` using the displayed ID without brackets. `--segment 1` selects the first sentence `[1]` and `--segment D1` selects the first dictionary item `[D1]`. Each dictionary meaning has its own ID. Token indices stay zero-based. For example, `open word-menu --segment D1 --token 0` opens the menu for the first dictionary keyword.
+For a popup that targets a row, pass the displayed ID without brackets after the popup kind. For example, `open segment-comment 1` opens the first sentence and `open word-menu D1 --token 0` opens the menu for the first dictionary keyword. Each dictionary meaning has its own ID. Token indices stay zero-based. Both the GUI command and its REPL reject the old `--segment` flag.
 
-For `word-formation`, supply `--segment ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
+For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
 
-Pass the `segment_id` string from list and lookup results directly to `--segment`. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The `segment_index` field, window `target.segment` and project control IDs use the zero-based combined order of sentences followed by dictionary items.
+Use the `segment_id` string from list and lookup results as the positional ID. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The `segment_index` field, window `target.segment` and project control IDs use the zero-based combined order of sentences followed by dictionary items.
 
 ## Handles, controls, and edits
 
 Handles are opaque application identifiers. Moving, resizing, focusing, or pinning preserves a handle. Closing invalidates it permanently. Reopening gets a new handle. The main handle survives project replacement; project-specific views and control identifiers do not. Controls that address project data include the project generation, so stale identifiers fail instead of silently editing replacement data. Discover current controls using `inspect` after loading or importing.
+
+When a formation edit brings previously separated meanings of a keyword together, dictionary positions change immediately. The `invoke` result includes `moved_segments` mapping each affected old ID to its new ID, just like the headless formation command. Open comment drafts and similarity views follow the same meanings. The GUI advances the control generation and invalidates handles for moved targets. Use `windows` and `inspect` to get current handles, row IDs and controls before editing again.
 
 Ordinary dialogs are singletons. Opening the same kind and target returns the existing handle without resetting the draft. A different target in an occupied singleton returns `already_open` and the existing handle. Close that view or pin it where supported before opening another target. Pinned definition, reference, and segment-similarity views can coexist. Mouse-opened views participate in the same discovery and lifecycle.
 
@@ -148,7 +150,7 @@ Inside the prompt:
 
 ```text
 windows
-open segment-comment --segment 1
+open segment-comment 1
 set w-opaque-id comment --value "Check this translation"
 get w-opaque-id comment
 invoke w-opaque-id save
@@ -182,7 +184,7 @@ The only option is `--tdector`, which defaults to `tdector` on `PATH`. A supplie
 
 The Epigraph composition uses a 1280 by 960 logical client area; Ginger uses 1520 by 1000. At high DPI, these can exceed the physical display. If the window manager constrains the startup size, the generator requests the full composition size with `resize` and checks the observed dimensions. It stops if the platform still refuses that size. Renderer screenshots include the full client canvas even when a window extends beyond the desktop.
 
-Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for `[7]`, references for the plural god at `--segment 8 --token 1`, its `Plural Noun` formation draft, and its chain.
+Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for `[7]`, references for the plural god at `8 --token 1`, its `Plural Noun` formation draft, and its chain.
 
 Ginger sets dark theme/filter `k.`/shortest length/page size 10, finds the page containing `ehu k. ehut ji`, and opens similarity for that item, pinned definition and references for `subteta`, token similarity, and the `subtetaf` chain in the `cjje` entry. The new rule has description `-a`, derivation type, an append-`a` script, test word `subtet`, and preview `subteta`. That draft remains open for the capture without invoking Create.
 

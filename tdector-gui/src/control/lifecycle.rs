@@ -99,11 +99,14 @@ impl WindowRegistry {
         &self.windows[0].handle
     }
     pub fn invalidate_project(&mut self) {
-        self.generation += 1;
         self.windows.retain(|w| w.kind == "main");
-        if let Some(main) = self.windows.first_mut() {
-            main.focus = None;
-            main.scroll.clear();
+        self.invalidate_row_controls();
+    }
+    pub fn invalidate_row_controls(&mut self) {
+        self.generation += 1;
+        for window in &mut self.windows {
+            window.focus = None;
+            window.scroll.clear();
         }
     }
     fn add(&mut self, kind: &str, target: Value, pinned: Option<u64>, resizable: bool) {
