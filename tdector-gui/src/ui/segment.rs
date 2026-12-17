@@ -349,8 +349,8 @@ mod tests {
             &ctx,
             include_bytes!("../../../sample/epigraph.otf").to_vec(),
         );
-        // Epigraph's plural “god” starts with a zero-advance mark centered over two glyphs.
-        let word = "\u{f0001}\u{f0015}\u{f000a}";
+        // Epigraph's plural “god” ends with a zero-advance mark centered over two glyphs.
+        let word = "\u{f0015}\u{f000a}\u{f0001}";
         let token = Token {
             original: word.into(),
             ..Default::default()

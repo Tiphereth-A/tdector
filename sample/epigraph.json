@@ -4,31 +4,31 @@
   "formation": [{
     "description": "Future Tense Verb",
     "type": "inflection",
-    "command": "fn transform(word) { \"󰀄\" + word }"
+    "command": "fn transform(word) { word + \"󰀄\" }"
   }, {
     "description": "NoSwap Plural",
     "type": "inflection",
-    "command": "fn transform(word) { \"󰀃\" + word }"
+    "command": "fn transform(word) { word + \"󰀃\" }"
   }, {
     "description": "NoSwap Singular",
     "type": "inflection",
-    "command": "fn transform(word) { \"󰀂\" + word }"
+    "command": "fn transform(word) { word + \"󰀂\" }"
   }, {
     "description": "Past Tense Verb",
     "type": "inflection",
-    "command": "fn transform(word) { \"󰀅\" + word }"
+    "command": "fn transform(word) { word + \"󰀅\" }"
   }, {
     "description": "Plural Noun",
     "type": "inflection",
-    "command": "fn transform(word) { \"󰀁\" + word }"
+    "command": "fn transform(word) { word + \"󰀁\" }"
   }, {
     "description": "Present Tense Verb",
     "type": "inflection",
-    "command": "fn transform(word) { \"󰀆\" + word }"
+    "command": "fn transform(word) { word + \"󰀆\" }"
   }, {
     "description": "Singular Noun",
     "type": "inflection",
-    "command": "fn transform(word) { \"󰀀\" + word }"
+    "command": "fn transform(word) { word + \"󰀀\" }"
   }],
   "vocabulary": {
     "original": [{

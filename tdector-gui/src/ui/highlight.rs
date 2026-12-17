@@ -120,8 +120,8 @@ mod tests {
             let mut output = ctx.run_ui(Default::default(), |ui| {
                 render_token_label(
                     ui,
-                    // Plural "god" in visual order, with the mark before KO BU.
-                    "\u{f0001}\u{f0015}\u{f000a}",
+                    // Plural "god" in visual order, with the mark after KO BU.
+                    "\u{f0015}\u{f000a}\u{f0001}",
                     query,
                     egui::FontId::new(20.0, egui::FontFamily::Name("SentenceFont".into())),
                     egui::Color32::WHITE,
@@ -146,8 +146,8 @@ mod tests {
         assert_eq!(plain.len(), 3);
         assert_eq!(plain, filtered);
         // The zero-width mark's origin should sit between the two syllables.
-        assert!((plain[0].x - plain[2].x).abs() < 1.0);
+        assert!((plain[2].x - plain[1].x).abs() < 1.0);
         assert!(background.is_positive());
-        assert!((background.width() - (plain[2].x - plain[1].x)).abs() <= 3.0);
+        assert!((background.width() - (plain[1].x - plain[0].x)).abs() <= 3.0);
     }
 }
