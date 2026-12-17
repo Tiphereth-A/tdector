@@ -46,8 +46,7 @@ The generator arranges each sample, captures its rendered framebuffer, and close
 - https://github.com/jcoglan/ginger/blob/main/translations.txt
 - https://github.com/kai-tk/Ginger
 
-The [Epigraph transcription](epigraph.txt) and its translations are based on
-these Steam guides.
+The [Epigraph transcription](epigraph.txt) and its translations are based on these Steam guides.
 
 - https://steamcommunity.com/sharedfiles/filedetails/?id=3428231195
 - https://steamcommunity.com/sharedfiles/filedetails/?id=3171688772
