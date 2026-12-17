@@ -1,6 +1,28 @@
 use tdector_eval::{AppError, TokenizationRule, default_cached_ast};
 
 #[test]
+fn tokenizer_validation_checks_the_entry_point_without_executing_it() {
+    let rule = |command: &str| TokenizationRule {
+        description: "Custom".into(),
+        command: command.into(),
+        cached_ast: default_cached_ast(),
+    };
+    for source in [
+        "fn tokenize(line) {",
+        "fn tokenize() { [] }",
+        "fn other(line) { [line] }",
+    ] {
+        assert!(matches!(
+            rule(source).validate(),
+            Err(AppError::ScriptExecutionError(_))
+        ));
+    }
+    let tokenizer = rule(r#"fn tokenize(line) { throw "only when called"; }"#);
+    tokenizer.validate().expect("compile without executing");
+    assert!(tokenizer.tokenize("test").is_err());
+}
+
+#[test]
 fn tokenization_rejects_non_string_results_instead_of_dropping_them() {
     let rule = TokenizationRule {
         description: "Invalid token output".into(),

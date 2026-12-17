@@ -44,8 +44,6 @@ pub enum Command {
         inputs: NewProjectOptions,
         #[arg(long)]
         name: Option<String>,
-        #[arg(long)]
-        replace_text: bool,
         #[command(flatten)]
         save: SaveOptions,
     },
@@ -354,6 +352,9 @@ pub struct NewProjectOptions {
     #[arg(long, value_name = "whitespace|character|FILE",
         value_parser = clap::builder::PathBufValueParser::new().map(TokenizerOptions::from_selector))]
     pub tokenizer: TokenizerOptions,
+    /// Keep vocabulary, word comments and formation rules from the current project
+    #[arg(long)]
+    pub replace_text: bool,
 }
 
 impl NewProjectOptions {
@@ -482,8 +483,8 @@ impl Cli {
 
     pub fn validate(&self) -> Result<()> {
         let needs_project = match &self.command {
-            Command::New { replace_text, .. } => {
-                if self.project.is_some() != *replace_text {
+            Command::New { inputs, .. } => {
+                if self.project.is_some() != inputs.replace_text {
                     return Err(Failure::syntax(
                         "new with --project requires --replace-text, and --replace-text requires --project",
                     ));

@@ -71,7 +71,7 @@ Use `tdector gui COMMAND --help` for argument details.
 | `invoke HANDLE ACTION` | Run an advertised action. |
 | `close HANDLE` | Close a popup or request shutdown of the main window. |
 | `load FILE` | Replace the live project from an explicit path. |
-| `new [--sentences FILE] [--dictionary FILE] --tokenizer TOKENIZER [--review]` | Create a project in the GUI session. Supply one or both text files. Add `--review` to open the prefilled New Project dialog. |
+| `new [--sentences FILE] [--dictionary FILE] --tokenizer TOKENIZER [--replace-text] [--review]` | Create a project from one or both files. Add `--replace-text` to retain vocabulary, word comments and formation rules. Add `--review` to open the prefilled New Project dialog. |
 | `font FILE` | Load a sentence font and repaint. |
 | `save [--output FILE] [--overwrite]` | Explicitly save the live project. |
 | `export typst --output FILE [--overwrite]` | Export the current project. |
@@ -80,6 +80,8 @@ Use `tdector gui COMMAND --help` for argument details.
 | `quit [--discard]` | Request shutdown; `--discard` explicitly abandons unsaved edits. |
 
 The `new` command replaces the previous GUI `import` command. Use `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer PATH` for a UTF-8 Rhai script. Paths resolve in the client. The saved JSON contains the tokenizer source, including for built-in tokenizers.
+
+By default, the new project starts without vocabulary, word comments or formation rules from the current project. `--replace-text` keeps those fields and preselects the corresponding checkbox during review. Both modes use the selected text file's name and clear the previous save path. At least one sentence or dictionary line must produce tokens.
 
 ```bash
 tdector gui new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer whitespace --review
@@ -114,7 +116,7 @@ Word-comment identity includes the full comment target: base-word and derived-wo
 | Apply formation rule | Base word, search, and selected rule update the preview; Apply commits. |
 | New formation rule | Description, type, script, and test word update a draft and preview; Create commits. |
 | Formation chain/removal | Chain inspection is read-only; removal requires the advertised confirmation action. |
-| New Project | Set `tokenizer` to `word-based` (default), `character-based`, or `custom-script`. Only the custom script is editable. The `preview` updates as `script` or `test-text` changes. Invoke `apply` to import both inputs or `cancel` to discard them. |
+| New Project | Set `replace-text` to `true` or `false` to control whether to keep vocabulary, word comments and formation rules. Set `tokenizer` to `word-based` (default), `character-based`, or `custom-script`. Only the custom script is editable. The `preview` updates as `script` or `test-text` changes. Invoke `apply` to import both inputs or `cancel` to discard them. |
 | Context menus, Error, Confirmation | Invoke the same available operations as the visible UI. |
 
 The `import-options` handle stays open across tokenizer changes. Its inspection results include nonblank sentence and dictionary line counts and any preview error. The `test` action returns the current tokens. The `word-based` and `character-based` actions still import immediately. The `custom-script` action selects that mode and returns the same handle.

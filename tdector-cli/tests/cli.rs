@@ -1378,6 +1378,90 @@ fn formation_apply_requires_existing_surface_and_exact_rule_result() {
 }
 
 #[test]
+fn blank_or_fully_filtered_inputs_cannot_erase_a_project() {
+    let project = Project::new("cat runs");
+    let dictionary = project.write("dictionary.txt", "cat animal");
+    let sentences = project.write("sentences.txt", "cat runs");
+    project.query(&[
+        "new",
+        "--sentences",
+        path(&sentences),
+        "--dictionary",
+        path(&dictionary),
+        "--tokenizer",
+        "whitespace",
+        "--replace-text",
+        "--in-place",
+    ]);
+    let original = fs::read(&project.file).expect("original with both kinds of rows");
+    let blank = project.write("blank.txt", "\u{feff} \r\n\t\u{3000}\n");
+    let empty = project.write("empty.txt", "");
+    let broken = project.write("broken.rhai", "fn tokenize(line) {");
+    let skip = project.write("skip.rhai", "fn tokenize(line) { [] }");
+    for (inputs, tokenizer, exit, code) in [
+        (
+            vec!["--sentences", path(&blank)],
+            path(&broken),
+            4,
+            "script_error",
+        ),
+        (
+            vec!["--sentences", path(&blank)],
+            "whitespace",
+            3,
+            "invalid_input",
+        ),
+        (
+            vec!["--dictionary", path(&empty)],
+            "character",
+            3,
+            "invalid_input",
+        ),
+        (
+            vec!["--sentences", path(&blank), "--dictionary", path(&empty)],
+            "whitespace",
+            3,
+            "invalid_input",
+        ),
+        (
+            vec!["--sentences", path(&sentences)],
+            path(&skip),
+            3,
+            "invalid_input",
+        ),
+    ] {
+        let mut args = vec![
+            "new",
+            "--tokenizer",
+            tokenizer,
+            "--replace-text",
+            "--in-place",
+            "--json",
+        ];
+        args.extend(inputs);
+        let error = envelope(&project.run(&args), exit);
+        assert_eq!(error["error"]["code"], code);
+        assert_eq!(
+            fs::read(&project.file).expect("unchanged project"),
+            original
+        );
+    }
+    let receipt = project.query(&[
+        "new",
+        "--sentences",
+        path(&blank),
+        "--dictionary",
+        path(&dictionary),
+        "--tokenizer",
+        "whitespace",
+        "--replace-text",
+        "--in-place",
+    ]);
+    assert_eq!(receipt["sentence_count"], 0);
+    assert_eq!(receipt["dictionary_item_count"], 1);
+}
+
+#[test]
 fn replacement_import_preserves_project_metadata_but_replaces_segments() {
     let project = Project::new("cat cats");
     envelope(&project.batch(json!([

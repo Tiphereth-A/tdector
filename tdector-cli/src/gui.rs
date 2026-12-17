@@ -384,6 +384,7 @@ fn request(command: &GuiCommand, in_repl: bool) -> Result<(&'static str, Value)>
                     "dictionary": inputs.dictionary.as_deref().map(absolute_path).transpose()?,
                     "tokenizer": tokenizer,
                     "review": review,
+                    "replace_text": inputs.replace_text,
                 }),
             )
         }
@@ -654,6 +655,7 @@ mod tests {
         for args in [
             &["import", "sentences.txt"][..],
             &["new", "--tokenizer", "whitespace"],
+            &["new", "--tokenizer", "whitespace", "--replace-text"],
             &["new", "--sentences", "sentences.txt"],
             &[
                 "new",
@@ -672,10 +674,11 @@ mod tests {
 
     #[test]
     fn gui_new_resolves_input_and_script_paths_for_shell_and_repl() {
-        for (sentences, dictionary, tokenizer, review) in [
-            (true, false, "whitespace", false),
-            (false, true, "character", true),
-            (true, true, "my tokenizer.rhai", true),
+        for (sentences, dictionary, tokenizer, review, replace_text) in [
+            (true, false, "whitespace", false, false),
+            (false, true, "character", true, false),
+            (true, true, "my tokenizer.rhai", true, true),
+            (true, false, "character", false, true),
         ] {
             let mut argv = vec!["tdector", "gui", "new", "--tokenizer", tokenizer];
             if sentences {
@@ -686,6 +689,9 @@ mod tests {
             }
             if review {
                 argv.push("--review");
+            }
+            if replace_text {
+                argv.push("--replace-text");
             }
             let Command::Gui(options) = Cli::try_parse_from(argv).expect("new command").command
             else {
@@ -720,6 +726,7 @@ mod tests {
                     }
                 );
                 assert_eq!(args["review"], review);
+                assert_eq!(args["replace_text"], replace_text);
             }
         }
     }

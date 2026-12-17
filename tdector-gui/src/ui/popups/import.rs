@@ -22,7 +22,8 @@ impl DecryptionApp {
             .default_height(540.0)
             .open(&mut open)
             .show(ctx, |ui| {
-                let height = (ui.available_height() - 44.0).max(200.0);
+                let footer = 44.0 + ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+                let height = (ui.available_height() - footer).max(200.0);
                 ui.allocate_ui_with_layout(
                     egui::vec2(ui.available_width(), height),
                     Layout::top_down(Align::Min),
@@ -46,6 +47,11 @@ impl DecryptionApp {
                     },
                 );
                 ui.separator();
+                let keep = ui.checkbox(
+                    &mut dialog.replace_text,
+                    "Keep vocabulary, word comments and formation rules from the current project",
+                );
+                focus_response(ui, "replace-text", &keep);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let size = egui::vec2(84.0, 26.0);
                     apply = ui

@@ -286,6 +286,13 @@ impl DecryptionApp {
                         .map(|(id, _)| id);
                     add("name", "text", json!(d.name()), "read-only", Value::Null);
                     add(
+                        "replace-text",
+                        "boolean",
+                        json!(d.replace_text),
+                        "draft",
+                        json!([false, true]),
+                    );
+                    add(
                         "tokenizer",
                         "enum",
                         json!(tokenizer),
@@ -681,6 +688,12 @@ impl DecryptionApp {
                     .as_mut()
                     .ok_or_else(|| invalid("Closed import"))?;
                 match name {
+                    "replace-text" => {
+                        d.replace_text = value
+                            .as_bool()
+                            .or_else(|| value.as_str()?.parse::<bool>().ok())
+                            .ok_or_else(|| invalid("replace-text must be true or false"))?;
+                    }
                     "tokenizer" => {
                         let id = text()?;
                         d.tokenizer = TOKENIZERS
@@ -696,7 +709,9 @@ impl DecryptionApp {
                     }
                     _ => return Err(invalid("Unknown draft control")),
                 }
-                d.refresh_preview();
+                if name != "replace-text" {
+                    d.refresh_preview();
+                }
             }
             _ => {
                 return Err(failure(

@@ -102,6 +102,8 @@ The first token on each dictionary line is the keyword. Repeating it adds anothe
 
 Use `tdector new` or `tdector gui new` with `--sentences FILE`, `--dictionary FILE`, or both. Both commands require `--tokenizer`. Pass `whitespace`, `character`, or the path to a Rhai script. Project JSON stores the exact script in the top-level `tokenizer` string.
 
+New projects start fresh. To reuse vocabulary, word comments and formation rules, select **Keep vocabulary, word comments and formation rules from the current project** or pass `--replace-text` to `tdector gui new`. For headless replacement, use `tdector --project BASE.json new --replace-text` with your inputs and save options. At least one line must produce tokens across both files.
+
 **Project compatibility.** Saves and JSON exports use version 3 so older apps that could discard the dictionary or tokenizer reject the file. You can still open versions 1 and 2. To keep a copy that opens in an older app, save the upgraded project to a new file.
 
 The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences.

@@ -15,26 +15,38 @@ pub struct TokenizationRule {
     /// Rhai script that implements the tokenization logic. Must define a `tokenize(line: String) -> Array` function that returns an array of strings.
     pub command: String,
 
-    /// Compiled AST of the Rhai script, cached for performance. Lazily compiled on first execution and reused thereafter.
+    /// Compiled once on validation or first use, then reused for every line.
     #[serde(skip, default = "default_cached_ast")]
     pub cached_ast: Rc<OnceCell<rhai::AST>>,
 }
 
 impl TokenizationRule {
-    /// Apply this tokenization rule to a line of text, returning a vector of token strings. The first call will compile and cache the Rhai script; subsequent calls reuse it.
-    pub fn tokenize(&self, line: &str) -> AppResult<Vec<String>> {
+    /// Compile and check the tokenizer without running it on a sample line.
+    pub fn validate(&self) -> AppResult<()> {
         check_execution()?;
-        with_engine(|engine| {
-            if self.cached_ast.get().is_none() {
-                let ast = engine.compile(&self.command).map_err(compile_error)?;
-                check_execution()?;
-                let _ = self.cached_ast.set(ast);
+        if self.cached_ast.get().is_none() {
+            let ast = with_engine(|engine| engine.compile(&self.command)).map_err(compile_error)?;
+            check_execution()?;
+            if !ast
+                .iter_functions()
+                .any(|function| function.name == "tokenize" && function.params.len() == 1)
+            {
+                return Err(AppError::ScriptExecutionError(
+                    "A tokenizer must define tokenize(line)".into(),
+                ));
             }
+            let _ = self.cached_ast.set(ast);
+        }
+        Ok(())
+    }
 
-            let ast = self.cached_ast.get().ok_or_else(|| {
-                AppError::ScriptExecutionError("Failed to cache Rhai AST".to_string())
-            })?;
-
+    /// Tokenize a line using the compiled script, caching it on first use.
+    pub fn tokenize(&self, line: &str) -> AppResult<Vec<String>> {
+        self.validate()?;
+        let ast = self.cached_ast.get().ok_or_else(|| {
+            AppError::ScriptExecutionError("Failed to cache Rhai AST".to_string())
+        })?;
+        with_engine(|engine| {
             let result: rhai::Array = engine
                 .call_fn(
                     &mut rhai::Scope::new(),

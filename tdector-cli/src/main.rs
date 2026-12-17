@@ -357,11 +357,12 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                     .transpose()
                     .map(Option::unwrap_or_default)
             };
-            session.import_texts(
+            session.create_project(
                 &read_text(inputs.sentences.as_deref())?,
                 &read_text(inputs.dictionary.as_deref())?,
                 &name,
                 &tokenization(&inputs.tokenizer)?,
+                inputs.replace_text,
             )?;
             let project = session.project();
             json!({

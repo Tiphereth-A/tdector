@@ -10,21 +10,13 @@ impl TextProcessor {
         text: &str,
         tokenization_rule: Option<&TokenizationRule>,
     ) -> AppResult<Vec<Segment>> {
-        let lines: Vec<&str> = text.lines().collect();
+        let rule = tokenization_rule.ok_or_else(|| {
+            AppError::InvalidProjectFormat("No tokenization rule provided".to_string())
+        })?;
+        rule.validate()?;
+
         let mut segments = Vec::new();
-
-        for line in lines {
-            // Skip empty lines
-            if line.trim().is_empty() {
-                continue;
-            }
-
-            // Get tokenization rule (fail if none provided)
-            let rule = tokenization_rule.ok_or_else(|| {
-                AppError::InvalidProjectFormat("No tokenization rule provided".to_string())
-            })?;
-
-            // Tokenize the line using the Rhai script
+        for line in text.lines().filter(|line| !line.trim().is_empty()) {
             let token_strings = rule.tokenize(line)?;
 
             // Convert token strings to Token objects
