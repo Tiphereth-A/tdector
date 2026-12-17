@@ -63,6 +63,7 @@ pub(crate) struct ImportDialog {
     pub revision: u64,
     pub sentences: ImportFile,
     pub dictionary: ImportFile,
+    pub replace_text: bool,
     // The receiver belongs to this dialog. Closing it also discards late picker results.
     pub pending_read: Option<AsyncFileResult<(Source, ImportFile)>>,
     pub tokenizer: Tokenizer,
@@ -78,6 +79,7 @@ impl ImportDialog {
             revision,
             sentences: ImportFile::default(),
             dictionary: ImportFile::default(),
+            replace_text: false,
             pending_read: None,
             tokenizer: Tokenizer::Words,
             custom_script: TokenizationRule::default_whitespace()

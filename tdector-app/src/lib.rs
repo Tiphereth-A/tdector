@@ -305,6 +305,7 @@ impl Session {
         self.import_texts(content, "", name, rule)
     }
 
+    /// Replace both sets of rows while retaining vocabulary, word comments and rules.
     pub fn import_texts(
         &mut self,
         content: &str,
@@ -312,8 +313,27 @@ impl Session {
         name: &str,
         rule: &TokenizationRule,
     ) -> Result<()> {
+        self.create_project(content, dictionary, name, rule, true)
+    }
+
+    /// Prepare both inputs before changing the live project. Only explicit text
+    /// replacement carries metadata over from the current project.
+    pub fn create_project(
+        &mut self,
+        content: &str,
+        dictionary: &str,
+        name: &str,
+        rule: &TokenizationRule,
+        replace_text: bool,
+    ) -> Result<()> {
         let mut segments = TextProcessor::segment_text_with_rule(content, Some(rule))?;
         let items = TextProcessor::segment_text_with_rule(dictionary, Some(rule))?;
+        if segments.is_empty() && items.is_empty() {
+            return Err(Error::InvalidInput(
+                "Provide at least one nonblank sentence or dictionary line that produces tokens."
+                    .into(),
+            ));
+        }
         let start = segments.len();
         let mut groups = HashMap::new();
         let mut grouped = Vec::new();
@@ -327,12 +347,19 @@ impl Session {
             grouped[index].push(item);
         }
         segments.extend(grouped.into_iter().flatten());
-        self.project.dictionary_start = (segments.len() > start).then_some(start);
-        self.project.segments = segments;
-        self.project.project_name = name.to_owned();
-        self.project.tokenizer = Some(rule.command.clone());
-        self.generation = self.generation.wrapping_add(1);
-        self.changed(true);
+        tdector_eval::check_execution()?;
+        let project = Project {
+            dictionary_start: (segments.len() > start).then_some(start),
+            segments,
+            project_name: name.to_owned(),
+            tokenizer: Some(rule.command.clone()),
+            ..if replace_text {
+                std::mem::take(&mut self.project)
+            } else {
+                Project::default()
+            }
+        };
+        self.replace_project(project, true);
         Ok(())
     }
 

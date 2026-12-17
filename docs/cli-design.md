@@ -102,6 +102,8 @@ The saved-project exporter sorts rules by type and description. Consequently rul
 
 `new` replaces the previous `import` command. Supply at least one of `--sentences FILE` and `--dictionary FILE`. Each nonblank line is tokenized separately. Lines producing no tokens are omitted. The first token of a dictionary line is its keyword. Repeated keywords add meanings under the same entry in first-seen order.
 
+The tokenizer must compile and define `tokenize(line)` even when both inputs are blank. Invalid scripts return `script_error` (exit 4). At least one nonblank line across the two inputs must produce tokens. Otherwise `new` returns `invalid_input` (exit 3). Both failures leave the destination unchanged, including with `--replace-text --in-place`.
+
 `new` requires `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer FILE` with a UTF-8 Rhai script. One of the three input files can be `-` to read stdin. The saved project's `tokenizer` string contains the source used for both inputs. Loading a saved project uses the recorded word references and never runs the tokenizer. A project created before this field was added can still be loaded and saved without it.
 
 `new`, `info`, and `validate` report `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts once. The destination cannot refer to either text input or the script, including with `--replace-text` and `--overwrite`.

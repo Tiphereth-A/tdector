@@ -137,11 +137,12 @@ impl DecryptionApp {
         if dialog.revision != self.session.revision() {
             return Err(tdector_app::Error::InvalidInput(STALE_IMPORT.into()));
         }
-        self.session.import_texts(
+        self.session.create_project(
             &dialog.sentences.text,
             &dialog.dictionary.text,
             dialog.name(),
             &dialog.rule(),
+            dialog.replace_text,
         )?;
         self.project_filename = None;
         self.reset_project_view(ctx);

@@ -599,13 +599,15 @@ impl DecryptionApp {
                     "Specify --sentences FILE, --dictionary FILE, or both",
                 ));
             }
-            let review = match args.get("review") {
-                None => false,
+            let flag = |name: &str| match args.get(name) {
+                None => Ok(false),
                 Some(value) => value
                     .as_bool()
-                    .ok_or_else(|| invalid("review must be a boolean"))?,
+                    .ok_or_else(|| invalid(format!("{name} must be a boolean"))),
             };
+            let review = flag("review")?;
             let mut dialog = Box::new(ImportDialog::new(self.session.revision()));
+            dialog.replace_text = flag("replace_text")?;
             dialog.tokenizer = match string(args, "tokenizer")? {
                 "whitespace" => Tokenizer::Words,
                 "character" => Tokenizer::Characters,
