@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::str::FromStr;
@@ -35,6 +35,16 @@ pub struct Segment {
     pub comment: String,
 }
 
+impl Segment {
+    /// Dictionary rows need a nonblank first token. The definition may be empty.
+    pub fn dictionary_keyword(&self) -> Option<&str> {
+        self.tokens
+            .first()
+            .map(|token| token.original.as_str())
+            .filter(|word| !word.trim().is_empty())
+    }
+}
+
 /// Root container for a translation/decryption project. Manages all segments, vocabulary, word formation rules, and metadata.
 #[derive(Debug, Clone, Default)]
 pub struct Project {
@@ -52,6 +62,10 @@ pub struct Project {
 
     /// Comments for derived/formatted words created by applying formation rules
     pub formatted_word_comments: HashMap<String, String>,
+
+    /// A derivation for each commented surface no longer used by any row.
+    /// These supply vocabulary entries on save without changing plain tokens.
+    pub retained_formatted_words: BTreeMap<String, Token>,
 
     /// All text segments in the project
     pub segments: Vec<Segment>,
@@ -98,12 +112,55 @@ impl fmt::Display for SegmentId {
 }
 
 impl Project {
+    /// Include unreferenced derivations only for vocabulary maintenance.
+    /// Lookups, similarity and row operations use the actual segments.
+    pub fn vocabulary_tokens(&self) -> impl Iterator<Item = &Token> {
+        self.segments
+            .iter()
+            .flat_map(|segment| &segment.tokens)
+            .chain(self.retained_formatted_words.values())
+    }
+
     pub fn sentence_count(&self) -> usize {
         self.dictionary_start.unwrap_or(self.segments.len())
     }
 
     pub fn dictionary_item_count(&self) -> usize {
         self.segments.len().saturating_sub(self.sentence_count())
+    }
+
+    /// Keep meanings of a vocabulary reference together in first-seen order.
+    /// Return the old and new combined indices of rows that actually moved.
+    pub fn group_dictionary_items(&mut self) -> BTreeMap<usize, usize> {
+        let start = self.sentence_count();
+        let mut groups = HashMap::new();
+        let mut order = Vec::with_capacity(self.dictionary_item_count());
+        for (offset, item) in self.segments[start..].iter().enumerate() {
+            // A saved keyword identifies a root and rule chain, even when
+            // different derivations happen to produce the same spelling.
+            let keyword = item.tokens.first().map(|token| {
+                (
+                    token.base_word.as_deref().unwrap_or(&token.original),
+                    token.formation_rule_indices.as_slice(),
+                )
+            });
+            let next = groups.len();
+            let group = *groups.entry(keyword).or_insert(next);
+            order.push((group, offset));
+        }
+        let mut moved = BTreeMap::new();
+        if !order.is_sorted() {
+            order.sort_unstable();
+            let mut rows = self.segments.split_off(start);
+            for (_, offset) in order {
+                let index = self.segments.len();
+                if index != start + offset {
+                    moved.insert(start + offset, index);
+                }
+                self.segments.push(std::mem::take(&mut rows[offset]));
+            }
+        }
+        moved
     }
 
     pub fn dictionary_index(&self, segment_index: usize) -> Option<usize> {

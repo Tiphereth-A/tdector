@@ -50,24 +50,76 @@ impl DecryptionApp {
         &mut self,
         command: Command,
         ctx: &egui::Context,
-    ) -> tdector_app::Result<bool> {
+    ) -> tdector_app::Result<tdector_app::CommandOutcome> {
         let text_revision = self.session.text_revision();
-        match self.session.execute(command) {
-            Ok(changed) => {
-                if changed {
+        match self.session.execute_with_row_moves(command) {
+            Ok(outcome) => {
+                if outcome.changed {
                     self.filter_dirty = true;
                     self.update_title(ctx);
+                    if !outcome.moved_segments.is_empty() {
+                        self.remap_segment_targets(&outcome.moved_segments, ctx);
+                    }
                     if text_revision != self.session.text_revision() {
                         self.refresh_similarity_views();
                     }
                     ctx.request_repaint();
                 }
-                Ok(changed)
+                Ok(outcome)
             }
             Err(error) => {
                 self.error_message = Some(error.to_string());
                 ctx.request_repaint();
                 Err(error)
+            }
+        }
+    }
+
+    /// Keep open drafts and searches attached to their original meaning.
+    /// A control referring to the previous row number must no longer edit it.
+    fn remap_segment_targets(
+        &mut self,
+        moved: &std::collections::BTreeMap<usize, usize>,
+        ctx: &egui::Context,
+    ) {
+        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+        self.control_windows.borrow_mut().invalidate_row_controls();
+        ctx.memory_mut(|memory| {
+            if let Some(id) = memory.focused() {
+                memory.surrender_focus(id);
+            }
+        });
+        self.cached_filtered_indices.clear();
+        self.word_menu_popup = None;
+        self.sentence_menu_popup = None;
+        for target in [
+            self.similar_popup.as_mut().map(|(index, _)| index),
+            self.formatting_chain_popup
+                .as_mut()
+                .map(|d| &mut d.sentence_idx),
+            self.remove_formation_rule_popup
+                .as_mut()
+                .map(|d| &mut d.sentence_idx),
+            self.update_sentence_comment_popup
+                .as_mut()
+                .map(|d| &mut d.segment_idx),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Some(&new) = moved.get(target) {
+                *target = new;
+            }
+        }
+        for popup in &mut self.pinned_popups {
+            if let PinnedPopup::Similar(target, _, _, title) = popup
+                && let Some(&new) = moved.get(target)
+            {
+                *target = new;
+                *title = format!(
+                    "📌 Similar to {}",
+                    self.session.project().segment_label(new)
+                );
             }
         }
     }

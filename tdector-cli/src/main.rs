@@ -73,7 +73,6 @@ fn recognizes_json(arguments: &[OsString]) -> bool {
         "--sort",
         "--offset",
         "--limit",
-        "--segment",
         "--sentences",
         "--dictionary",
         "--token",

@@ -51,7 +51,7 @@ pub enum GuiCommand {
         kind: OpenKind,
         #[arg(long)]
         word: Option<String>,
-        #[arg(long, value_name = "ID", help = crate::args::SEGMENT_HELP)]
+        #[arg(value_name = "ID", help = crate::args::SEGMENT_HELP)]
         segment: Option<tdector_app::SegmentId>,
         #[arg(long, requires = "segment")]
         token: Option<usize>,
@@ -300,11 +300,13 @@ fn request(command: &GuiCommand, in_repl: bool) -> Result<(&'static str, Value)>
                 | OpenKind::SimilarTokens
                 | OpenKind::NewFormationRule => {
                     if segment.is_some() {
-                        return Err(Failure::syntax("This popup does not accept --segment"));
+                        return Err(Failure::syntax("This popup does not accept a row ID"));
                     }
                 }
                 OpenKind::WordFormation if segment.is_none() => {}
-                _ if segment.is_none() => return Err(Failure::syntax("Specify --segment ID")),
+                _ if segment.is_none() => {
+                    return Err(Failure::syntax("Specify a row ID after the popup kind"));
+                }
                 OpenKind::SimilarSegments | OpenKind::SegmentMenu | OpenKind::SegmentComment => {
                     if token.is_some() {
                         return Err(Failure::syntax("This popup does not accept --token"));
@@ -629,16 +631,29 @@ mod tests {
                     .chain(args),
             )
         };
-        assert!(parse(&["--segment", "0"]).is_err());
-        assert!(parse(&["--segment", "D0"]).is_err());
-        assert!(parse(&["--sentence", "1"]).is_err());
-        assert!(parse(&["--dictionary", "1"]).is_err());
+        for invalid in [
+            &["0"][..],
+            &["D0"],
+            &["1", "D1"],
+            &["--segment", "1"],
+            &["--segment", "D1"],
+            &["--segment=1"],
+            &["--sentence", "1"],
+            &["--dictionary", "1"],
+        ] {
+            assert!(parse(invalid).is_err(), "{invalid:?}");
+        }
         let Command::Gui(missing) = parse(&[]).expect("parse").command else {
             panic!("gui command");
         };
-        assert_eq!(request(&missing.command, false).unwrap_err().exit_code, 2);
+        assert_eq!(
+            request(&missing.command, false)
+                .expect_err("missing row ID")
+                .exit_code,
+            2
+        );
         for id in ["1", "D1", "D123"] {
-            let Command::Gui(options) = parse(&["--segment", id]).expect("parse").command else {
+            let Command::Gui(options) = parse(&[id]).expect("parse").command else {
                 panic!("gui command");
             };
             for in_repl in [true, false] {

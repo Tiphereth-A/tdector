@@ -767,6 +767,7 @@ impl DecryptionApp {
             return self.control_close(ctx, handle);
         }
         let kind = inspected["kind"].as_str().unwrap_or_default();
+        let mut outcome = tdector_app::CommandOutcome::default();
         match kind {
             "main" => {
                 let pages = self
@@ -789,7 +790,7 @@ impl DecryptionApp {
                     .update_comment_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::SetWordComment {
                         target: d.target,
@@ -803,7 +804,7 @@ impl DecryptionApp {
                     .update_sentence_comment_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::SetSegmentComment {
                         segment: d.segment_idx,
@@ -817,7 +818,7 @@ impl DecryptionApp {
                     .word_formation_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::ApplyFormationRule {
                         word: d.selected_word,
@@ -832,7 +833,7 @@ impl DecryptionApp {
                     .new_formation_rule_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::CreateFormationRule {
                         description: d.description,
@@ -847,7 +848,7 @@ impl DecryptionApp {
                     .remove_formation_rule_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed dialog"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::RemoveFormationRule {
                         segment: d.sentence_idx,
@@ -939,6 +940,11 @@ impl DecryptionApp {
             _ => return Err(invalid("Unsupported action")),
         }
         self.sync_control_windows();
-        Ok(json!({"handle":handle,"invoked":requested,"dirty":self.session.is_dirty()}))
+        let mut result =
+            json!({"handle":handle,"invoked":requested,"dirty":self.session.is_dirty()});
+        if !outcome.moved_segments.is_empty() {
+            result["moved_segments"] = json!(outcome.moved_segment_ids(self.session.project()));
+        }
+        Ok(result)
     }
 }

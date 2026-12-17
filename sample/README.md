@@ -24,6 +24,20 @@ Use `python` instead of `py -3` if that is how Python is installed. If the GUI-e
 
 The generator arranges each sample, captures its rendered framebuffer, and closes its GUI session. It overwrites the two PNG files only after both captures succeed; a failed capture leaves the existing images in place. The sample project files remain unchanged. The compositions use logical client sizes of 1280 × 960 for Epigraph and 1520 × 1000 for Ginger, so output pixel dimensions and font rendering vary with display DPI and platform. See the [GUI-control guide](../docs/gui-control.md#readme-reproduction) for display constraints and composition details.
 
+## Import the Ginger text
+
+From the repository root, use [ginger.rhai](ginger.rhai) for both input files.
+
+```bash
+tdector new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai -o ginger-new.json
+tdector -p ginger-new.json lookup ji --kind headword --all --json
+tdector -p ginger-new.json lookup ji --kind usage --all --json
+```
+
+The script uses whitespace for sentences. For the tab-separated dictionary it keeps the part-of-speech abbreviation, removes sentence-final periods from definition words and splits six joined forms. For example, `ehu k. ehut ji.` ends with the token `ji` while `k.` keeps its period. The whitespace tokenizer alone treats `ji.` and `ji` as different words.
+
+The imported text matches all 13 sentences and 1,281 dictionary meanings in [ginger.json](ginger.json), including the two headword matches and 317 usage matches for `ji`. Open the JSON for the annotations and formation rules.
+
 ## Acknowledgments
 
 [ginger.txt](ginger.txt), [ginger-dict.txt](ginger-dict.txt), and their translations come from:

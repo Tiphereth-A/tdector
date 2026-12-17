@@ -4,7 +4,7 @@
 
 pub mod api;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -94,6 +94,25 @@ pub enum Command {
         segment: usize,
         token: usize,
     },
+}
+
+/// The effects of an edit on the current session and existing row targets.
+#[derive(Debug, Default)]
+pub struct CommandOutcome {
+    pub changed: bool,
+    /// Previous combined segment index to current index, for moved rows only.
+    pub moved_segments: BTreeMap<usize, usize>,
+}
+
+impl CommandOutcome {
+    /// Displayed IDs for clients that address rows by their sentence or dictionary number.
+    pub fn moved_segment_ids(&self, project: &Project) -> BTreeMap<String, String> {
+        let id = |index| project.segment_id(index).to_string();
+        self.moved_segments
+            .iter()
+            .map(|(&old, &new)| (id(old), id(new)))
+            .collect()
+    }
 }
 
 /// Identifies exactly the session, project generation, and revision serialized.
@@ -327,28 +346,52 @@ impl Session {
         replace_text: bool,
     ) -> Result<()> {
         let mut segments = TextProcessor::segment_text_with_rule(content, Some(rule))?;
-        let items = TextProcessor::segment_text_with_rule(dictionary, Some(rule))?;
-        if segments.is_empty() && items.is_empty() {
+        let start = segments.len();
+
+        for (line_index, line) in dictionary.lines().enumerate() {
+            let Some(item) = TextProcessor::segment_line_with_rule(line, rule)? else {
+                continue;
+            };
+            item.dictionary_keyword().ok_or_else(|| {
+                Error::InvalidInput(format!(
+                    "Dictionary line {}: the keyword must not be blank",
+                    line_index + 1
+                ))
+            })?;
+            segments.push(item);
+        }
+        if segments
+            .iter()
+            .flat_map(|s| &s.tokens)
+            .all(|t| t.original.trim().is_empty())
+        {
             return Err(Error::InvalidInput(
-                "Provide at least one nonblank sentence or dictionary line that produces tokens."
+                "Provide at least one sentence or dictionary line that produces a nonblank token."
                     .into(),
             ));
         }
-        let start = segments.len();
-        let mut groups = HashMap::new();
-        let mut grouped = Vec::new();
-        for item in items {
-            let index = *groups
-                .entry(item.tokens[0].original.clone())
-                .or_insert_with(|| {
-                    grouped.push(Vec::new());
-                    grouped.len() - 1
-                });
-            grouped[index].push(item);
+        // A derived comment is shared by surface spelling. Save one source
+        // chain for it before replacement discards the old occurrences.
+        let mut retained_formatted_words = BTreeMap::new();
+        if replace_text {
+            for token in self.project.vocabulary_tokens() {
+                tdector_eval::check_execution()?;
+                if !token.formation_rule_indices.is_empty()
+                    && self
+                        .project
+                        .formatted_word_comments
+                        .get(&token.original)
+                        .is_some_and(|comment| !comment.is_empty())
+                {
+                    retained_formatted_words
+                        .entry(token.original.clone())
+                        .or_insert_with(|| token.clone());
+                }
+            }
         }
-        segments.extend(grouped.into_iter().flatten());
         tdector_eval::check_execution()?;
-        let project = Project {
+        let mut project = Project {
+            retained_formatted_words,
             dictionary_start: (segments.len() > start).then_some(start),
             segments,
             project_name: name.to_owned(),
@@ -359,6 +402,7 @@ impl Session {
                 Project::default()
             }
         };
+        project.group_dictionary_items();
         self.replace_project(project, true);
         Ok(())
     }
@@ -393,7 +437,14 @@ impl Session {
 
     /// Apply one validated command. A no-op leaves revision and caches unchanged.
     pub fn execute(&mut self, command: Command) -> Result<bool> {
+        Ok(self.execute_with_row_moves(command)?.changed)
+    }
+
+    /// Adapters that keep row coordinates use the returned moves to update
+    /// their targets before another edit can address the new row order.
+    pub fn execute_with_row_moves(&mut self, command: Command) -> Result<CommandOutcome> {
         let text_changed = matches!(&command, Command::RemoveFormationRule { .. });
+        let mut moved_segments = BTreeMap::new();
         let changed = match command {
             Command::SetGloss { word, meaning } => {
                 nonempty_word(&word)?;
@@ -410,16 +461,24 @@ impl Session {
                     .ok_or_else(|| invalid_index("segment", segment))?;
                 set_text(&mut value.translation, translation)
             }
-            Command::SetWordComment { target, comment } => {
-                let (map, word) = match target {
-                    CommentTarget::BaseWord(word) => (&mut self.project.vocabulary_comments, word),
-                    CommentTarget::FormattedWord(word) => {
-                        (&mut self.project.formatted_word_comments, word)
+            Command::SetWordComment { target, comment } => match target {
+                CommentTarget::BaseWord(word) => {
+                    nonempty_word(&word)?;
+                    set_entry(&mut self.project.vocabulary_comments, word, comment, true)
+                }
+                CommentTarget::FormattedWord(word) => {
+                    nonempty_word(&word)?;
+                    if comment.is_empty() {
+                        self.project.retained_formatted_words.remove(&word);
                     }
-                };
-                nonempty_word(&word)?;
-                set_entry(map, word, comment, true)
-            }
+                    set_entry(
+                        &mut self.project.formatted_word_comments,
+                        word,
+                        comment,
+                        true,
+                    )
+                }
+            },
             Command::SetSegmentComment { segment, comment } => {
                 let value = self
                     .project
@@ -478,6 +537,7 @@ impl Session {
                 let mut candidate = self.project.clone();
                 let changed = apply_formation(&mut candidate, &word, &base_word, rule)?;
                 if changed {
+                    moved_segments = candidate.group_dictionary_items();
                     self.project = candidate;
                 }
                 changed
@@ -486,15 +546,19 @@ impl Session {
                 let mut candidate = self.project.clone();
                 let changed = remove_formation(&mut candidate, segment, token)?;
                 if changed {
+                    moved_segments = candidate.group_dictionary_items();
                     self.project = candidate;
                 }
                 changed
             }
         };
         if changed {
-            self.changed(text_changed);
+            self.changed(text_changed || !moved_segments.is_empty());
         }
-        Ok(changed)
+        Ok(CommandOutcome {
+            changed,
+            moved_segments,
+        })
     }
 
     pub fn filtered_indices(&self, query: &str, sort: SortMode) -> Vec<usize> {
@@ -781,10 +845,9 @@ fn apply_formation(
     if !changed {
         return Ok(false);
     }
+    project.retained_formatted_words.remove(word);
     let still_needed_as_root = project
-        .segments
-        .iter()
-        .flat_map(|segment| &segment.tokens)
+        .vocabulary_tokens()
         .any(|token| token.base_word.as_deref() == Some(word));
     if word != root && !still_needed_as_root {
         project.vocabulary.remove(word);
@@ -819,15 +882,26 @@ fn remove_formation(project: &mut Project, segment: usize, index: usize) -> Resu
             .ok_or_else(|| invalid_index("rule", rule_index))?;
         surface = rule.apply(&surface)?;
     }
+    let matches_selected = |token: &Token| {
+        token.original == selected.original
+            && token.formation_rule_indices == selected.formation_rule_indices
+            && token.base_word.as_deref().unwrap_or(&token.original) == root
+    };
+    if surface.trim().is_empty()
+        && project.segments[project.sentence_count()..]
+            .iter()
+            .any(|row| row.tokens.first().is_some_and(matches_selected))
+    {
+        return Err(Error::InvalidInput(
+            "Removing this formation would leave a blank dictionary keyword".into(),
+        ));
+    }
     for token in project
         .segments
         .iter_mut()
         .flat_map(|segment| &mut segment.tokens)
     {
-        if token.original == selected.original
-            && token.formation_rule_indices == selected.formation_rule_indices
-            && token.base_word.as_deref().unwrap_or(&token.original) == root
-        {
+        if matches_selected(token) {
             token.original = surface.clone();
             token.base_word = if chain.is_empty() {
                 None
@@ -839,6 +913,8 @@ fn remove_formation(project: &mut Project, segment: usize, index: usize) -> Resu
     }
     if chain.is_empty() {
         project.vocabulary.entry(root).or_default();
+    } else {
+        project.retained_formatted_words.remove(&surface);
     }
     if let Some(comment) = project
         .formatted_word_comments

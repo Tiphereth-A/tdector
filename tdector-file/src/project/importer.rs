@@ -1,10 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde_json::Value;
 use tdector_core::consts::domain::PROJECT_VERSION;
 use tdector_eval::{AppError, AppResult, check_execution};
 
-use super::models::{Project, SavedDictionaryEntry, SavedProjectV3, Segment, Token};
+use super::models::{Project, SavedProjectV3, Segment, Token};
 use super::update_v1::migrate_v1_to_v2;
 use super::update_v2::migrate_v2_to_v3;
 
@@ -57,6 +57,7 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
     // Resolve each derived entry once, including entries not used by a sentence.
     let mut formatted_tokens = Vec::with_capacity(saved.vocabulary.formatted.len());
     let mut formatted_word_comments = HashMap::new();
+    let mut retained_formatted_words = BTreeMap::new();
     for (entry_idx, entry) in saved.vocabulary.formatted.iter().enumerate() {
         check_execution()?;
         let Some((vocab_idx, rule_indices)) = entry.word.split_first() else {
@@ -89,17 +90,19 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
                 other => other,
             })?;
         }
-        formatted_word_comments.insert(original.clone(), entry.comment.clone());
-        formatted_tokens.push(Token {
+        let token = Token {
             original,
             base_word: Some(base_word.word.clone()),
             formation_rule_indices: rule_indices.to_vec(),
-        });
+        };
+        if !entry.comment.is_empty() {
+            retained_formatted_words.insert(token.original.clone(), token.clone());
+            formatted_word_comments.insert(token.original.clone(), entry.comment.clone());
+        }
+        formatted_tokens.push(token);
     }
 
     let dictionary_start = (!saved.dictionary.is_empty()).then_some(saved.sentences.len());
-    let mut groups = HashMap::<i64, usize>::new();
-    let mut dictionary: Vec<SavedDictionaryEntry> = Vec::with_capacity(saved.dictionary.len());
     for (index, entry) in saved.dictionary.into_iter().enumerate() {
         check_execution()?;
         if entry.items.is_empty() {
@@ -107,14 +110,6 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
                 "Dictionary entry {index} has no items"
             )));
         }
-        if let Some(&group) = groups.get(&entry.keyword) {
-            dictionary[group].items.extend(entry.items);
-        } else {
-            groups.insert(entry.keyword, dictionary.len());
-            dictionary.push(entry);
-        }
-    }
-    for entry in dictionary {
         for mut item in entry.items {
             check_execution()?;
             item.words.insert(0, entry.keyword);
@@ -159,18 +154,29 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
                 // Add before negating so i64::MIN cannot overflow.
                 let formatted_idx =
                     usize::try_from(-(word_ref + 1)).map_err(|_| invalid_reference())?;
-                formatted_tokens
+                let token = formatted_tokens
                     .get(formatted_idx)
-                    .ok_or_else(invalid_reference)?
-                    .clone()
+                    .ok_or_else(invalid_reference)?;
+                retained_formatted_words.remove(&token.original);
+                token.clone()
             };
             tokens.push(token);
         }
-        segments.push(Segment {
+        let segment = Segment {
             tokens,
             translation: sentence.meaning,
             comment: sentence.comment,
-        });
+        };
+        if let Some(start) = dictionary_start
+            && sentence_idx >= start
+            && segment.dictionary_keyword().is_none()
+        {
+            let number = sentence_idx - start + 1;
+            return Err(AppError::InvalidProjectFormat(format!(
+                "Dictionary item [D{number}], keyword must not be blank"
+            )));
+        }
+        segments.push(segment);
     }
 
     let mut vocabulary = HashMap::with_capacity(saved.vocabulary.original.len());
@@ -182,14 +188,17 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
     }
 
     check_execution()?;
-    Ok(Project {
+    let mut project = Project {
         project_name: saved.project_name,
         tokenizer: saved.tokenizer,
         vocabulary,
         vocabulary_comments,
         formatted_word_comments,
+        retained_formatted_words,
         segments,
         dictionary_start,
         formation_rules: saved.formation,
-    })
+    };
+    project.group_dictionary_items();
+    Ok(project)
 }

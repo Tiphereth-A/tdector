@@ -180,7 +180,7 @@ fn argument_errors_use_json_even_when_json_follows_the_subcommand() {
     for args in [
         vec!["info", "--json"],
         vec!["info", "--project", "--json"],
-        vec!["segment", "show", "--segment", "-1", "--json"],
+        vec!["segment", "show", "-1", "--json"],
         vec!["segment", "list", "--limit", "0", "--json"],
         vec!["segment", "list", "--offset", "-1", "--json"],
         vec!["segment", "list", "--all", "--limit", "1", "--json"],
@@ -212,7 +212,6 @@ fn option_conflicts_are_rejected_before_reading_stdin() {
             "-",
             "segment",
             "translate",
-            "--segment",
             "1",
             "--text-file",
             "-",
@@ -321,7 +320,6 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
         &project.run(&[
             "segment",
             "translate",
-            "--segment",
             "1",
             "--text-file",
             path(&text),
@@ -331,7 +329,7 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
         0,
     );
     assert_eq!(
-        project.query(&["segment", "show", "--segment", "1"])["translation"],
+        project.query(&["segment", "show", "1"])["translation"],
         "一匹の猫\nsecond line\n"
     );
     let bytes = fs::read(&project.file).expect("saved project");
@@ -339,15 +337,7 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
     bom_bytes.extend_from_slice(&bytes);
     let from_stdin = envelope(
         &run(
-            &[
-                "segment",
-                "show",
-                "--segment",
-                "1",
-                "--project",
-                "-",
-                "--json",
-            ],
+            &["segment", "show", "1", "--project", "-", "--json"],
             Some(&bom_bytes),
         ),
         0,
@@ -507,6 +497,49 @@ fn pagination_sorting_and_empty_results_have_stable_list_envelopes() {
 }
 
 #[test]
+fn legacy_segment_flags_cannot_silently_edit_a_different_row() {
+    let project = Project::new("first\nsecond");
+    let original = fs::read(&project.file).expect("original project");
+    for args in [
+        [
+            "comment",
+            "set",
+            "--segment",
+            "1",
+            "--text",
+            "Reviewed",
+            "--in-place",
+            "--json",
+        ],
+        [
+            "formation",
+            "pop",
+            "--segment",
+            "1",
+            "--token",
+            "0",
+            "--in-place",
+            "--json",
+        ],
+    ] {
+        envelope(&project.run(&args), 2);
+        assert_eq!(
+            fs::read(&project.file).expect("unchanged project"),
+            original
+        );
+    }
+    project.query(&["comment", "set", "1", "--text", "Reviewed", "--in-place"]);
+    assert_eq!(
+        project.query(&["comment", "get", "1"])["editable_comment"],
+        "Reviewed"
+    );
+    assert_eq!(
+        project.query(&["comment", "get", "2"])["editable_comment"],
+        ""
+    );
+}
+
+#[test]
 fn segment_ids_address_sentences_and_individual_dictionary_meanings() {
     let project = Project::new("cat runs");
     let sentences = project.write("sentences.txt", "cat runs");
@@ -539,7 +572,6 @@ fn segment_ids_address_sentences_and_individual_dictionary_meanings() {
     project.query(&[
         "segment",
         "translate",
-        "--segment",
         "D2",
         "--text",
         "second meaning",
@@ -548,46 +580,100 @@ fn segment_ids_address_sentences_and_individual_dictionary_meanings() {
     project.query(&[
         "comment",
         "set",
-        "--segment",
         "D1",
         "--text",
         "first meaning",
         "--in-place",
     ]);
-    let shown = project.query(&["segment", "show", "--segment", "D2"]);
+    let shown = project.query(&["segment", "show", "D2"]);
     assert_eq!(shown["segment_index"], 2);
     assert_eq!(shown["text"], "cat pet");
     assert_eq!(shown["translation"], "second meaning");
     assert_eq!(shown["comment"], "");
-    let original = project.query(&["segment", "show", "--segment", "1"]);
+    let original = project.query(&["segment", "show", "1"]);
     assert_eq!(original["text"], "cat runs");
     assert_eq!(original["translation"], "");
     assert_eq!(original["comment"], "");
-    let comment = project.query(&["comment", "get", "--segment", "D1"]);
+    let comment = project.query(&["comment", "get", "D1"]);
     assert_eq!(comment["segment_id"], "D1");
     assert_eq!(comment["editable_comment"], "first meaning");
-    let chain = project.query(&["formation", "chain", "--segment", "D2", "--token", "0"]);
+    let chain = project.query(&["formation", "chain", "D2", "--token", "0"]);
     assert_eq!(chain["segment_id"], "D2");
     assert_eq!(chain["base_word"], "cat");
-    let similar = project.query(&["similar", "segments", "--segment", "D1"]);
+    let similar = project.query(&["similar", "segments", "D1"]);
     assert_eq!(similar["items"][0]["segment_id"], "D3");
     for (id, kind) in [("2", "sentence"), ("D4", "dictionary")] {
-        let error = envelope(
-            &project.run(&["segment", "show", "--segment", id, "--json"]),
-            3,
-        );
+        let error = envelope(&project.run(&["segment", "show", id, "--json"]), 3);
         assert_eq!(error["error"]["code"], "invalid_index");
         assert_eq!(error["error"]["details"]["kind"], kind);
     }
 }
 
 #[test]
-fn invalid_targets_io_and_invalid_project_have_distinct_exit_codes() {
-    let project = Project::new("cat");
+fn regrouping_reports_new_ids_and_prevents_stale_batch_edits() {
+    let project = Project::new("cats");
+    let words = project.write("dictionary.txt", "cat first\ndog second\ncats third");
+    project.query(&[
+        "new",
+        "--dictionary",
+        path(&words),
+        "--tokenizer",
+        "whitespace",
+        "--replace-text",
+        "--in-place",
+    ]);
+    envelope(&project.batch(json!([
+        {"op":"create_rule","description":"Plural","type":"inflection","script":r#"fn transform(word) { word + "s" }"#},
+        {"op":"apply_formation","word":"cats","base":"cat","rule":"Plural"}
+    ])), 0);
+    let original = fs::read(&project.file).expect("original project");
+    let pop = json!({"op":"pop_formation","segment_index":2,"token_index":0});
     let error = envelope(
-        &project.run(&["segment", "show", "--segment", "99", "--json"]),
+        &project.batch(json!([
+            pop,
+            {"op":"set_comment","segment_index":2,"comment":"wrong target"}
+        ])),
         3,
     );
+    assert_eq!(error["error"]["command_index"], 1);
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .expect("error message")
+            .contains("D3")
+    );
+    assert_eq!(fs::read(&project.file).expect("unchanged"), original);
+
+    let moved = json!({"D2":"D3","D3":"D2"});
+    let preview = project.query(&["formation", "pop", "D3", "--token", "0", "--dry-run"]);
+    assert_eq!(preview["moved_segments"], moved);
+    assert_eq!(fs::read(&project.file).expect("unchanged"), original);
+    let saved = envelope(
+        &project.batch(json!([
+            pop,
+            {"op":"set_translation","segment_index":0,"translation":"unaffected"}
+        ])),
+        0,
+    );
+    assert_eq!(saved["data"]["commands"][0]["moved_segments"], moved);
+    assert_eq!(
+        project.query(&["segment", "show", "D1"])["translation"],
+        "unaffected"
+    );
+    assert_eq!(
+        project.query(&["segment", "show", "D2"])["text"],
+        "cat third"
+    );
+    assert_eq!(
+        project.query(&["segment", "show", "D3"])["text"],
+        "dog second"
+    );
+}
+
+#[test]
+fn invalid_targets_io_and_invalid_project_have_distinct_exit_codes() {
+    let project = Project::new("cat");
+    let error = envelope(&project.run(&["segment", "show", "99", "--json"]), 3);
     assert_eq!(error["error"]["code"], "invalid_index");
     assert_eq!(error["error"]["details"]["kind"], "sentence");
     assert_eq!(error["error"]["details"]["index"], 99);
@@ -604,7 +690,7 @@ fn invalid_targets_io_and_invalid_project_have_distinct_exit_codes() {
         3,
     );
     assert_eq!(error["error"]["code"], "invalid_project");
-    let text_error = project.run(&["segment", "show", "--segment", "99"]);
+    let text_error = project.run(&["segment", "show", "99"]);
     assert_exit(&text_error, 3);
     assert!(text_error.stdout.is_empty());
     assert!(!text_error.stderr.is_empty());
@@ -800,14 +886,7 @@ fn no_op_in_place_preserves_timestamp_and_explicit_output_still_copies() {
         .modified()
         .expect("mtime");
     let before = fs::read(&project.file).expect("project");
-    let receipt = project.query(&[
-        "segment",
-        "translate",
-        "--segment",
-        "1",
-        "--clear",
-        "--in-place",
-    ]);
+    let receipt = project.query(&["segment", "translate", "1", "--clear", "--in-place"]);
     assert_eq!(receipt["changed"], false);
     assert_eq!(fs::read(&project.file).expect("project"), before);
     assert_eq!(
@@ -821,7 +900,6 @@ fn no_op_in_place_preserves_timestamp_and_explicit_output_still_copies() {
     let receipt = project.query(&[
         "segment",
         "translate",
-        "--segment",
         "1",
         "--clear",
         "--output",
@@ -1146,11 +1224,11 @@ fn batch_success_resolves_new_rules_in_the_evolving_session() {
     assert_eq!(result["data"]["changed"], true);
     assert_eq!(result["data"]["saved"], true);
     assert_eq!(
-        project.query(&["segment", "show", "--segment", "1"])["translation"],
+        project.query(&["segment", "show", "1"])["translation"],
         "one and many"
     );
     assert_eq!(project.query(&["vocab", "get", "cat"])["meaning"], "animal");
-    let comment = project.query(&["comment", "get", "--segment", "2", "--token", "0"]);
+    let comment = project.query(&["comment", "get", "2", "--token", "0"]);
     assert_eq!(comment["editable_comment"], "shared cats");
 }
 
@@ -1177,7 +1255,7 @@ fn batch_and_edit_text_accept_stdin_when_project_comes_from_a_file() {
     envelope(&output, 0);
     assert_eq!(project.query(&["vocab", "get", "cat"])["meaning"], "動物");
     assert_eq!(
-        project.query(&["comment", "get", "--segment", "1"])["editable_comment"],
+        project.query(&["comment", "get", "1"])["editable_comment"],
         "共有"
     );
     let output = run(
@@ -1186,7 +1264,6 @@ fn batch_and_edit_text_accept_stdin_when_project_comes_from_a_file() {
             path(&project.file),
             "segment",
             "translate",
-            "--segment",
             "1",
             "--text-file",
             "-",
@@ -1197,7 +1274,7 @@ fn batch_and_edit_text_accept_stdin_when_project_comes_from_a_file() {
     );
     envelope(&output, 0);
     assert_eq!(
-        project.query(&["segment", "show", "--segment", "1"])["translation"],
+        project.query(&["segment", "show", "1"])["translation"],
         "一匹\n"
     );
 }
@@ -1282,7 +1359,7 @@ fn formation_and_comment_operations_share_targets_and_survive_reloading() {
         {"op": "apply_formation", "word": "cats", "base": "cat", "rule": "Plural"},
         {"op": "apply_formation", "word": "catss", "base": "cats", "rule": "Plural"}
     ])), 0);
-    let inherited = project.query(&["comment", "get", "--segment", "2", "--token", "0"]);
+    let inherited = project.query(&["comment", "get", "2", "--token", "0"]);
     assert_eq!(inherited["target"]["kind"], "formatted_word");
     assert_eq!(inherited["target"]["word"], "cats");
     assert_eq!(inherited["editable_comment"], "");
@@ -1290,7 +1367,6 @@ fn formation_and_comment_operations_share_targets_and_survive_reloading() {
     let set = project.query(&[
         "comment",
         "set",
-        "--segment",
         "1",
         "--token",
         "1",
@@ -1299,30 +1375,22 @@ fn formation_and_comment_operations_share_targets_and_survive_reloading() {
         "--in-place",
     ]);
     assert!(set["scope"].as_str().expect("scope").contains("shared"));
-    let shared = project.query(&["comment", "get", "--segment", "2", "--token", "0"]);
+    let shared = project.query(&["comment", "get", "2", "--token", "0"]);
     assert_eq!(shared["editable_comment"], "derived comment");
     assert_eq!(shared["display_comment"], "derived comment");
     assert_eq!(
         project.query(&["vocab", "get", "cat"])["comment"],
         "base comment"
     );
-    let chain = project.query(&["formation", "chain", "--segment", "2", "--token", "1"]);
+    let chain = project.query(&["formation", "chain", "2", "--token", "1"]);
     assert_eq!(chain["base_word"], "cat");
     assert_eq!(chain["word"], "catss");
     assert_eq!(chain["steps"].as_array().expect("steps").len(), 2);
-    let popped = project.query(&[
-        "formation",
-        "pop",
-        "--segment",
-        "1",
-        "--token",
-        "2",
-        "--in-place",
-    ]);
+    let popped = project.query(&["formation", "pop", "1", "--token", "2", "--in-place"]);
     let scope = popped["scope"].as_str().expect("documented pop scope");
     assert!(scope.contains("all") && scope.contains("matching"));
     for (segment, token) in [("1", "2"), ("2", "1")] {
-        let chain = project.query(&["formation", "chain", "--segment", segment, "--token", token]);
+        let chain = project.query(&["formation", "chain", segment, "--token", token]);
         assert_eq!(chain["word"], "cats");
         assert_eq!(chain["base_word"], "cat");
         assert_eq!(
@@ -1337,14 +1405,13 @@ fn formation_and_comment_operations_share_targets_and_survive_reloading() {
     project.query(&[
         "comment",
         "set",
-        "--segment",
         "2",
         "--token",
         "0",
         "--clear",
         "--in-place",
     ]);
-    let cleared = project.query(&["comment", "get", "--segment", "1", "--token", "1"]);
+    let cleared = project.query(&["comment", "get", "1", "--token", "1"]);
     assert_eq!(cleared["editable_comment"], "");
     assert_eq!(cleared["display_comment"], "base comment");
 }
@@ -1398,7 +1465,26 @@ fn blank_or_fully_filtered_inputs_cannot_erase_a_project() {
     let empty = project.write("empty.txt", "");
     let broken = project.write("broken.rhai", "fn tokenize(line) {");
     let skip = project.write("skip.rhai", "fn tokenize(line) { [] }");
+    let missing_keyword = project.write("missing.rhai", r#"fn tokenize(line) { ["", line] }"#);
+    let blank_token = project.write("blank.rhai", r#"fn tokenize(line) { [""] }"#);
     for (inputs, tokenizer, exit, code) in [
+        (
+            vec![
+                "--sentences",
+                path(&sentences),
+                "--dictionary",
+                path(&dictionary),
+            ],
+            path(&missing_keyword),
+            3,
+            "invalid_input",
+        ),
+        (
+            vec!["--dictionary", path(&dictionary)],
+            path(&blank_token),
+            3,
+            "invalid_input",
+        ),
         (
             vec!["--sentences", path(&blank)],
             path(&broken),
@@ -1462,6 +1548,56 @@ fn blank_or_fully_filtered_inputs_cannot_erase_a_project() {
 }
 
 #[test]
+fn replacement_preserves_a_derived_comment_until_the_rule_is_reapplied() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let file = directory.path().join("project.json");
+    fs::write(
+        &file,
+        include_bytes!("../../tdector-file/tests/libs/project/sample/migrate_v2_to_v3.json"),
+    )
+    .expect("v2 project");
+    let project = Project { directory, file };
+    for text in ["unrelated", "I eat"] {
+        let input = project.write("replacement.txt", text);
+        project.query(&[
+            "new",
+            "--sentences",
+            path(&input),
+            "--tokenizer",
+            "whitespace",
+            "--replace-text",
+            "--in-place",
+        ]);
+        let saved: Value =
+            serde_json::from_slice(&fs::read(&project.file).expect("saved project")).expect("JSON");
+        let formatted = saved["vocabulary"]["formatted"]
+            .as_array()
+            .expect("retained derivations");
+        assert_eq!(formatted.len(), 1);
+        assert_eq!(formatted[0]["comment"], "uppercase of i");
+        let shown = project.query(&["segment", "show", "1"]);
+        assert_eq!(shown["tokens"][0]["is_derived"], false);
+    }
+    let plain = project.query(&["comment", "get", "1", "--token", "0"]);
+    assert_eq!(plain["target"]["kind"], "base_word");
+    assert_eq!(plain["editable_comment"], "");
+    project.query(&[
+        "formation",
+        "apply",
+        "--word",
+        "I",
+        "--base",
+        "i",
+        "--rule",
+        "To upper",
+        "--in-place",
+    ]);
+    let derived = project.query(&["comment", "get", "1", "--token", "0"]);
+    assert_eq!(derived["target"]["kind"], "formatted_word");
+    assert_eq!(derived["editable_comment"], "uppercase of i");
+}
+
+#[test]
 fn replacement_import_preserves_project_metadata_but_replaces_segments() {
     let project = Project::new("cat cats");
     envelope(&project.batch(json!([
@@ -1519,7 +1655,7 @@ fn replacement_import_preserves_project_metadata_but_replaces_segments() {
         project.query(&["vocab", "get", "cat"])["comment"],
         "word comment"
     );
-    let shown = project.query(&["segment", "show", "--segment", "1"]);
+    let shown = project.query(&["segment", "show", "1"]);
     assert_eq!(shown["translation"], "");
     assert_eq!(shown["comment"], "");
     assert_eq!(shown["tokens"][0]["is_derived"], false);
@@ -1586,7 +1722,6 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
                     path(&source),
                     "segment",
                     "translate",
-                    "--segment",
                     "1",
                     "--text",
                     "CLI round trip 雪",
@@ -1603,15 +1738,7 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
         assert_eq!(saved["version"], 3);
         let shown = envelope(
             &run(
-                &[
-                    "-p",
-                    path(&edited),
-                    "segment",
-                    "show",
-                    "--segment",
-                    "1",
-                    "--json",
-                ],
+                &["-p", path(&edited), "segment", "show", "1", "--json"],
                 None,
             ),
             0,
