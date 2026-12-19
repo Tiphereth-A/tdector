@@ -10,7 +10,7 @@ use tdector_eval::{AppError, AppResult};
 
 use crate::enums::{AppAction, PinnedPopup};
 use crate::platform::{self, FileIO, FileType};
-use crate::ui::states::import::{ImportDialog, ImportFile, Source};
+use crate::ui::states::import::{ImportDialog, ImportFile, ImportTarget};
 use crate::ui::states::state::DecryptionApp;
 
 const STALE_IMPORT: &str =
@@ -219,17 +219,19 @@ impl DecryptionApp {
         self.update_title(ctx);
     }
 
-    pub(crate) fn pick_import_file(&mut self, source: Source, ctx: &egui::Context) {
+    pub(crate) fn pick_import_file(&mut self, target: ImportTarget, ctx: &egui::Context) {
         let Some(dialog) = &mut self.pending_import else {
             return;
         };
         let pending = Arc::new(Mutex::new(None));
         dialog.pending_read = Some(pending.clone());
         run_file_task(ctx, pending, async move {
-            let (bytes, name, _) =
-                FileIO::pick_file(source.label(), FileType::Text.extensions()).await?;
-            let text = decode_import_text(bytes, source.label())?;
-            Ok((source, ImportFile::new(name, text)))
+            let (label, kind) = match target {
+                ImportTarget::Text(source) => (source.label(), FileType::Text),
+                ImportTarget::Script => (FileType::Rhai.filter_name(), FileType::Rhai),
+            };
+            let (bytes, name, _) = FileIO::pick_file(label, kind.extensions()).await?;
+            Ok((target, name, decode_import_text(bytes, label)?))
         });
     }
 
@@ -390,7 +392,10 @@ impl DecryptionApp {
                     Ok(_) if dialog.revision != self.session.revision() => {
                         self.error_message = Some(STALE_IMPORT.into());
                     }
-                    Ok((source, file)) => dialog.set_file(source, file),
+                    Ok((ImportTarget::Text(source), name, text)) => {
+                        dialog.set_file(source, ImportFile::new(name, text));
+                    }
+                    Ok((ImportTarget::Script, _, script)) => dialog.set_script(script),
                     Err(AppError::OperationCancelled) => {}
                     Err(error) => self.error_message = Some(error.to_string()),
                 }
@@ -486,6 +491,7 @@ impl DecryptionApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::states::import::{Source, Tokenizer};
     use tdector_eval::FormationType;
 
     fn imported_app(content: &str, ctx: &egui::Context) -> DecryptionApp {
@@ -511,9 +517,9 @@ mod tests {
             (Source::Sentences, "\u{feff}cat runs"),
         ] {
             let content = decode_import_text(text.into(), source.label()).expect("text");
-            let file = ImportFile::new(source.label().into(), content);
+            let result = (ImportTarget::Text(source), source.label().into(), content);
             let draft = app.pending_import.as_mut().expect("draft");
-            draft.pending_read = Some(Arc::new(Mutex::new(Some(Ok((source, file))))));
+            draft.pending_read = Some(Arc::new(Mutex::new(Some(Ok(result)))));
             app.process_pending_file_operations(&ctx);
         }
         assert!(!app.session.is_dirty());
@@ -523,6 +529,59 @@ mod tests {
         let (definitions, usages) = app.session.lookup_maps();
         assert_eq!(definitions.expect("definitions")["cat"], [1, 2]);
         assert_eq!(usages.expect("usages")["cat"], [0, 1, 2]);
+    }
+
+    #[test]
+    fn picked_tokenizer_script_updates_the_selected_preview_and_project() {
+        let mut app = DecryptionApp::default();
+        let ctx = egui::Context::default();
+        app.trigger_action(AppAction::Import, &ctx);
+        let draft = app.pending_import.as_mut().expect("draft");
+        draft.set_file(
+            Source::Sentences,
+            ImportFile::new("example.txt".into(), "first\ncat|runs".into()),
+        );
+        draft.select_line(Source::Sentences, 1);
+        let script = "fn tokenize(line) { line.split(\"|\") }\n";
+        let result = (ImportTarget::Script, "split.rhai".into(), script.into());
+        draft.pending_read = Some(Arc::new(Mutex::new(Some(Ok(result)))));
+        assert!(!draft.can_import());
+        app.process_pending_file_operations(&ctx);
+
+        let draft = app.pending_import.as_ref().expect("draft");
+        assert_eq!(draft.tokenizer, Tokenizer::Custom);
+        assert_eq!(draft.selected, Some((Source::Sentences, 1)));
+        assert_eq!(draft.test_text, "cat|runs");
+        assert_eq!(draft.preview.as_deref().expect("preview"), ["cat", "runs"]);
+        assert!(!app.session.is_dirty());
+        app.apply_import(&ctx).expect("create project");
+        let project = app.session.project();
+        assert_eq!(project.project_name, "example.txt");
+        assert_eq!(project.tokenizer.as_deref(), Some(script));
+        assert_eq!(project.segments[1].tokens[1].original, "runs");
+    }
+
+    #[test]
+    fn cancelling_a_script_pick_preserves_the_draft() {
+        let mut app = DecryptionApp::default();
+        let ctx = egui::Context::default();
+        app.trigger_action(AppAction::Import, &ctx);
+        let draft = app.pending_import.as_mut().expect("draft");
+        draft.test_text = "two words".into();
+        let script = "fn tokenize(line) { [line] }";
+        draft.set_script(script.into());
+        draft.pending_read = Some(Arc::new(Mutex::new(Some(Err(
+            AppError::OperationCancelled,
+        )))));
+        app.process_pending_file_operations(&ctx);
+
+        let draft = app.pending_import.as_ref().expect("draft");
+        assert!(draft.pending_read.is_none());
+        assert_eq!(draft.tokenizer, Tokenizer::Custom);
+        assert_eq!(draft.custom_script, script);
+        assert_eq!(draft.preview.as_deref().expect("preview"), ["two words"]);
+        assert!(!draft.can_import());
+        assert!(app.error_message.is_none());
     }
 
     #[test]
@@ -824,8 +883,9 @@ mod tests {
             let before = app.session.save_snapshot().expect("current state").bytes;
             let current_revision = app.session.revision();
             *pending.lock().expect("picker result") = Some(Ok((
-                Source::Sentences,
-                ImportFile::new("stale.txt".into(), "stale text".into()),
+                ImportTarget::Text(Source::Sentences),
+                "stale.txt".into(),
+                "stale text".into(),
             )));
             app.process_pending_file_operations(&ctx);
             assert_eq!(

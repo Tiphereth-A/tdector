@@ -3,7 +3,7 @@ use egui::{Align, Color32, Layout, RichText, ScrollArea, TextEdit};
 
 use crate::ui::managed::{control_id, focus_response, scroll_area};
 use crate::ui::states::DecryptionApp;
-use crate::ui::states::import::{ImportDialog, ImportFile, Source, Tokenizer};
+use crate::ui::states::import::{ImportDialog, ImportFile, ImportTarget, Source, Tokenizer};
 
 impl DecryptionApp {
     pub(crate) fn render_import_dialog(&mut self, ctx: &egui::Context) {
@@ -35,13 +35,15 @@ impl DecryptionApp {
                                 ui.columns_const(|[inputs, tokenizer]| {
                                     inputs.columns_const(|[sentences, dictionary]| {
                                         if dialog.source_column(sentences, Source::Sentences) {
-                                            pick = Some(Source::Sentences);
+                                            pick = Some(ImportTarget::Text(Source::Sentences));
                                         }
                                         if dialog.source_column(dictionary, Source::Dictionary) {
-                                            pick = Some(Source::Dictionary);
+                                            pick = Some(ImportTarget::Text(Source::Dictionary));
                                         }
                                     });
-                                    dialog.tokenizer_column(tokenizer);
+                                    if dialog.tokenizer_column(tokenizer) {
+                                        pick = Some(ImportTarget::Script);
+                                    }
                                 });
                             });
                     },
@@ -73,8 +75,8 @@ impl DecryptionApp {
             return;
         }
         self.pending_import = Some(dialog);
-        if let Some(source) = pick {
-            self.pick_import_file(source, ctx);
+        if let Some(target) = pick {
+            self.pick_import_file(target, ctx);
         } else if apply && let Err(error) = self.apply_import(ctx) {
             self.error_message = Some(error.to_string());
         }
@@ -82,17 +84,20 @@ impl DecryptionApp {
 }
 
 impl ImportDialog {
+    fn import_button(&self, ui: &mut egui::Ui, label: &str) -> bool {
+        ui.add_enabled(
+            self.pending_read.is_none(),
+            egui::Button::new(label).min_size(egui::vec2(ui.available_width(), 26.0)),
+        )
+        .clicked()
+    }
+
     fn source_column(&mut self, ui: &mut egui::Ui, source: Source) -> bool {
         let label = match source {
             Source::Sentences => "Import sentences...",
             Source::Dictionary => "Import dictionary items...",
         };
-        let pick = ui
-            .add_enabled(
-                self.pending_read.is_none(),
-                egui::Button::new(label).min_size(egui::vec2(ui.available_width(), 26.0)),
-            )
-            .clicked();
+        let pick = self.import_button(ui, label);
 
         let file = self.file(source);
         let mut clear = false;
@@ -140,21 +145,30 @@ impl ImportDialog {
         pick
     }
 
-    fn tokenizer_column(&mut self, ui: &mut egui::Ui) {
+    fn tokenizer_column(&mut self, ui: &mut egui::Ui) -> bool {
         let before = self.tokenizer;
-        ui.horizontal(|ui| {
-            ui.set_height(26.0);
-            ui.strong("Tokenizer");
-            let response = egui::ComboBox::from_id_salt("tokenizer")
-                .width(ui.available_width())
-                .selected_text(self.tokenizer.label())
-                .show_ui(ui, |ui| {
-                    for choice in [Tokenizer::Words, Tokenizer::Characters, Tokenizer::Custom] {
-                        ui.selectable_value(&mut self.tokenizer, choice, choice.label());
-                    }
-                });
-            focus_response(ui, "tokenizer", &response.response);
-        });
+        let pick = ui
+            .horizontal(|ui| {
+                ui.set_height(26.0);
+                ui.strong("Tokenizer");
+                let show_import = self.tokenizer == Tokenizer::Custom;
+                let mut width = ui.available_width();
+                if show_import {
+                    width -= (width * 0.30).max(104.0) + ui.spacing().item_spacing.x;
+                }
+                let response = egui::ComboBox::from_id_salt("tokenizer")
+                    .width(width)
+                    .truncate()
+                    .selected_text(self.tokenizer.label())
+                    .show_ui(ui, |ui| {
+                        for choice in [Tokenizer::Words, Tokenizer::Characters, Tokenizer::Custom] {
+                            ui.selectable_value(&mut self.tokenizer, choice, choice.label());
+                        }
+                    });
+                focus_response(ui, "tokenizer", &response.response);
+                show_import && self.import_button(ui, "Import script...")
+            })
+            .inner;
         let changed = ui
             .horizontal(|ui| {
                 ui.label("Test text");
@@ -200,6 +214,7 @@ impl ImportDialog {
                 });
             });
         });
+        pick
     }
 
     fn script_pane(&mut self, ui: &mut egui::Ui) -> bool {

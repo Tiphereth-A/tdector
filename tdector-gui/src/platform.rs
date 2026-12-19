@@ -10,6 +10,8 @@ use wasm_bindgen_futures::spawn_local;
 pub enum FileType {
     /// Plain text files containing segments to be translated.
     Text,
+    /// Rhai scripts for custom tokenization.
+    Rhai,
     /// JSON project files.
     Json,
     /// Font files for rendering special scripts and writing systems.
@@ -22,6 +24,7 @@ impl FileType {
     pub fn filter_name(&self) -> &'static str {
         match self {
             Self::Text => "Text",
+            Self::Rhai => "Rhai script",
             Self::Json => "JSON",
             Self::Font => "Font",
             Self::Typst => "Typst",
@@ -31,6 +34,7 @@ impl FileType {
     pub fn extensions(&self) -> &'static [&'static str] {
         match self {
             Self::Text => &["txt"],
+            Self::Rhai => &["rhai", "txt"],
             Self::Json => &["json"],
             Self::Font => &["ttf", "otf", "ttc"],
             Self::Typst => &["typ"],
