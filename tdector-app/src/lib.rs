@@ -657,13 +657,10 @@ impl Session {
 
     pub fn formation_chain(&self, segment: usize, token: usize) -> Result<Vec<FormationStep>> {
         let token = get_token(&self.project, segment, token)?;
-        let mut current = token
-            .base_word
-            .as_deref()
-            .unwrap_or(&token.original)
-            .to_owned();
+        let (root, chain) = formation_source(token);
+        let mut current = root.to_owned();
         let mut steps = Vec::new();
-        for &index in &token.formation_rule_indices {
+        for &index in chain {
             let rule = self
                 .project
                 .formation_rules
@@ -776,6 +773,76 @@ fn get_token(project: &Project, segment: usize, token: usize) -> Result<&Token> 
         .ok_or_else(|| invalid_index("token", token))
 }
 
+fn formation_source(token: &Token) -> (&str, &[usize]) {
+    (
+        token.base_word.as_deref().unwrap_or(&token.original),
+        &token.formation_rule_indices,
+    )
+}
+
+fn formation_result(project: &Project, root: &str, chain: &[usize]) -> Result<String> {
+    let mut surface = root.to_owned();
+    for &index in chain {
+        let rule = project
+            .formation_rules
+            .get(index)
+            .ok_or_else(|| invalid_index("rule", index))?;
+        surface = rule.apply(&surface)?;
+    }
+    Ok(surface)
+}
+
+fn resolve_derived_base<'a>(
+    project: &'a Project,
+    word: &str,
+    base: &str,
+    rule_index: usize,
+) -> Result<(&'a str, &'a [usize])> {
+    let ambiguous =
+        || Error::InvalidInput(format!("Base word '{base}' has ambiguous formation chains"));
+    let tokens = project.segments.iter().flat_map(|segment| &segment.tokens);
+    let mut active = tokens
+        .clone()
+        .filter(|token| token.original == base && !token.formation_rule_indices.is_empty())
+        .map(formation_source);
+    if let Some(first) = active.next() {
+        if active.any(|source| source != first) {
+            return Err(ambiguous());
+        }
+        return Ok(first);
+    }
+
+    let mut source = project
+        .retained_formatted_words
+        .get(base)
+        .map(formation_source);
+    // The final word may be the only record of its intermediate form. Check
+    // its own chain, including after restoration when it is active again.
+    let targets = tokens
+        .filter(|token| token.original == word)
+        .chain(project.retained_formatted_words.get(word));
+    for target in targets {
+        let (root, chain) = formation_source(target);
+        let Some((&last, prefix)) = chain.split_last() else {
+            continue;
+        };
+        if last != rule_index || prefix.is_empty() || source == Some((root, prefix)) {
+            continue;
+        }
+        if formation_result(project, root, prefix)? == base {
+            if source.is_some() {
+                return Err(ambiguous());
+            }
+            source = Some((root, prefix));
+        }
+    }
+    source.ok_or_else(|| {
+        Error::InvalidInput(format!(
+            "Base word '{base}' is not in the vocabulary or derived words"
+        ))
+    })
+}
+
 fn apply_formation(
     project: &mut Project,
     word: &str,
@@ -806,31 +873,13 @@ fn apply_formation(
     let (root, mut chain) = if project.vocabulary.contains_key(base) {
         (base.to_owned(), Vec::new())
     } else {
-        let mut candidates = project
-            .segments
-            .iter()
-            .flat_map(|segment| &segment.tokens)
-            .filter(|token| token.original == base && !token.formation_rule_indices.is_empty());
-        let first = candidates.next().ok_or_else(|| {
-            Error::InvalidInput(format!(
-                "Base word '{base}' is not in the vocabulary or derived words"
-            ))
-        })?;
-        let root = first.base_word.as_deref().unwrap_or(&first.original);
-        if candidates.any(|token| {
-            token.base_word.as_deref().unwrap_or(&token.original) != root
-                || token.formation_rule_indices != first.formation_rule_indices
-        }) {
-            return Err(Error::InvalidInput(format!(
-                "Base word '{base}' has ambiguous formation chains"
-            )));
-        }
+        let (root, chain) = resolve_derived_base(project, word, base, rule_index)?;
         if !project.vocabulary.contains_key(root) {
             return Err(Error::InvalidInput(format!(
                 "Root word '{root}' is missing from the vocabulary"
             )));
         }
-        (root.to_owned(), first.formation_rule_indices.clone())
+        (root.to_owned(), chain.to_vec())
     };
     chain.push(rule_index);
     let mut changed = false;
@@ -869,28 +918,13 @@ fn apply_formation(
 
 fn remove_formation(project: &mut Project, segment: usize, index: usize) -> Result<bool> {
     let selected = get_token(project, segment, index)?.clone();
-    if selected.formation_rule_indices.is_empty() {
+    let (root, full_chain) = formation_source(&selected);
+    let Some((_, chain)) = full_chain.split_last() else {
         return Ok(false);
-    }
-    let root = selected
-        .base_word
-        .as_deref()
-        .unwrap_or(&selected.original)
-        .to_owned();
-    let mut chain = selected.formation_rule_indices.clone();
-    chain.pop();
-    let mut surface = root.clone();
-    for &rule_index in &chain {
-        let rule = project
-            .formation_rules
-            .get(rule_index)
-            .ok_or_else(|| invalid_index("rule", rule_index))?;
-        surface = rule.apply(&surface)?;
-    }
+    };
+    let surface = formation_result(project, root, chain)?;
     let matches_selected = |token: &Token| {
-        token.original == selected.original
-            && token.formation_rule_indices == selected.formation_rule_indices
-            && token.base_word.as_deref().unwrap_or(&token.original) == root
+        token.original == selected.original && formation_source(token) == (root, full_chain)
     };
     if surface.trim().is_empty()
         && project.segments[project.sentence_count()..]
@@ -911,13 +945,13 @@ fn remove_formation(project: &mut Project, segment: usize, index: usize) -> Resu
             token.base_word = if chain.is_empty() {
                 None
             } else {
-                Some(root.clone())
+                Some(root.to_owned())
             };
-            token.formation_rule_indices = chain.clone();
+            token.formation_rule_indices.pop();
         }
     }
     if chain.is_empty() {
-        project.vocabulary.entry(root).or_default();
+        project.vocabulary.entry(root.to_owned()).or_default();
     } else {
         project.retained_formatted_words.remove(&surface);
     }

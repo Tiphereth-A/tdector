@@ -130,6 +130,8 @@ For example, `[[0, "sj."], [0, "lela"], [1, "."]]` displays as `sj. lela.`. Look
 
 `formation apply --word cats --base cat --rule Plural` requires `cats` to already occur and requires the rule to transform `cat` to exactly `cats`. It updates formation metadata on all occurrences of that surface word. It does not append newly generated words. The base must be in the vocabulary or resolve through an unambiguous existing derived chain.
 
+After `--replace-text`, you can restore a chain such as `play → replay → replaying` with `formation apply --word replaying --base replay --rule Progressive --in-place` even if only `replaying` occurs in the new text. The app can recover `replay` from its own retained derivation or from the earlier steps saved with `replaying`. The intermediate word gains no references.
+
 `formation pop 1 --token 1` identifies a surface/base/chain combination. It removes the last step on every matching occurrence, recomputes their surface text, and preserves preceding steps. It does not delete a stored rule. The help and operation receipt must state this scope. Do not expose `--single-occurrence` without a shared application operation supporting it.
 
 When a formation edit merges dictionary keywords, all meanings of the keyword become adjacent immediately. The receipt includes `moved_segments` only when IDs change. For example, `{"D2":"D3","D3":"D2"}` means the old `D2` is now `D3` and vice versa. Use the new IDs or list the rows again. Saving and reloading preserves that order.

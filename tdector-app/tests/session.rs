@@ -827,6 +827,159 @@ fn replacement_keeps_only_commented_derivations_and_remaps_their_rule_indices() 
     let cleared: serde_json::Value =
         serde_json::from_slice(&restored.save_snapshot().expect("save").bytes).expect("JSON");
     assert_eq!(cleared["vocabulary"]["formatted"], serde_json::json!([]));
+
+    // Only the final form has a comment, so its chain is the sole record of "cats".
+    session
+        .import_text(
+            "catsx",
+            "Replacement",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("replace with just the final form");
+    let snapshot = session.save_snapshot().expect("save final form");
+    session
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload with sorted rules");
+    apply(&mut session, "catsx", "cats", 0);
+    let token = &session.project().segments[0].tokens[0];
+    assert_eq!(token.base_word.as_deref(), Some("cat"));
+    assert_eq!(token.formation_rule_indices, [1, 0]);
+    assert_eq!(
+        session.token_comment(0, 0).expect("comment").1,
+        "marked plural"
+    );
+    assert!(
+        !session
+            .lookup_maps()
+            .1
+            .expect("usages")
+            .contains_key("cats")
+    );
+    let revision = session.revision();
+    apply(&mut session, "catsx", "cats", 0);
+    assert_eq!(session.revision(), revision);
+}
+
+#[test]
+fn replacement_can_use_a_retained_base_without_creating_an_occurrence() {
+    let mut session = imported("play replay replaying");
+    gloss(&mut session, "play", "perform");
+    rule(
+        &mut session,
+        "Repeat",
+        r#"fn transform(word) { "re" + word }"#,
+    );
+    rule(
+        &mut session,
+        "Progressive",
+        r#"fn transform(word) { word + "ing" }"#,
+    );
+    apply(&mut session, "replay", "play", 0);
+    apply(&mut session, "replaying", "replay", 1);
+    for (word, comment) in [("replay", "intermediate"), ("replaying", "final")] {
+        session
+            .execute(Command::SetWordComment {
+                target: CommentTarget::FormattedWord(word.into()),
+                comment: comment.into(),
+            })
+            .expect("annotate derivation");
+    }
+    session
+        .import_texts(
+            "",
+            "replaying",
+            "Replacement",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("replace with dictionary");
+    let snapshot = session.save_snapshot().expect("save");
+    session
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload");
+
+    // The rule order on disk is Progressive, Repeat.
+    let error = session
+        .execute(Command::ApplyFormationRule {
+            word: "replay".into(),
+            base_word: "play".into(),
+            rule: 1,
+        })
+        .expect_err("retained words are not editable occurrences");
+    assert!(error.to_string().contains("no token occurrences"));
+    assert!(!session.is_dirty());
+    apply(&mut session, "replaying", "replay", 0);
+    let snapshot = session.save_snapshot().expect("save restored chain");
+    session
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload restored chain");
+    let token = &session.project().segments[0].tokens[0];
+    let annotation = tdector_app::annotate_token(session.project(), token);
+    assert_eq!(annotation.base_word, "play");
+    assert_eq!(annotation.formation_descriptions, ["Repeat", "Progressive"]);
+    assert_eq!(annotation.editable_comment, "final");
+    assert_eq!(
+        session.project().formatted_word_comments["replay"],
+        "intermediate"
+    );
+    let (definitions, usages) = session.lookup_maps();
+    assert!(!definitions.expect("definitions").contains_key("replay"));
+    assert!(!usages.expect("usages").contains_key("replay"));
+
+    // A retained base also works for a new word with no saved chain of its own.
+    session
+        .import_text("replayed", "Other", &TokenizationRule::default_whitespace())
+        .expect("replace with sentence");
+    rule(
+        &mut session,
+        "Past",
+        r#"fn transform(word) { word + "ed" }"#,
+    );
+    apply(&mut session, "replayed", "replay", 2);
+    assert_eq!(
+        session.project().segments[0].tokens[0].formation_rule_indices,
+        [1, 2]
+    );
+}
+
+#[test]
+fn saved_chain_prefix_must_match_the_base_and_be_unambiguous() {
+    let project = serde_json::json!({
+        "version": 3,
+        "formation": [
+            {"description":"Middle","type":"inflection","command":r#"fn transform(word) { "middle" }"#},
+            {"description":"Final","type":"inflection","command":r#"fn transform(word) { "final" }"#}
+        ],
+        "vocabulary": {
+            "original":[{"word":"one","meaning":""},{"word":"two","meaning":""},{"word":"final","meaning":""}],
+            "formatted":[
+                {"word":[0,0],"comment":"middle from one"},
+                {"word":[1,0,1],"comment":"final via middle from two"}
+            ]
+        },
+        "sentences":[{"words":[2],"meaning":""}],
+        "dictionary":[]
+    });
+    let mut session = Session::default();
+    session
+        .load_json(&project.to_string())
+        .expect("load conflicting chains");
+    let before = session.save_snapshot().expect("snapshot");
+    for (base, reason) in [
+        ("other", "not in the vocabulary"),
+        ("middle", "ambiguous formation chains"),
+    ] {
+        let error = session
+            .execute(Command::ApplyFormationRule {
+                word: "final".into(),
+                base_word: base.into(),
+                rule: 1,
+            })
+            .expect_err("the final rule alone cannot identify a valid base");
+        assert!(error.to_string().contains(reason), "{error}");
+    }
+    let after = session.save_snapshot().expect("unchanged snapshot");
+    assert_eq!(after.bytes, before.bytes);
+    assert_eq!(after.token, before.token);
 }
 
 #[test]
