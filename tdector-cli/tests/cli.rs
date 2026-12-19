@@ -1445,6 +1445,45 @@ fn formation_apply_requires_existing_surface_and_exact_rule_result() {
 }
 
 #[test]
+fn tokenizer_runtime_errors_report_the_input_and_physical_line() {
+    let project = Project::new("original");
+    let before = fs::read(&project.file).expect("original project");
+    let valid = project.write("valid.txt", "cat animal\ndog pet");
+    let failing = project.write("failing.txt", "first\r\n \r\nskip\r\nbad");
+    let tokenizer = project.write(
+        "tokenize.rhai",
+        r#"fn tokenize(line) {
+            if line == "skip" { return []; }
+            if line == "bad" { throw "bad token"; }
+            line.split()
+        }"#,
+    );
+    for (sentences, dictionary, location) in [
+        (&failing, &valid, "Sentence line 4"),
+        (&valid, &failing, "Dictionary line 4"),
+    ] {
+        let output = project.run(&[
+            "new",
+            "--sentences",
+            path(sentences),
+            "--dictionary",
+            path(dictionary),
+            "--tokenizer",
+            path(&tokenizer),
+            "--replace-text",
+            "--in-place",
+            "--json",
+        ]);
+        let report = envelope(&output, 4);
+        assert_eq!(report["error"]["code"], "script_error");
+        let message = report["error"]["message"].as_str().expect("diagnostic");
+        assert!(message.contains(location), "{message}");
+        assert!(message.contains("bad token"), "{message}");
+        assert_eq!(fs::read(&project.file).expect("unchanged project"), before);
+    }
+}
+
+#[test]
 fn blank_or_fully_filtered_inputs_cannot_erase_a_project() {
     let project = Project::new("cat runs");
     let dictionary = project.write("dictionary.txt", "cat animal");

@@ -1032,6 +1032,38 @@ fn new_creates_dictionary_only_and_preserves_requested_review_through_confirmati
 }
 
 #[test]
+fn failed_one_step_import_previews_the_new_tokenizer() {
+    let files = Files::new();
+    let dictionary = files.path("dictionary.txt");
+    std::fs::write(&dictionary, " cat animal").expect("dictionary");
+    let (mut app, ctx, _) = app();
+    let handle = execute(
+        &mut app,
+        &ctx,
+        "new",
+        json!({"dictionary":dictionary,"tokenizer":"whitespace","review":true}),
+    )["handle"]
+        .clone();
+    let get = |app: &mut DecryptionApp, name: &str| {
+        execute(app, &ctx, "get", json!({"handle":handle,"control":name}))["value"].clone()
+    };
+    assert_eq!(get(&mut app, "preview"), json!(["cat", "animal"]));
+    let error = app
+        .control_execute(
+            &ctx,
+            "invoke",
+            json!({"handle":handle,"action":"character-based"}),
+        )
+        .expect_err("leading space becomes a blank keyword");
+    assert_eq!(error.code, "invalid_input");
+    assert_eq!(get(&mut app, "tokenizer"), "character-based");
+    assert_eq!(
+        get(&mut app, "preview"),
+        json!([" ", "c", "a", "t", " ", "a", "n", "i", "m", "a", "l"])
+    );
+}
+
+#[test]
 fn import_previews_both_builtins_and_preserves_the_custom_draft_until_cancel() {
     let files = Files::new();
     let path = files.path("import.txt");

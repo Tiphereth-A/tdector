@@ -876,6 +876,7 @@ impl DecryptionApp {
                     .pending_import
                     .as_mut()
                     .ok_or_else(|| invalid("Closed import"))?;
+                let previous = d.tokenizer;
                 match requested {
                     "custom-script" => {
                         d.tokenizer = Tokenizer::Custom;
@@ -893,6 +894,9 @@ impl DecryptionApp {
                     "character-based" => d.tokenizer = Tokenizer::Characters,
                     "apply" => {}
                     _ => return Err(invalid("Unknown import action")),
+                }
+                if d.tokenizer != previous {
+                    d.refresh_preview();
                 }
                 self.apply_import(ctx).map_err(app_error)?;
             }

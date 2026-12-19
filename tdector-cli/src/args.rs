@@ -53,7 +53,7 @@ pub enum Command {
     Vocab(VocabCommand),
     #[command(subcommand, about = "Read or edit segment comments or shared word comments", after_help = INDICES)]
     Comment(CommentCommand),
-    /// Exact surface lookup; headwords use dictionary rows when available
+    /// Look up an exact word in the project
     Lookup {
         word: String,
         #[arg(long, value_enum, default_value = "usage")]
@@ -417,7 +417,9 @@ impl From<SortArg> for SegmentSort {
 }
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum LookupArg {
+    /// Find every sentence and dictionary item containing the word
     Usage,
+    /// Match dictionary keywords, or sentence-initial words if there is no dictionary
     Headword,
 }
 impl From<LookupArg> for LookupKind {

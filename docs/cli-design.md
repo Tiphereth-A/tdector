@@ -104,7 +104,7 @@ The saved-project exporter sorts rules by type and description. Consequently rul
 
 `new` replaces the previous `import` command. Supply at least one of `--sentences FILE` and `--dictionary FILE`. Each nonblank line is tokenized separately. Lines producing no tokens are omitted. The first token of a dictionary line is its keyword. An empty or whitespace-only keyword fails the import with the source line number. A keyword without a definition is valid. Repeated keywords add meanings under the same entry in first-seen order.
 
-The tokenizer must compile and define `tokenize(line)` even when both inputs are blank. Invalid scripts return `script_error` (exit 4). At least one line across the two inputs must produce a nonblank token. Otherwise `new` returns `invalid_input` (exit 3). Both failures leave the destination unchanged, including with `--replace-text --in-place`.
+The tokenizer must compile and define `tokenize(line)` even when both inputs are blank. Script failures return `script_error` (exit 4). Runtime errors identify the sentence or dictionary input and its one-based line number, counting blank and skipped lines. At least one line across the two inputs must produce a nonblank token. Otherwise `new` returns `invalid_input` (exit 3). Both failures leave the destination unchanged, including with `--replace-text --in-place`.
 
 `new` requires `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer FILE` with a UTF-8 Rhai script. One of the three input files can be `-` to read stdin. The saved project's `tokenizer` string contains the source used for both inputs. Loading a saved project uses the recorded word references and never runs the tokenizer. A project created before this field was added can still be loaded and saved without it.
 
@@ -132,9 +132,9 @@ When a formation edit merges dictionary keywords, all meanings of the keyword be
 
 `comment get` and `comment set` target the selected sentence or dictionary item. Adding `--token N` edits a shared comment for the base word of a plain token or the derived surface of a formed token. A get result distinguishes the editable comment from any inherited comment displayed by token annotations.
 
-Version 1 deliberately uses token coordinates for word-comment writes. The current application command accepts arbitrary nonempty word keys, but comments without a persistable vocabulary/derived entry can disappear on export. Arbitrary word-target flags require shared target validation before exposure.
+Word comments survive text replacement and saving even when the word disappears from the text. A plain word with a comment keeps a vocabulary entry even if its gloss is empty. A derived word keeps its formation chain so the comment can be restored.
 
-Headword lookup matches dictionary keywords only. A project without a dictionary has no headword results. Usage lookup returns each matching sentence and dictionary item once. Both use exact surface text.
+`lookup WORD --kind headword` matches dictionary keywords and returns one row per meaning. If the project has no dictionary, it matches the first token of each sentence. The GUI’s **Show Definition** popup always searches only the dictionary. The default `--kind usage` returns each matching sentence and dictionary item once. Both lookup modes match exact surface text.
 
 ## Structured results and errors
 
