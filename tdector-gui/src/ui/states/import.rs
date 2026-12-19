@@ -20,6 +20,12 @@ impl Source {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum ImportTarget {
+    Text(Source),
+    Script,
+}
+
 /// Keep the original input for import and index the nonblank lines for scrolling.
 #[derive(Default)]
 pub(crate) struct ImportFile {
@@ -65,7 +71,7 @@ pub(crate) struct ImportDialog {
     pub dictionary: ImportFile,
     pub replace_text: bool,
     // The receiver belongs to this dialog. Closing it also discards late picker results.
-    pub pending_read: Option<AsyncFileResult<(Source, ImportFile)>>,
+    pub pending_read: Option<AsyncFileResult<(ImportTarget, String, String)>>,
     pub tokenizer: Tokenizer,
     pub custom_script: String,
     pub selected: Option<(Source, usize)>,
@@ -113,6 +119,12 @@ impl ImportDialog {
             Source::Dictionary => self.dictionary = file,
         }
         self.select_first_line(source);
+    }
+
+    pub fn set_script(&mut self, script: String) {
+        self.custom_script = script;
+        self.tokenizer = Tokenizer::Custom;
+        self.refresh_preview();
     }
 
     pub fn select_first_line(&mut self, source: Source) {
