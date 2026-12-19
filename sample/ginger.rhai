@@ -2,7 +2,8 @@
 fn tokenize(line) {
     let dictionary = line.contains("\t");
     let tokens = [];
-    for (word, index) in line.split() {
+    let words = line.split();
+    for (word, index) in words {
         // Preserve the keyword and part-of-speech abbreviation (e.g. "k.").
         if dictionary && index < 2 {
             tokens.push([0, word]);
@@ -18,7 +19,8 @@ fn tokenize(line) {
             }
         }
         if final_dot {
-            tokens.push([1, "."]);
+            let boundary = if index + 1 < words.len() { ". " } else { "." };
+            tokens.push([1, boundary]);
         }
     }
     tokens

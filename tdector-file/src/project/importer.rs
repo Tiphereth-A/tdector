@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use serde_json::Value;
 use tdector_core::consts::domain::PROJECT_VERSION;
@@ -57,7 +57,6 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
     // Resolve each derived entry once, including entries not used by a sentence.
     let mut formatted_tokens = Vec::with_capacity(saved.vocabulary.formatted.len());
     let mut formatted_word_comments = HashMap::new();
-    let mut retained_formatted_words = BTreeMap::new();
     for (entry_idx, entry) in saved.vocabulary.formatted.iter().enumerate() {
         check_execution()?;
         let Some((vocab_idx, rule_indices)) = entry.word.split_first() else {
@@ -96,7 +95,6 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
             formation_rule_indices: rule_indices.to_vec(),
         };
         if !entry.comment.is_empty() {
-            retained_formatted_words.insert(token.original.clone(), token.clone());
             formatted_word_comments.insert(token.original.clone(), entry.comment.clone());
         }
         formatted_tokens.push(token);
@@ -116,7 +114,32 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
             saved.sentences.push(item);
         }
     }
-    let mut segments = Vec::with_capacity(saved.sentences.len());
+    let mut project = Project {
+        project_name: saved.project_name,
+        tokenizer: saved.tokenizer,
+        vocabulary: HashMap::with_capacity(saved.vocabulary.original.len()),
+        vocabulary_comments: HashMap::with_capacity(saved.vocabulary.original.len()),
+        formatted_word_comments,
+        segments: Vec::with_capacity(saved.sentences.len()),
+        dictionary_start,
+        formation_rules: saved.formation,
+        ..Project::default()
+    };
+    // A comment belongs to the spelling, even when only one of several
+    // chains carries it in the input. Rows below claim their exact chains.
+    for token in &formatted_tokens {
+        check_execution()?;
+        if project
+            .formatted_word_comments
+            .contains_key(&token.original)
+        {
+            project
+                .retained_formatted_words
+                .entry(token.original.clone())
+                .or_default()
+                .insert(token.clone());
+        }
+    }
     for (sentence_idx, sentence) in saved.sentences.into_iter().enumerate() {
         check_execution()?;
         let mut tokens = Vec::with_capacity(sentence.words.len());
@@ -157,7 +180,7 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
                 let token = formatted_tokens
                     .get(formatted_idx)
                     .ok_or_else(invalid_reference)?;
-                retained_formatted_words.remove(&token.original);
+                project.mark_formation_active(token);
                 token.clone()
             };
             tokens.push(token);
@@ -186,29 +209,18 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
                 "Dictionary item [D{number}], keyword must not be blank"
             )));
         }
-        segments.push(segment);
+        project.segments.push(segment);
     }
 
-    let mut vocabulary = HashMap::with_capacity(saved.vocabulary.original.len());
-    let mut vocabulary_comments = HashMap::with_capacity(saved.vocabulary.original.len());
     for entry in saved.vocabulary.original {
         check_execution()?;
-        vocabulary.insert(entry.word.clone(), entry.meaning);
-        vocabulary_comments.insert(entry.word, entry.comment);
+        project.vocabulary.insert(entry.word.clone(), entry.meaning);
+        project
+            .vocabulary_comments
+            .insert(entry.word, entry.comment);
     }
 
     check_execution()?;
-    let mut project = Project {
-        project_name: saved.project_name,
-        tokenizer: saved.tokenizer,
-        vocabulary,
-        vocabulary_comments,
-        formatted_word_comments,
-        retained_formatted_words,
-        segments,
-        dictionary_start,
-        formation_rules: saved.formation,
-    };
     project.group_dictionary_items();
     Ok(project)
 }

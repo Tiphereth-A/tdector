@@ -55,7 +55,7 @@ fn dictionary_roundtrips_signed_references_and_notes() {
 fn separator_indices_are_zero_based_and_include_the_dictionary_keyword() {
     let mut value = project_json();
     value["sentences"][0]["leading_separator"] = json!("(");
-    value["sentences"][0]["separators"] = json!({"0": ",", "1": ")"});
+    value["sentences"][0]["separators"] = json!({"0": ", ", "1": ")"});
     value["dictionary"] = json!([{"keyword":0,"items":[
         {"words":[],"separators":{"0":"."},"meaning":"first","comment":""}
     ]}]);

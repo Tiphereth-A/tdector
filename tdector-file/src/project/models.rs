@@ -51,7 +51,7 @@ pub struct SavedSentenceV2 {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub leading_separator: String,
 
-    /// Optional v3 punctuation following each zero-based word index. Dictionary keywords are at zero.
+    /// Exact separator text after each zero-based word index. Dictionary keywords are at zero.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub separators: BTreeMap<usize, String>,
 

@@ -4,7 +4,7 @@
 
 pub mod api;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -372,8 +372,8 @@ impl Session {
                     .into(),
             ));
         }
-        // A derived comment is shared by surface spelling. Save one source
-        // chain for it before replacement discards the old occurrences.
+        // Comments are shared by spelling. Preserve every distinct source
+        // so replacing the rows cannot resolve an ambiguous base by accident.
         let mut retained_formatted_words = BTreeMap::new();
         if replace_text {
             for token in self.project.vocabulary_tokens() {
@@ -387,7 +387,8 @@ impl Session {
                 {
                     retained_formatted_words
                         .entry(token.original.clone())
-                        .or_insert_with(|| token.clone());
+                        .or_insert_with(BTreeSet::new)
+                        .insert(token.clone());
                 }
             }
         }
@@ -812,15 +813,16 @@ fn resolve_derived_base<'a>(
         return Ok(first);
     }
 
-    let mut source = project
-        .retained_formatted_words
-        .get(base)
-        .map(formation_source);
+    let mut retained = project.retained_formations(base);
+    let mut source = retained.next().map(formation_source);
+    if retained.next().is_some() {
+        return Err(ambiguous());
+    }
     // The final word may be the only record of its intermediate form. Check
     // its own chain, including after restoration when it is active again.
     let targets = tokens
         .filter(|token| token.original == word)
-        .chain(project.retained_formatted_words.get(word));
+        .chain(project.retained_formations(word));
     for target in targets {
         let (root, chain) = formation_source(target);
         let Some((&last, prefix)) = chain.split_last() else {
@@ -882,24 +884,26 @@ fn apply_formation(
         (root.to_owned(), chain.to_vec())
     };
     chain.push(rule_index);
+    let formed = Token {
+        original: word.to_owned(),
+        base_word: Some(root.clone()),
+        formation_rule_indices: chain,
+    };
     let mut changed = false;
     for token in project
         .segments
         .iter_mut()
         .flat_map(|segment| &mut segment.tokens)
     {
-        if token.original == word
-            && (token.base_word.as_deref() != Some(&root) || token.formation_rule_indices != chain)
-        {
-            token.base_word = Some(root.clone());
-            token.formation_rule_indices = chain.clone();
+        if token.original == word && *token != formed {
+            token.clone_from(&formed);
             changed = true;
         }
     }
     if !changed {
         return Ok(false);
     }
-    project.retained_formatted_words.remove(word);
+    project.mark_formation_active(&formed);
     let still_needed_as_root = project
         .vocabulary_tokens()
         .any(|token| token.base_word.as_deref() == Some(word));
@@ -923,50 +927,42 @@ fn remove_formation(project: &mut Project, segment: usize, index: usize) -> Resu
         return Ok(false);
     };
     let surface = formation_result(project, root, chain)?;
-    let matches_selected = |token: &Token| {
-        token.original == selected.original && formation_source(token) == (root, full_chain)
-    };
     if surface.trim().is_empty()
         && project.segments[project.sentence_count()..]
             .iter()
-            .any(|row| row.tokens.first().is_some_and(matches_selected))
+            .any(|row| row.tokens.first() == Some(&selected))
     {
         return Err(Error::InvalidInput(
             "Removing this formation would leave a blank dictionary keyword".into(),
         ));
     }
+    let previous = Token {
+        original: surface.clone(),
+        base_word: (!chain.is_empty()).then(|| root.to_owned()),
+        formation_rule_indices: chain.to_vec(),
+    };
     for token in project
         .segments
         .iter_mut()
         .flat_map(|segment| &mut segment.tokens)
     {
-        if matches_selected(token) {
-            token.original = surface.clone();
-            token.base_word = if chain.is_empty() {
-                None
-            } else {
-                Some(root.to_owned())
-            };
-            token.formation_rule_indices.pop();
+        if *token == selected {
+            token.clone_from(&previous);
         }
     }
     if chain.is_empty() {
         project.vocabulary.entry(root.to_owned()).or_default();
     } else {
-        project.retained_formatted_words.remove(&surface);
+        project.mark_formation_active(&previous);
     }
     if let Some(comment) = project
         .formatted_word_comments
         .get(&selected.original)
         .cloned()
     {
-        let old_form_remains = project
-            .segments
-            .iter()
-            .flat_map(|segment| &segment.tokens)
-            .any(|token| {
-                token.original == selected.original && !token.formation_rule_indices.is_empty()
-            });
+        let old_form_remains = project.vocabulary_tokens().any(|token| {
+            token.original == selected.original && !token.formation_rule_indices.is_empty()
+        });
         if !old_form_remains {
             project.formatted_word_comments.remove(&selected.original);
         }

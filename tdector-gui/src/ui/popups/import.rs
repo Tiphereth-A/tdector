@@ -225,7 +225,7 @@ impl ImportDialog {
             "Script (read-only)"
         })
         .on_hover_text(
-            r#"Return [0, word] or [1, separator] pairs, e.g. [[0, "lela"], [1, "."]]."#,
+            r#"Return [0, word] or [1, separator] pairs. Words default to one space apart. Use [1, ". "] for a period and space or [1, ""] to join words."#,
         );
         pane(ui, |ui| {
             let scroll = if custom {
