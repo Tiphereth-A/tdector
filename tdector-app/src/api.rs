@@ -2,6 +2,7 @@
 //!
 //! This module owns domain validation, not paths, standard streams, exit codes, or file commits. Indices refer only to the currently loaded session snapshot.
 
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -253,6 +254,8 @@ pub enum LookupKind {
     #[default]
     Usage,
     Headword,
+    #[serde(skip)]
+    Definition,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -314,6 +317,8 @@ pub enum Query {
 pub struct InfoResult {
     pub project_name: String,
     pub segment_count: usize,
+    pub sentence_count: usize,
+    pub dictionary_item_count: usize,
     pub token_count: usize,
     pub vocabulary_count: usize,
     pub rule_count: usize,
@@ -332,6 +337,7 @@ pub struct ValidationResult {
 #[derive(Debug, Clone, Serialize)]
 pub struct SegmentRecord {
     pub segment_index: usize,
+    pub segment_id: String,
     pub text: String,
     pub translation: String,
     pub token_count: usize,
@@ -377,6 +383,10 @@ pub struct SegmentDetail {
     pub segment: SegmentRecord,
     pub comment: String,
     pub tokens: Vec<TokenRecord>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leading_separator: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub separators: BTreeMap<usize, String>,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -391,6 +401,7 @@ pub struct VocabularyRecord {
 #[derive(Debug, Clone, Serialize)]
 pub struct CommentResult {
     pub segment_index: usize,
+    pub segment_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token_index: Option<usize>,
     pub target: CommentTargetRecord,
@@ -445,6 +456,7 @@ pub struct FormationStepRecord {
 #[derive(Debug, Clone, Serialize)]
 pub struct FormationChainResult {
     pub segment_index: usize,
+    pub segment_id: String,
     pub token_index: usize,
     pub word: String,
     pub base_word: String,
@@ -481,6 +493,8 @@ fn info(session: &Session) -> InfoResult {
     InfoResult {
         project_name: project.project_name.clone(),
         segment_count: project.segments.len(),
+        sentence_count: project.sentence_count(),
+        dictionary_item_count: project.dictionary_item_count(),
         token_count: project
             .segments
             .iter()
@@ -504,12 +518,8 @@ fn segment_record(session: &Session, segment_index: usize) -> Result<SegmentReco
             })?;
     Ok(SegmentRecord {
         segment_index,
-        text: segment
-            .tokens
-            .iter()
-            .map(|token| token.original.as_str())
-            .collect::<Vec<_>>()
-            .join(" "),
+        segment_id: session.project().segment_id(segment_index).to_string(),
+        text: segment.display_text(),
         translation: segment.translation.clone(),
         token_count: segment.tokens.len(),
     })
@@ -612,6 +622,8 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 segment: record,
                 comment: segment.comment.clone(),
                 tokens,
+                leading_separator: segment.leading_separator.clone(),
+                separators: segment.separators.clone(),
             }))
         }
         Query::VocabList { pagination } => {
@@ -646,6 +658,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 let token = crate::get_token(session.project(), segment_index, token_index)?;
                 CommentResult {
                     segment_index,
+                    segment_id: session.project().segment_id(segment_index).to_string(),
                     token_index: Some(token_index),
                     target: target.into(),
                     editable_comment,
@@ -660,6 +673,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 )?;
                 CommentResult {
                     segment_index,
+                    segment_id: session.project().segment_id(segment_index).to_string(),
                     token_index: None,
                     target: CommentTargetRecord::Segment { segment_index },
                     editable_comment: segment.comment.clone(),
@@ -674,18 +688,27 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
             pagination,
         } => {
             pagination.validate()?;
-            let (headwords, usages) = session.lookup_maps();
+            let (definitions, usages) = session.lookup_maps();
+            let legacy_headwords = matches!(kind, LookupKind::Headword)
+                && session.project().dictionary_start.is_none();
             let map = match kind {
                 LookupKind::Usage => usages,
-                LookupKind::Headword => headwords,
+                LookupKind::Headword if legacy_headwords => usages,
+                LookupKind::Headword | LookupKind::Definition => definitions,
             };
-            let indices = map
+            let records = map
                 .as_ref()
                 .and_then(|map| map.get(&word))
-                .cloned()
-                .unwrap_or_default();
-            let records = indices
                 .into_iter()
+                .flatten()
+                .copied()
+                .filter(|&index| {
+                    !legacy_headwords
+                        || session.project().segments[index]
+                            .tokens
+                            .first()
+                            .is_some_and(|token| token.original == word)
+                })
                 .map(|index| segment_record(session, index))
                 .collect::<Result<Vec<_>>>()?;
             Ok(QueryResponse::Segments(paginate(records, pagination)?))
@@ -762,6 +785,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 .collect();
             Ok(QueryResponse::FormationChain(FormationChainResult {
                 segment_index,
+                segment_id: session.project().segment_id(segment_index).to_string(),
                 token_index,
                 word: token.original.clone(),
                 base_word: token.base_word.as_ref().unwrap_or(&token.original).clone(),
@@ -819,6 +843,9 @@ pub struct MutationReceipt {
     pub rule_type: Option<FormationKind>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
+    /// Displayed IDs that changed as a result of regrouping dictionary meanings.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub moved_segments: BTreeMap<String, String>,
 }
 
 /// Apply a domain operation, validating coordinate comment targets before writes.
@@ -828,6 +855,7 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
         description: None,
         rule_type: None,
         scope: None,
+        moved_segments: BTreeMap::new(),
     };
     let command = match request {
         Mutation::SetGloss { word, meaning } => Command::SetGloss { word, meaning },
@@ -895,7 +923,9 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
             }
         }
     };
-    receipt.changed = session.execute(command)?;
+    let outcome = session.execute_with_row_moves(command)?;
+    receipt.changed = outcome.changed;
+    receipt.moved_segments = outcome.moved_segment_ids(session.project());
     Ok(receipt)
 }
 
@@ -1047,13 +1077,32 @@ pub fn execute_batch(session: &mut Session, request: BatchRequest) -> Result<Bat
         ));
     }
     let mut commands = Vec::with_capacity(request.commands.len());
+    let mut invalidated = HashSet::new();
     for (index, command) in request.commands.into_iter().enumerate() {
         tdector_eval::check_execution()
             .map_err(|error| batch_error(BatchStage::Command, Some(index), error.into()))?;
-        commands.push(
-            apply_mutation(session, command)
-                .map_err(|error| batch_error(BatchStage::Command, Some(index), error))?,
-        );
+        // An earlier formation edit may have put another meaning at this
+        // coordinate. The caller cannot inspect its receipt until the batch ends.
+        if !invalidated.is_empty()
+            && let Mutation::SetTranslation { segment_index, .. }
+            | Mutation::SetComment { segment_index, .. }
+            | Mutation::PopFormation { segment_index, .. } = &command
+        {
+            let id = session.project().segment_id(*segment_index);
+            if invalidated.contains(&id.to_string()) {
+                return Err(batch_error(
+                    BatchStage::Command,
+                    Some(index),
+                    ApiError::InvalidInput(format!(
+                        "Row {id} moved earlier in this batch. Edit it before regrouping or use its updated ID in a separate command."
+                    )),
+                ));
+            }
+        }
+        let receipt = apply_mutation(session, command)
+            .map_err(|error| batch_error(BatchStage::Command, Some(index), error))?;
+        invalidated.extend(receipt.moved_segments.keys().cloned());
+        commands.push(receipt);
     }
     Ok(BatchReceipt {
         changed: commands.iter().any(|receipt| receipt.changed),
@@ -1072,6 +1121,10 @@ pub struct PreviewResult {
 #[derive(Debug, Clone, Serialize)]
 pub struct TokenizeResult {
     pub tokens: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leading_separator: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub separators: BTreeMap<usize, String>,
 }
 
 pub fn preview_rule(
@@ -1108,7 +1161,10 @@ pub fn preview_tokenization(rule: &TokenizationRule, line: &str) -> Result<Token
             "Tokenizer preview accepts exactly one line".into(),
         ));
     }
+    let parts = Session::preview_tokenization(rule, line)?;
     Ok(TokenizeResult {
-        tokens: Session::preview_tokenization(rule, line)?,
+        tokens: parts.tokens,
+        leading_separator: parts.leading_separator,
+        separators: parts.separators,
     })
 }

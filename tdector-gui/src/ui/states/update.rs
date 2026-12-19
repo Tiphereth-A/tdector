@@ -134,9 +134,8 @@ impl eframe::App for DecryptionApp {
         self.sync_control_windows();
         self.render_error_dialog(&ctx);
         self.render_confirmation_dialog(&ctx);
-        self.render_import_dialog(&ctx);
         self.sync_control_windows();
-        self.render_custom_tokenization_popup(&ctx);
+        self.render_import_dialog(&ctx);
 
         if self.filter_dirty {
             self.recalculate_filtered_indices();
@@ -151,11 +150,17 @@ impl eframe::App for DecryptionApp {
             self.handle_popup_request(req, &ctx);
         }
 
-        let (headword_lookup, usage_lookup) = self.session.lookup_maps();
+        let text_revision = self.session.text_revision();
+        let (mut headword_lookup, mut usage_lookup) = self.session.lookup_maps();
 
         self.sync_control_windows();
         self.render_popups(&ctx, &headword_lookup, &usage_lookup, &mut popup_request);
 
+        // A formation edit can regroup dictionary rows in the middle of this frame.
+        if self.session.text_revision() != text_revision {
+            popup_request = None;
+            (headword_lookup, usage_lookup) = self.session.lookup_maps();
+        }
         self.sync_control_windows();
         self.render_pinned_popups(&ctx, &headword_lookup, &usage_lookup, &mut popup_request);
 

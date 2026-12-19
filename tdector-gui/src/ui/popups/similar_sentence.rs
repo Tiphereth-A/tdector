@@ -17,7 +17,7 @@ impl DecryptionApp {
 
         if let Some((target_idx, scores)) = self.similar_popup.as_ref() {
             let mut open = true;
-            let target_label = format!("[{}]", target_idx + 1);
+            let target_label = self.session.project().segment_label(*target_idx);
             let title = create_popup_title("Similar to ", &target_label, false);
             self.popup_window("similar-segments", None, title)
                 .id(egui::Id::unique("similar_popup"))
@@ -74,8 +74,8 @@ impl DecryptionApp {
                                 let mut label_resp = ui.add(
                                     egui::Label::new(
                                         egui::RichText::new(format!(
-                                            "[{}] (Score: {:.2})",
-                                            idx + 1,
+                                            "{} (Score: {:.2})",
+                                            self.session.project().segment_label(*idx),
                                             score
                                         ))
                                         .strong(),
@@ -104,7 +104,7 @@ impl DecryptionApp {
                             .show(ui, |ui| {
                                 if let Some(action) = ui::render_clickable_tokens(
                                     ui,
-                                    &seg.tokens,
+                                    seg,
                                     self.session.project(),
                                     None,
                                     self.custom_font_name.is_some(),

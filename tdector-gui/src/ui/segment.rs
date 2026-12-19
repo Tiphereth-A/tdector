@@ -15,11 +15,42 @@ use crate::consts::{
 };
 use crate::enums::UiAction;
 use crate::ui::highlight::render_token_label;
-use tdector_core::libs::{Project, Segment, Token};
+use tdector_core::libs::{Project, Segment};
+
+/// Only the word participates in search highlighting and word-menu clicks.
+fn render_word(
+    ui: &mut egui::Ui,
+    segment: &Segment,
+    index: usize,
+    query: Option<&str>,
+    font: egui::FontId,
+    color: egui::Color32,
+) -> egui::Response {
+    let (prefix, word, suffix) = segment.word_parts(index);
+    if prefix.is_empty() && suffix.is_empty() {
+        return render_token_label(ui, word, query, font, color);
+    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let separator = |ui: &mut egui::Ui, text: &str| {
+            if !text.is_empty() {
+                ui.add(
+                    egui::Label::new(egui::RichText::new(text).font(font.clone()).color(color))
+                        .extend(),
+                );
+            }
+        };
+        separator(ui, prefix);
+        let response = render_token_label(ui, word, query, font.clone(), color);
+        separator(ui, suffix);
+        response
+    })
+    .inner
+}
 
 pub fn render_clickable_tokens(
     ui: &mut egui::Ui,
-    tokens: &[Token],
+    segment: &Segment,
     project: &Project,
     highlight_token: Option<&str>,
     use_custom_font: bool,
@@ -41,7 +72,7 @@ pub fn render_clickable_tokens(
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = TOKEN_SPACING_X;
         ui.spacing_mut().item_spacing.y = TOKEN_SPACING_Y;
-        for (word_idx, token) in tokens.iter().enumerate() {
+        for (word_idx, token) in segment.tokens.iter().enumerate() {
             let text = &token.original;
 
             let annotation = annotate_token(project, token);
@@ -68,9 +99,10 @@ pub fn render_clickable_tokens(
                     gloss_resp.on_hover_text(comment);
                 }
 
-                let mut resp = render_token_label(
+                let mut resp = render_word(
                     ui,
-                    text,
+                    segment,
+                    word_idx,
                     highlight_token.filter(|word| *word == text),
                     egui::FontId::new(TOKEN_FONT_SIZE, font_family.clone()),
                     text_color,
@@ -103,7 +135,7 @@ pub fn render_segment(
 ) -> UiAction {
     let mut action = UiAction::None;
     ui.group(|ui| {
-        let title = egui::RichText::new(format!("[{seg_num}]")).weak();
+        let title = egui::RichText::new(project.segment_label(seg_num - 1)).weak();
         let mut title_resp = ui.add(egui::Label::new(title).sense(egui::Sense::click()));
 
         if !segment.comment.is_empty() {
@@ -122,10 +154,10 @@ pub fn render_segment(
         .show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = SEGMENT_SPACING_X;
-                for (word_idx, token) in segment.tokens.iter().enumerate() {
+                for word_idx in 0..segment.tokens.len() {
                     let token_action = render_token_column(
                         ui,
-                        token,
+                        segment,
                         project,
                         highlight,
                         use_custom_font,
@@ -164,7 +196,7 @@ pub fn render_segment(
 
 fn render_token_column(
     ui: &mut egui::Ui,
-    token: &Token,
+    segment: &Segment,
     project: &Project,
     highlight: Option<&str>,
     use_custom_font: bool,
@@ -172,6 +204,7 @@ fn render_token_column(
     segment_idx: usize,
     commands: &mut Vec<Command>,
 ) -> UiAction {
+    let token = &segment.tokens[word_idx];
     let annotation = annotate_token(project, token);
     let comment = &annotation.display_comment;
     let has_rule = annotation.is_derived;
@@ -287,7 +320,7 @@ fn render_token_column(
                 });
 
             let mut label_resp =
-                render_token_label(ui, &token.original, highlight, token_font_id, text_color);
+                render_word(ui, segment, word_idx, highlight, token_font_id, text_color);
 
             if !comment.is_empty() {
                 label_resp = label_resp.on_hover_text(comment);
@@ -346,6 +379,54 @@ fn render_translation_box(
 mod tests {
     use super::*;
     use crate::consts::colors::{HIGHLIGHT_BG, HIGHLIGHT_FG};
+    use tdector_core::libs::Token;
+
+    #[test]
+    fn separator_is_visible_without_widening_or_adding_a_gloss_box() {
+        let mut project = Project::default();
+        project.vocabulary.insert("lela".into(), "x".into());
+        let token = Token {
+            original: "lela".into(),
+            ..Default::default()
+        };
+        let segment = Segment {
+            tokens: vec![token.clone(), token],
+            separators: [(0, ".".into())].into(),
+            ..Default::default()
+        };
+        let mut output = egui::Context::default().run_ui(Default::default(), |ui| {
+            render_segment(
+                ui,
+                &segment,
+                &project,
+                1,
+                Some("a."),
+                false,
+                &mut Vec::new(),
+            );
+            render_clickable_tokens(ui, &segment, &project, Some("lela"), false);
+        });
+        output.textures_delta.clear();
+        let mut widths = Vec::new();
+        let mut labels = Vec::new();
+        let mut highlights = 0;
+        for shape in output.shapes {
+            match shape.shape {
+                egui::Shape::Rect(rect) if rect.stroke.color == GLOSSBOX => {
+                    widths.push(rect.rect.width());
+                }
+                egui::Shape::Rect(rect) if rect.fill == HIGHLIGHT_BG => highlights += 1,
+                egui::Shape::Text(text) if matches!(text.galley.text(), "lela" | ".") => {
+                    labels.push(text.galley.text().to_owned());
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(labels, ["lela", ".", "lela", "lela", ".", "lela"]);
+        assert_eq!(highlights, 2, "only the two lexical matches in references");
+        assert_eq!(widths.len(), 2);
+        assert_eq!(widths[0], widths[1]);
+    }
 
     #[test]
     fn formed_and_plain_words_share_gloss_height_and_baseline() {
@@ -414,18 +495,15 @@ mod tests {
         );
         // Epigraph's plural “god” ends with a zero-advance mark centered over two glyphs.
         let word = "\u{f0015}\u{f000a}\u{f0001}";
-        let token = Token {
-            original: word.into(),
+        let segment = Segment {
+            tokens: vec![Token {
+                original: word.into(),
+                ..Default::default()
+            }],
             ..Default::default()
         };
         let mut output = ctx.run_ui(Default::default(), |ui| {
-            render_clickable_tokens(
-                ui,
-                std::slice::from_ref(&token),
-                &Project::default(),
-                Some(word),
-                true,
-            );
+            render_clickable_tokens(ui, &segment, &Project::default(), Some(word), true);
         });
         output.textures_delta.clear();
 

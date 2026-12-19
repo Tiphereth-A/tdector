@@ -45,7 +45,7 @@ fn render(ctx: &Context, project: &Project, view: View<'_>) -> Rendered {
     let word = &segment.tokens[0].original;
     let mut output = ctx.run_ui(Default::default(), |ui| match view {
         View::References(query) => {
-            render_clickable_tokens(ui, &segment.tokens, project, Some(query), false);
+            render_clickable_tokens(ui, segment, project, Some(query), false);
         }
         View::Filter(query) => {
             render_segment(ui, segment, project, 1, query, false, &mut Vec::new());

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "project_name": "epigraph",
   "formation": [{
     "description": "Future Tense Verb",
@@ -525,5 +525,6 @@
     "words": [-9, 6, 18],
     "meaning": "",
     "comment": ""
-  }]
+  }],
+  "dictionary": []
 }

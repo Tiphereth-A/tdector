@@ -34,11 +34,27 @@ py -3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdec
 
 Use `python` instead of `py -3` if that is how Python is installed. If the GUI-enabled `tdector` is on `PATH`, omit `--tdector`. The generator locates sample files relative to its own location; a supplied executable path is relative to your current directory.
 
-The generator arranges each sample, captures its rendered framebuffer, and closes its GUI session. It overwrites the two PNG files only after both captures succeed; a failed capture leaves the existing images in place. The sample project files remain unchanged. The compositions use logical client sizes of 1280 × 960 for Epigraph and 1400 × 1000 for Ginger, so output pixel dimensions and font rendering vary with display DPI and platform. See the [GUI-control guide](../docs/gui-control.md#readme-reproduction) for display constraints and composition details.
+The generator arranges each sample, captures its rendered framebuffer, and closes its GUI session. It overwrites the two PNG files only after both captures succeed; a failed capture leaves the existing images in place. The sample project files remain unchanged. The compositions use logical client sizes of 1280 × 960 for Epigraph and 1520 × 1000 for Ginger, so output pixel dimensions and font rendering vary with display DPI and platform. See the [GUI-control guide](../docs/gui-control.md#readme-reproduction) for display constraints and composition details.
+
+## Import the Ginger text
+
+From the repository root, use [ginger.rhai](ginger.rhai) for both input files.
+
+```bash
+tdector new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai -o ginger-new.json
+tdector -p ginger-new.json lookup ji --kind headword --all --json
+tdector -p ginger-new.json lookup ji --kind usage --all --json
+```
+
+The script splits text on whitespace and marks sentence-final periods as separators. In the tab-separated dictionary it keeps the part-of-speech abbreviation intact and splits six joined forms. In `ehu k. ehut ji.`, the abbreviation is `[0, "k."]` and the last two items are `[0, "ji"]` and `[1, "."]`. The final period belongs to the row. Both `ji.` and `ji` share one vocabulary entry.
+
+In the `aappaa` entry, the periods after `lela`, `asj` and `hji` are saved as `"separators": {"3": ". ", "6": ". ", "15": "."}`. The first two separators include the space before the next sentence. Token indices start at zero with the dictionary keyword.
+
+The imported text matches all 13 sentences and 1,281 dictionary meanings in [ginger.json](ginger.json), including the two headword matches and 317 usage matches for `ji`. Open the JSON for the annotations and formation rules.
 
 ## Acknowledgments
 
-[ginger.txt](ginger.txt) and it's translation come from:
+[ginger.txt](ginger.txt), [ginger-dict.txt](ginger-dict.txt), and their translations come from:
 
 - https://discord.com/channels/1201585304964976820/1293941074464735262/1355309770264936549
 - https://discord.com/channels/1201585304964976820/1293941074464735262/1355308821056192802

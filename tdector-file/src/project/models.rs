@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub use tdector_core::project::{Project, Segment, Token};
 pub use tdector_eval::FormationRule;
@@ -28,7 +29,7 @@ pub struct FormattedWordEntry {
     pub comment: String,
 }
 
-/// Vocabulary storage for project version 2 format. Separates original vocabulary from derived/formatted words for efficient storage.
+/// Indexed vocabulary shared by project versions 2 and 3.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedVocabularyV2 {
     /// Collection of base vocabulary words
@@ -47,6 +48,13 @@ pub struct SavedSentenceV2 {
     /// - Negative i64: -(`formatted_word_index` + 1) for derived words
     pub words: Vec<i64>,
 
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leading_separator: String,
+
+    /// Exact separator text after each zero-based word index. Dictionary keywords are at zero.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub separators: BTreeMap<usize, String>,
+
     /// The target language translation for this segment
     pub meaning: String,
 
@@ -55,15 +63,25 @@ pub struct SavedSentenceV2 {
     pub comment: String,
 }
 
-/// Complete project serialization format (version 2). This is the format used for saving and loading projects from JSON files.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SavedProjectV2 {
+pub struct SavedDictionaryEntry {
+    pub keyword: i64,
+    pub items: Vec<SavedSentenceV2>,
+}
+
+/// Version 3 marks projects that can contain dictionary items and tokenizer source.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SavedProjectV3 {
     /// Version number for format compatibility checking and migration
     pub version: u64,
 
     /// Project name/title
     #[serde(default)]
     pub project_name: String,
+
+    /// Tokenizer source is metadata. Loading uses the saved word references.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokenizer: Option<String>,
 
     /// All word formation rules in the project
     #[serde(default)]
@@ -72,6 +90,9 @@ pub struct SavedProjectV2 {
     /// Vocabulary (original and derived/formatted words)
     pub vocabulary: SavedVocabularyV2,
 
-    /// All text segments in the project
+    /// Ordinary sentences, in display order.
     pub sentences: Vec<SavedSentenceV2>,
+
+    /// Definitions grouped by vocabulary reference, in display order.
+    pub dictionary: Vec<SavedDictionaryEntry>,
 }

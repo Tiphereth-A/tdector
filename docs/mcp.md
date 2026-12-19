@@ -34,7 +34,9 @@ The initial release implements stages 1–4 of the [MCP design](mcp-design.md): 
 
 Call `project_info` first to get the opaque `session_id`, decimal-string `revision`, dirty state, write policy, and configured limits. Initialization and tool discovery can finish while the project loads; project calls wait for the actual load result. A failed initial load terminates the process with a diagnostic on stderr.
 
-Every other tool requires `session_id`. Read tools accept `expected_revision`; provide it to keep pagination and follow-up reads on the same snapshot. Edit, save, and reload require `expected_revision`. Revisions are strings, never JSON numbers. Indices are zero-based project indices, including in paginated results.
+Every other tool requires `session_id`. Read tools accept `expected_revision` to keep pagination and follow-up reads on the same snapshot. Edit, save, and reload require `expected_revision`. Revisions are strings.
+
+`project_info` reports `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts as one dictionary item. Use the zero-based `segment_index` from results for MCP reads and edits. Sentences come first, followed by dictionary items. The `segment_id` string matches the GUI and CLI. In a project with 13 sentences, `"D1"` has `segment_index` 13. Token index 0 in a dictionary item is the keyword.
 
 Read-only mode advertises query, export, and reload tools. `--write` additionally advertises `project_edit` and `project_save`; the worker enforces that policy again at dispatch. Reload changes the server's session but does not write a file.
 
@@ -57,7 +59,9 @@ Edits stay in memory until `project_save`. Exiting the process, closing its inpu
 
 Page results contain `items`, `offset`, `limit`, and `total`. The page size defaults to 50, or the configured maximum if it is smaller. No returned text or tokens are silently truncated to fit a byte budget.
 
-Segment filtering searches each token's text and the translation. It does not search glosses/comments or phrases spanning separate tokens. Word lookup matches exact surface words; `usage` returns each matching segment once, while `headword` means the first token of a segment, not a morphological base.
+Row `text` includes punctuation. In `segment_get`, `tokens` contains the words you can annotate. The optional `separators` map gives the exact text after each zero-based word index, including any spaces. An empty string joins words directly. A missing key defaults to one space between words. The optional `leading_separator` holds punctuation before the first word.
+
+Segment filtering searches each token's text and the translation. It excludes glosses, comments, and phrases spanning separate tokens. Word lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords and returns one row per meaning. In projects without a dictionary, `headword` matches the first token of each sentence.
 
 `set_gloss.word` is a vocabulary key. To change the base gloss displayed for a derived token, use its returned `base_word`. A comment without `token_index` belongs to the segment. A comment with `token_index` belongs to the shared word and affects its occurrences according to the existing ownership rules. `editable_comment` is the stored override; `display_comment` can be inherited. Clearing an override can reveal an inherited comment again.
 

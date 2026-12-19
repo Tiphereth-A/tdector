@@ -5,6 +5,12 @@ use tdector_app::api::{self, Pagination, Query};
 use tdector_core::enums::SortMode;
 use tdector_eval::FormationType;
 
+const TOKENIZERS: [(&str, Tokenizer); 3] = [
+    ("word-based", Tokenizer::Words),
+    ("character-based", Tokenizer::Characters),
+    ("custom-script", Tokenizer::Custom),
+];
+
 const SORTS: [&str; 12] = [
     "index-asc",
     "index-desc",
@@ -272,9 +278,33 @@ impl DecryptionApp {
                     ]);
                 }
             }
-            "custom-tokenization" => {
-                if let Some(d) = &self.custom_tokenization_popup {
-                    add("script", "text", json!(d.command), "draft", Value::Null);
+            "import-options" => {
+                if let Some(d) = &self.pending_import {
+                    let tokenizer = TOKENIZERS
+                        .iter()
+                        .find(|(_, t)| *t == d.tokenizer)
+                        .map(|(id, _)| id);
+                    add("name", "text", json!(d.name()), "read-only", Value::Null);
+                    add(
+                        "replace-text",
+                        "boolean",
+                        json!(d.replace_text),
+                        "draft",
+                        json!([false, true]),
+                    );
+                    add(
+                        "tokenizer",
+                        "enum",
+                        json!(tokenizer),
+                        "draft",
+                        json!(TOKENIZERS.map(|(name, _)| name)),
+                    );
+                    let mode = if d.tokenizer == Tokenizer::Custom {
+                        "draft"
+                    } else {
+                        "read-only"
+                    };
+                    add("script", "text", json!(d.rule().command), mode, Value::Null);
                     add(
                         "test-text",
                         "text",
@@ -285,31 +315,31 @@ impl DecryptionApp {
                     add(
                         "preview",
                         "array",
-                        json!(d.preview),
+                        json!(
+                            d.preview
+                                .as_ref()
+                                .map(|line| line.tokens.as_slice())
+                                .unwrap_or_default()
+                        ),
                         "read-only",
                         Value::Null,
                     );
+                    results = json!({
+                        "sentence_count": d.sentences.count(),
+                        "dictionary_item_count": d.dictionary.count(),
+                        "preview_leading_separator": d.preview.as_ref().ok().map(|line| &line.leading_separator),
+                        "preview_separators": d.preview.as_ref().ok().map(|line| &line.separators),
+                        "preview_error": d.preview.as_ref().err().map(ToString::to_string),
+                    });
                     actions.extend([
+                        action("word-based", d.can_import()),
+                        action("character-based", d.can_import()),
+                        action("custom-script", true),
                         action("test", true),
-                        action("apply", true),
+                        action("apply", d.can_import()),
                         action("cancel", true),
                     ]);
                 }
-            }
-            "import-options" => {
-                add(
-                    "name",
-                    "text",
-                    json!(self.pending_import.as_ref().map(|(_, n)| n)),
-                    "read-only",
-                    Value::Null,
-                );
-                actions.extend([
-                    action("word-based", true),
-                    action("character-based", true),
-                    action("custom-script", true),
-                    action("cancel", true),
-                ]);
             }
             "confirmation" => {
                 add(
@@ -374,7 +404,7 @@ impl DecryptionApp {
                 results = self.control_query(Query::Lookup {
                     word,
                     kind: if window.kind == "definition" {
-                        api::LookupKind::Headword
+                        api::LookupKind::Definition
                     } else {
                         api::LookupKind::Usage
                     },
@@ -426,6 +456,11 @@ impl DecryptionApp {
         actions.push(action("close", true));
         let mut scroll_areas = Vec::new();
         match window.kind.as_str() {
+            "import-options" => {
+                for area in ["sentences", "dictionary", "script", "preview"] {
+                    scroll_areas.push(json!({"id":area}));
+                }
+            }
             "main" => {
                 scroll_areas.push(json!({"id":"main"}));
                 for &s in &displayed {
@@ -450,7 +485,7 @@ impl DecryptionApp {
             _ => {}
         }
         Ok(
-            json!({"handle":window.handle,"kind":window.kind,"target":window.target,"pinned":window.pinned.is_some(),"resizable":window.resizable,"geometry":window.geometry,"generation":generation,"controls":controls,"actions":actions,"scroll_areas":scroll_areas,"results":results,"displayed_segments":displayed}),
+            json!({"handle":window.handle,"kind":window.kind,"target":self.describe_target(&window.target),"pinned":window.pinned.is_some(),"resizable":window.resizable,"geometry":window.geometry,"generation":generation,"controls":controls,"actions":actions,"scroll_areas":scroll_areas,"results":results,"displayed_segments":displayed}),
         )
     }
 
@@ -654,17 +689,36 @@ impl DecryptionApp {
                     _ => return Err(invalid("Unknown draft control")),
                 }
             }
-            "custom-tokenization" => {
+            "import-options" => {
                 let d = self
-                    .custom_tokenization_popup
+                    .pending_import
                     .as_mut()
-                    .ok_or_else(|| invalid("Closed draft"))?;
+                    .ok_or_else(|| invalid("Closed import"))?;
                 match name {
-                    "script" => d.command = text()?,
-                    "test-text" => d.test_text = text()?,
+                    "replace-text" => {
+                        d.replace_text = value
+                            .as_bool()
+                            .or_else(|| value.as_str()?.parse::<bool>().ok())
+                            .ok_or_else(|| invalid("replace-text must be true or false"))?;
+                    }
+                    "tokenizer" => {
+                        let id = text()?;
+                        d.tokenizer = TOKENIZERS
+                            .iter()
+                            .find(|(name, _)| *name == id)
+                            .map(|(_, tokenizer)| *tokenizer)
+                            .ok_or_else(|| invalid("Unknown tokenizer"))?;
+                    }
+                    "script" => d.custom_script = text()?,
+                    "test-text" => {
+                        d.selected = None;
+                        d.test_text = text()?;
+                    }
                     _ => return Err(invalid("Unknown draft control")),
                 }
-                d.preview.clear();
+                if name != "replace-text" {
+                    d.refresh_preview();
+                }
             }
             _ => {
                 return Err(failure(
@@ -720,6 +774,7 @@ impl DecryptionApp {
             return self.control_close(ctx, handle);
         }
         let kind = inspected["kind"].as_str().unwrap_or_default();
+        let mut outcome = tdector_app::CommandOutcome::default();
         match kind {
             "main" => {
                 let pages = self
@@ -742,7 +797,7 @@ impl DecryptionApp {
                     .update_comment_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::SetWordComment {
                         target: d.target,
@@ -756,7 +811,7 @@ impl DecryptionApp {
                     .update_sentence_comment_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::SetSegmentComment {
                         segment: d.segment_idx,
@@ -770,7 +825,7 @@ impl DecryptionApp {
                     .word_formation_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::ApplyFormationRule {
                         word: d.selected_word,
@@ -785,7 +840,7 @@ impl DecryptionApp {
                     .new_formation_rule_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::CreateFormationRule {
                         description: d.description,
@@ -800,7 +855,7 @@ impl DecryptionApp {
                     .remove_formation_rule_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed dialog"))?;
-                self.control_apply(
+                outcome = self.control_apply(
                     ctx,
                     Command::RemoveFormationRule {
                         segment: d.sentence_idx,
@@ -824,90 +879,55 @@ impl DecryptionApp {
                 self.execute_action(action, ctx);
             }
             "import-options" => {
-                let (content, name) = self
-                    .pending_import
-                    .clone()
-                    .ok_or_else(|| invalid("Closed import"))?;
-                if requested == "custom-script" {
-                    self.pending_import = None;
-                    self.custom_tokenization_popup = Some(CustomTokenizationDialog {
-                        import_data: (content, name),
-                        command: "fn tokenize(line) { line.split(\" \") }".into(),
-                        test_text: String::new(),
-                        preview: Vec::new(),
-                    });
-                    self.sync_control_windows();
-                    return Ok(
-                        json!({"handle":self.control_windows.borrow().find("custom-tokenization",None).map(|w|w.handle.clone()),"kind":"custom-tokenization"}),
-                    );
-                }
-                let rule = if requested == "word-based" {
-                    TokenizationRule::default_whitespace()
-                } else {
-                    TokenizationRule::default_character()
-                };
-                if !self.import_text(&content, &name, &rule, ctx) {
-                    return Err(invalid(self.error_message.clone().unwrap_or_default()));
-                }
-            }
-            "custom-tokenization" => {
                 let d = self
-                    .custom_tokenization_popup
-                    .clone()
-                    .ok_or_else(|| invalid("Closed tokenizer"))?;
-                let rule = TokenizationRule {
-                    description: "Custom tokenization".into(),
-                    command: d.command,
-                    cached_ast: tdector_eval::default_cached_ast(),
-                };
-                if requested == "test" {
-                    let preview = tdector_app::Session::preview_tokenization(&rule, &d.test_text)
-                        .map_err(app_error)?;
-                    if let Some(d) = &mut self.custom_tokenization_popup {
-                        d.preview = preview.clone();
+                    .pending_import
+                    .as_mut()
+                    .ok_or_else(|| invalid("Closed import"))?;
+                let previous = d.tokenizer;
+                match requested {
+                    "custom-script" => {
+                        d.tokenizer = Tokenizer::Custom;
+                        d.refresh_preview();
+                        return Ok(json!({"handle":handle,"kind":kind}));
                     }
-                    return Ok(json!({"handle":handle,"preview":preview}));
+                    "test" => {
+                        d.refresh_preview();
+                        let line = d.preview.as_ref().map_err(|e| app_error(e.clone()))?;
+                        return Ok(json!({
+                            "handle": handle,
+                            "preview": line.tokens,
+                            "leading_separator": line.leading_separator,
+                            "separators": line.separators,
+                        }));
+                    }
+                    // Keep the existing one-step tokenizer actions for automation.
+                    "word-based" => d.tokenizer = Tokenizer::Words,
+                    "character-based" => d.tokenizer = Tokenizer::Characters,
+                    "apply" => {}
+                    _ => return Err(invalid("Unknown import action")),
                 }
-                if !self.import_text(&d.import_data.0, &d.import_data.1, &rule, ctx) {
-                    return Err(failure(
-                        "script_error",
-                        self.error_message.clone().unwrap_or_default(),
-                        4,
-                    ));
+                if d.tokenizer != previous {
+                    d.refresh_preview();
                 }
+                self.apply_import(ctx).map_err(app_error)?;
             }
             "definition" | "references" | "similar-segments" => {
                 let id = self.next_popup_id;
                 self.next_popup_id += 1;
                 match kind {
-                    "definition" | "references" => {
-                        let word = inspected["target"]["word"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_owned();
-                        self.pinned_popups.push(PinnedPopup::Dictionary(
-                            word.clone(),
-                            if kind == "definition" {
-                                DictionaryPopupType::Definition
-                            } else {
-                                DictionaryPopupType::Reference
-                            },
-                            id,
-                            crate::ui::popup_utils::create_pinned_title_string(
-                                if kind == "definition" {
-                                    "📌 Definition: "
-                                } else {
-                                    "📌 References: "
-                                },
-                                &word,
-                                self.custom_font_name.is_some(),
-                            ),
-                        ));
-                        if kind == "definition" {
-                            self.definition_popup = None;
-                        } else {
-                            self.reference_popup = None;
-                        }
+                    "definition" => {
+                        let popup = self
+                            .definition_popup
+                            .take()
+                            .ok_or_else(|| invalid("Closed definition window"))?;
+                        self.pinned_popups.push(PinnedPopup::Definition(popup, id));
+                    }
+                    "references" => {
+                        let popup = self
+                            .reference_popup
+                            .take()
+                            .ok_or_else(|| invalid("Closed references window"))?;
+                        self.pinned_popups.push(PinnedPopup::Reference(popup, id));
                     }
                     _ => {
                         let (s, scores) = self
@@ -918,7 +938,7 @@ impl DecryptionApp {
                             s,
                             scores,
                             id,
-                            format!("📌 Similar to [{}]", s + 1),
+                            format!("📌 Similar to {}", self.session.project().segment_label(s)),
                         ));
                     }
                 }
@@ -935,6 +955,11 @@ impl DecryptionApp {
             _ => return Err(invalid("Unsupported action")),
         }
         self.sync_control_windows();
-        Ok(json!({"handle":handle,"invoked":requested,"dirty":self.session.is_dirty()}))
+        let mut result =
+            json!({"handle":handle,"invoked":requested,"dirty":self.session.is_dirty()});
+        if !outcome.moved_segments.is_empty() {
+            result["moved_segments"] = json!(outcome.moved_segment_ids(self.session.project()));
+        }
+        Ok(result)
     }
 }

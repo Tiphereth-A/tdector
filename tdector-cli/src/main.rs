@@ -73,7 +73,8 @@ fn recognizes_json(arguments: &[OsString]) -> bool {
         "--sort",
         "--offset",
         "--limit",
-        "--segment",
+        "--sentences",
+        "--dictionary",
         "--token",
         "--kind",
         "--rule",
@@ -171,19 +172,20 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                     pagination: page.pagination(),
                 },
             )?,
-            SegmentCommand::Show { index } => query(
-                &mut session,
-                Query::SegmentShow {
-                    segment_index: *index,
-                },
-            )?,
-            SegmentCommand::Translate { index, text, .. } => mutate(
-                &mut session,
-                Mutation::SetTranslation {
-                    segment_index: *index,
-                    translation: read_text(text)?,
-                },
-            )?,
+            SegmentCommand::Show { segment } => {
+                let segment_index = session.resolve_segment(*segment)?;
+                query(&mut session, Query::SegmentShow { segment_index })?
+            }
+            SegmentCommand::Translate { segment, text, .. } => {
+                let segment_index = session.resolve_segment(*segment)?;
+                mutate(
+                    &mut session,
+                    Mutation::SetTranslation {
+                        segment_index,
+                        translation: read_text(text)?,
+                    },
+                )?
+            }
         },
         Command::Vocab(command) => match command {
             VocabCommand::List { page } => query(
@@ -211,21 +213,27 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
             )?,
         },
         Command::Comment(command) => match command {
-            CommentCommand::Get { target } => query(
-                &mut session,
-                Query::CommentGet {
-                    segment_index: target.segment,
-                    token_index: target.token,
-                },
-            )?,
-            CommentCommand::Set { target, text, .. } => mutate(
-                &mut session,
-                Mutation::SetComment {
-                    segment_index: target.segment,
-                    token_index: target.token,
-                    comment: read_text(text)?,
-                },
-            )?,
+            CommentCommand::Get { target } => {
+                let segment_index = session.resolve_segment(target.segment)?;
+                query(
+                    &mut session,
+                    Query::CommentGet {
+                        segment_index,
+                        token_index: target.token,
+                    },
+                )?
+            }
+            CommentCommand::Set { target, text, .. } => {
+                let segment_index = session.resolve_segment(target.segment)?;
+                mutate(
+                    &mut session,
+                    Mutation::SetComment {
+                        segment_index,
+                        token_index: target.token,
+                        comment: read_text(text)?,
+                    },
+                )?
+            }
         },
         Command::Lookup { word, kind, page } => query(
             &mut session,
@@ -236,13 +244,16 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
             },
         )?,
         Command::Similar(command) => match command {
-            SimilarCommand::Segments { index, limit } => query(
-                &mut session,
-                Query::SimilarSegments {
-                    segment_index: *index,
-                    limit: *limit,
-                },
-            )?,
+            SimilarCommand::Segments { segment, limit } => {
+                let segment_index = session.resolve_segment(*segment)?;
+                query(
+                    &mut session,
+                    Query::SimilarSegments {
+                        segment_index,
+                        limit: *limit,
+                    },
+                )?
+            }
             SimilarCommand::Tokens { word, limit } => query(
                 &mut session,
                 Query::SimilarTokens {
@@ -302,44 +313,64 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                     rule_index: selector.rule_index,
                 },
             )?,
-            FormationCommand::Chain { target } => query(
-                &mut session,
-                Query::FormationChain {
-                    segment_index: target.segment,
-                    token_index: target.token,
-                },
-            )?,
-            FormationCommand::Pop { target, .. } => mutate(
-                &mut session,
-                Mutation::PopFormation {
-                    segment_index: target.segment,
-                    token_index: target.token,
-                },
-            )?,
+            FormationCommand::Chain { target } => {
+                let segment_index = session.resolve_segment(target.segment)?;
+                query(
+                    &mut session,
+                    Query::FormationChain {
+                        segment_index,
+                        token_index: target.token,
+                    },
+                )?
+            }
+            FormationCommand::Pop { target, .. } => {
+                let segment_index = session.resolve_segment(target.segment)?;
+                mutate(
+                    &mut session,
+                    Mutation::PopFormation {
+                        segment_index,
+                        token_index: target.token,
+                    },
+                )?
+            }
         },
         Command::Tokenize(TokenizeCommand::Preview { line, tokenizer }) => {
             value(api::preview_tokenization(&tokenization(tokenizer)?, line)?)?
         }
-        Command::Import {
-            input,
-            name,
-            tokenizer,
-            ..
-        } => {
+        Command::New { inputs, name, .. } => {
             let name = name.clone().unwrap_or_else(|| {
                 if cli.project.is_some() {
-                    session.project().project_name.clone()
-                } else if is_stdin(input) {
-                    "Untitled".into()
-                } else {
-                    input
-                        .file_stem()
-                        .map(|stem| stem.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "Untitled".into())
+                    return session.project().project_name.clone();
                 }
+                inputs
+                    .sentences
+                    .as_deref()
+                    .or(inputs.dictionary.as_deref())
+                    .filter(|path| !is_stdin(path))
+                    .and_then(Path::file_stem)
+                    .map(|stem| stem.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "Untitled".into())
             });
-            session.import_text(&read_string(input)?, &name, &tokenization(tokenizer)?)?;
-            json!({"changed": true, "project_name": name, "segment_count": session.project().segments.len()})
+            let read_text = |path: Option<&Path>| {
+                path.map(read_string)
+                    .transpose()
+                    .map(Option::unwrap_or_default)
+            };
+            session.create_project(
+                &read_text(inputs.sentences.as_deref())?,
+                &read_text(inputs.dictionary.as_deref())?,
+                &name,
+                &tokenization(&inputs.tokenizer)?,
+                inputs.replace_text,
+            )?;
+            let project = session.project();
+            json!({
+                "changed": true,
+                "project_name": name,
+                "segment_count": project.segments.len(),
+                "sentence_count": project.sentence_count(),
+                "dictionary_item_count": project.dictionary_item_count(),
+            })
         }
         Command::Batch { file, .. } => {
             let input = read_string(file).map_err(|e| e.at_stage(BatchStage::Input))?;
@@ -419,18 +450,26 @@ fn validate_paths(cli: &Cli) -> Result<()> {
     } else {
         None
     };
-    if let Some(output) = output.filter(|path| !is_stdin(path)) {
-        // A fresh import's text file is also an input and must never be overwritten.
-        let input = cli.project.as_deref().or(match &cli.command {
-            Command::Import { input, .. } => Some(input.as_path()),
-            _ => None,
-        });
-        if let Some(input) = input.filter(|path| !is_stdin(path))
-            && io::same_file(input, output)?
-        {
-            return Err(Failure::syntax(
-                "Output refers to the input file; project edits must use --in-place and exports require a different destination",
-            ));
+    let output = output.filter(|path| !is_stdin(path));
+    let project = cli.project.as_deref().filter(|path| !is_stdin(path));
+    if let (Some(project), Some(output)) = (project, output)
+        && io::same_file(project, output)?
+    {
+        return Err(Failure::syntax(
+            "Output refers to the project file. Use --in-place for edits or a different export destination.",
+        ));
+    }
+    if let Command::New { inputs, save, .. } = &cli.command
+        && let Some(destination) = if save.in_place { project } else { output }
+    {
+        for (kind, source) in inputs.paths() {
+            if let Some(path) = source.filter(|path| !is_stdin(path))
+                && io::same_file(path, destination)?
+            {
+                return Err(Failure::syntax(format!(
+                    "Output refers to the {kind} input file"
+                )));
+            }
         }
     }
     Ok(())

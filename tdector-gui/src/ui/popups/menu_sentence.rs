@@ -17,7 +17,7 @@ impl DecryptionApp {
                     ui.set_min_width(200.0);
 
                     let similarity_button =
-                        ui.add(egui::Button::new("Query Similar Sentences").frame(false));
+                        ui.add(egui::Button::new("Show Similar Segments").frame(false));
 
                     if similarity_button.clicked() {
                         *popup_request = Some(PopupRequest::Similar(sentence_idx));
