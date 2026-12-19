@@ -349,13 +349,15 @@ impl Session {
         let start = segments.len();
 
         for (line_index, line) in dictionary.lines().enumerate() {
-            let Some(item) = TextProcessor::segment_line_with_rule(line, rule)? else {
+            let line_number = line_index + 1;
+            let Some(item) =
+                TextProcessor::segment_input_line(line, rule, "Dictionary", line_number)?
+            else {
                 continue;
             };
             item.dictionary_keyword().ok_or_else(|| {
                 Error::InvalidInput(format!(
-                    "Dictionary line {}: the keyword must not be blank",
-                    line_index + 1
+                    "Dictionary line {line_number}: the keyword must not be blank"
                 ))
             })?;
             segments.push(item);

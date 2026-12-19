@@ -630,6 +630,47 @@ fn two_step_formation_removes_only_last_step_and_updates_matching_occurrences() 
 }
 
 #[test]
+fn replacement_keeps_an_unglossed_word_comment_after_save_and_reload() {
+    let mut session = Session::default();
+    let rule = TokenizationRule::default_whitespace();
+    session
+        .import_texts("", "cat animal", "Dictionary", &rule)
+        .expect("import dictionary");
+    session
+        .execute(Command::SetWordComment {
+            target: CommentTarget::BaseWord("cat".into()),
+            comment: "feline note".into(),
+        })
+        .expect("annotate without a gloss");
+    let original = session.save_snapshot().expect("original");
+    assert!(session.acknowledge_saved(original.token));
+    assert!(!session.project().vocabulary.contains_key("cat"));
+
+    session
+        .import_text("dog", "Replacement", &rule)
+        .expect("replace without reloading");
+    let snapshot = session.save_snapshot().expect("replacement");
+    let mut restored = Session::default();
+    restored
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload");
+    assert_eq!(restored.project().vocabulary_comments["cat"], "feline note");
+    assert_eq!(restored.project().vocabulary["cat"], "");
+    assert!(!restored.project().vocabulary.contains_key("animal"));
+    assert!(
+        !restored
+            .lookup_maps()
+            .1
+            .expect("usages")
+            .contains_key("cat")
+    );
+    assert_eq!(
+        restored.save_snapshot().expect("save again").bytes,
+        snapshot.bytes
+    );
+}
+
+#[test]
 fn replacement_keeps_only_commented_derivations_and_remaps_their_rule_indices() {
     let mut session = imported("cat cats catsx");
     gloss(&mut session, "cat", "animal");

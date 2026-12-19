@@ -5,7 +5,7 @@ use tdector_eval::{AppError, AppResult, TokenizationRule};
 pub struct TextProcessor;
 
 impl TextProcessor {
-    /// Split text into segments using the provided tokenization rule. Empty lines are skipped; other lines become separate segments.
+    /// Split sentence input into segments, skipping blank lines and empty token lists.
     pub fn segment_text_with_rule(
         text: &str,
         tokenization_rule: Option<&TokenizationRule>,
@@ -16,11 +16,29 @@ impl TextProcessor {
         rule.validate()?;
 
         text.lines()
-            .filter_map(|line| Self::segment_line_with_rule(line, rule).transpose())
+            .enumerate()
+            .filter_map(|(index, line)| {
+                Self::segment_input_line(line, rule, "Sentence", index + 1).transpose()
+            })
             .collect()
     }
 
-    /// Process one source line so dictionary imports can report its original line number.
+    /// Add the physical input line to script errors while preserving the Rhai diagnostic.
+    pub fn segment_input_line(
+        line: &str,
+        rule: &TokenizationRule,
+        source: &str,
+        line_number: usize,
+    ) -> AppResult<Option<Segment>> {
+        Self::segment_line_with_rule(line, rule).map_err(|error| match error {
+            AppError::ScriptExecutionError(message) => {
+                AppError::ScriptExecutionError(format!("{source} line {line_number}: {message}"))
+            }
+            other => other,
+        })
+    }
+
+    /// Tokenize a single line, omitting blank lines and empty token lists.
     pub fn segment_line_with_rule(
         line: &str,
         rule: &TokenizationRule,

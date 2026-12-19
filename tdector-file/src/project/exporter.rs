@@ -18,6 +18,14 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV3> 
     // Collect all unique vocabulary words from the project (for deduplication)
     let mut all_words: std::collections::BTreeSet<&String> = project.vocabulary.keys().collect();
 
+    // Text replacement can remove the last occurrence of an unglossed word.
+    for (word, comment) in &project.vocabulary_comments {
+        check_execution()?;
+        if !comment.is_empty() {
+            all_words.insert(word);
+        }
+    }
+
     // Imported plain tokens may not have a vocabulary entry yet.
     for segment in &project.segments {
         check_execution()?;
