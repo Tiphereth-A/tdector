@@ -155,6 +155,8 @@ pub fn convert_to_saved_project(project: &Project) -> AppResult<SavedProjectV3> 
                 .collect::<AppResult<Vec<i64>>>()?;
             Ok(SavedSentenceV2 {
                 words,
+                leading_separator: segment.leading_separator.clone(),
+                separators: segment.separators.clone(),
                 meaning: segment.translation.clone(),
                 comment: segment.comment.clone(),
             })

@@ -542,7 +542,7 @@ mod tests {
             ImportFile::new("example.txt".into(), "first\ncat|runs".into()),
         );
         draft.select_line(Source::Sentences, 1);
-        let script = "fn tokenize(line) { line.split(\"|\") }\n";
+        let script = "fn tokenize(line) { line.split(\"|\").map(|w| [0, w]) }\n";
         let result = (ImportTarget::Script, "split.rhai".into(), script.into());
         draft.pending_read = Some(Arc::new(Mutex::new(Some(Ok(result)))));
         assert!(!draft.can_import());
@@ -552,7 +552,10 @@ mod tests {
         assert_eq!(draft.tokenizer, Tokenizer::Custom);
         assert_eq!(draft.selected, Some((Source::Sentences, 1)));
         assert_eq!(draft.test_text, "cat|runs");
-        assert_eq!(draft.preview.as_deref().expect("preview"), ["cat", "runs"]);
+        assert_eq!(
+            draft.preview.as_ref().expect("preview").tokens,
+            ["cat", "runs"]
+        );
         assert!(!app.session.is_dirty());
         app.apply_import(&ctx).expect("create project");
         let project = app.session.project();
@@ -568,7 +571,7 @@ mod tests {
         app.trigger_action(AppAction::Import, &ctx);
         let draft = app.pending_import.as_mut().expect("draft");
         draft.test_text = "two words".into();
-        let script = "fn tokenize(line) { [line] }";
+        let script = "fn tokenize(line) { [[0, line]] }";
         draft.set_script(script.into());
         draft.pending_read = Some(Arc::new(Mutex::new(Some(Err(
             AppError::OperationCancelled,
@@ -579,7 +582,10 @@ mod tests {
         assert!(draft.pending_read.is_none());
         assert_eq!(draft.tokenizer, Tokenizer::Custom);
         assert_eq!(draft.custom_script, script);
-        assert_eq!(draft.preview.as_deref().expect("preview"), ["two words"]);
+        assert_eq!(
+            draft.preview.as_ref().expect("preview").tokens,
+            ["two words"]
+        );
         assert!(!draft.can_import());
         assert!(app.error_message.is_none());
     }

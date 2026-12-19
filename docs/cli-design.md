@@ -116,7 +116,11 @@ A fresh project takes its name from the sentence filename stem, falling back to 
 
 The standalone `tokenize preview` command retains its optional `--tokenizer whitespace|character` (default `whitespace`) and mutually exclusive `--tokenizer-script FILE|-`.
 
-Formation types are `derivation`, `inflection`, and `nonmorphological`. A formation script defines `fn transform(word)` and returns a string. A tokenizer script defines `fn tokenize(line)` and returns only strings in an array. Scripts are loaded as file contents; the adapter passes data as function arguments without interpolating it into the script.
+Formation types are `derivation`, `inflection`, and `nonmorphological`. A formation script defines `fn transform(word)` and returns a string. The adapter passes data as function arguments without interpolating it into the script.
+
+A tokenizer defines `fn tokenize(line)` and returns an array of `[category, content]` pairs. Use integer `0` for a word and `1` for a separator. Content must be a string. A plain string array fails with `script_error`. To migrate a whitespace tokenizer, return `line.split().map(|word| [0, word])`.
+
+For example, `[[0, "sj."], [0, "lela"], [1, "."]]` displays as `sj. lela.`. Lookup uses `sj.` and `lela`. The `tokens` array in `tokenize preview` contains those two words and `separators` is `{"1": "."}`. The keys identify the preceding word by its zero-based token index. Leading punctuation appears in `leading_separator`. Separators have no token index or gloss of their own. See [the Ginger script](../sample/ginger.rhai) for a working example.
 
 `rule preview --script-file` and `tokenize preview` can run without a project. `rule preview` with a stored-rule selector requires one. `tokenize preview` accepts exactly one line, rejecting embedded newline characters; it does not claim to preview the complete document-import pipeline.
 

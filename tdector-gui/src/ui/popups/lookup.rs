@@ -74,7 +74,7 @@ impl DecryptionApp {
                 .show(ui, |ui| {
                     if let Some(action) = crate::ui::render_clickable_tokens(
                         ui,
-                        &segment.tokens,
+                        segment,
                         self.session.project(),
                         highlight,
                         self.custom_font_name.is_some(),

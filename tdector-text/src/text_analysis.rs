@@ -46,8 +46,9 @@ impl TextProcessor {
         if line.trim().is_empty() {
             return Ok(None);
         }
-        let tokens: Vec<_> = rule
-            .tokenize(line)?
+        let parts = rule.tokenize(line)?;
+        let tokens: Vec<_> = parts
+            .tokens
             .into_iter()
             .map(|original| Token {
                 original,
@@ -56,6 +57,8 @@ impl TextProcessor {
             .collect();
         Ok((!tokens.is_empty()).then_some(Segment {
             tokens,
+            leading_separator: parts.leading_separator,
+            separators: parts.separators,
             ..Segment::default()
         }))
     }

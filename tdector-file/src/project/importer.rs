@@ -162,8 +162,18 @@ pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult
             };
             tokens.push(token);
         }
+        if let Some((&position, _)) = sentence.separators.last_key_value()
+            && position >= tokens.len()
+        {
+            return Err(AppError::InvalidProjectFormat(format!(
+                "Separator index {position} is out of range for a row with {} words",
+                tokens.len()
+            )));
+        }
         let segment = Segment {
             tokens,
+            leading_separator: sentence.leading_separator,
+            separators: sentence.separators,
             translation: sentence.meaning,
             comment: sentence.comment,
         };

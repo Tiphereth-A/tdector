@@ -26,7 +26,7 @@ pub fn generate_typst_content(project: &Project) -> String {
     for segment in &project.segments {
         content.push_str("#block(inset: 10pt, stroke: none)[\n  ");
 
-        for token in &segment.tokens {
+        for (index, token) in segment.tokens.iter().enumerate() {
             // Match the GUI's annotation: derived tokens inherit their base gloss
             // and show each formation description in chain order.
             let base_word = token.base_word.as_ref().unwrap_or(&token.original);
@@ -46,10 +46,13 @@ pub fn generate_typst_content(project: &Project) -> String {
             } else {
                 escape_typst(&format!("{} ({})", gloss_text, formations.join("; ")))
             };
-            let original = escape_typst(&token.original);
+            let (prefix, word, suffix) = segment.word_parts(index);
+            let prefix = escape_typst(prefix);
+            let original = escape_typst(word);
+            let suffix = escape_typst(suffix);
 
             content.push_str(&format!(
-                r#"#box(stack(dir: ttb, align(center, text(size: 8pt)[{gloss}]), v(0.5em), align(center)[{original}])) #h(5pt) "#
+                r#"#box(stack(dir: ttb, align(center, text(size: 8pt)[{gloss}]), v(0.5em), align(center)[{prefix}{original}{suffix}])) #h(5pt) "#
             ));
         }
         content.push_str("\n\n");

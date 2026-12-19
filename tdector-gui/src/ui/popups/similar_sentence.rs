@@ -104,7 +104,7 @@ impl DecryptionApp {
                             .show(ui, |ui| {
                                 if let Some(action) = ui::render_clickable_tokens(
                                     ui,
-                                    &seg.tokens,
+                                    seg,
                                     self.session.project(),
                                     None,
                                     self.custom_font_name.is_some(),

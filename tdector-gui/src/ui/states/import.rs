@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use tdector_app::Session;
-use tdector_eval::TokenizationRule;
+use tdector_eval::{TokenizationRule, TokenizedLine};
 
 use super::state::AsyncFileResult;
 
@@ -76,7 +76,7 @@ pub(crate) struct ImportDialog {
     pub custom_script: String,
     pub selected: Option<(Source, usize)>,
     pub test_text: String,
-    pub preview: tdector_app::Result<Vec<String>>,
+    pub preview: tdector_app::Result<TokenizedLine>,
 }
 
 impl ImportDialog {
@@ -94,7 +94,7 @@ impl ImportDialog {
                 .to_owned(),
             selected: None,
             test_text: String::new(),
-            preview: Ok(Vec::new()),
+            preview: Ok(TokenizedLine::default()),
         }
     }
 
@@ -136,7 +136,7 @@ impl ImportDialog {
         } else {
             self.selected = None;
             self.test_text.clear();
-            self.preview = Ok(Vec::new());
+            self.preview = Ok(TokenizedLine::default());
         }
     }
 

@@ -23,17 +23,40 @@ fn tokenizer_validation_checks_the_entry_point_without_executing_it() {
 }
 
 #[test]
-fn tokenization_rejects_non_string_results_instead_of_dropping_them() {
-    let rule = TokenizationRule {
-        description: "Invalid token output".into(),
-        command: "fn tokenize(line) { [line, 42] }".into(),
-        cached_ast: default_cached_ast(),
+fn tokenization_requires_word_or_separator_pairs() {
+    for invalid in [
+        "line",
+        "[1]",
+        "[0, line, 1]",
+        "[2, line]",
+        "[\"0\", line]",
+        "[1, 42]",
+    ] {
+        let rule = TokenizationRule {
+            command: format!("fn tokenize(line) {{ [[0, line], {invalid}] }}"),
+            ..TokenizationRule::default_whitespace()
+        };
+        let error = rule.tokenize("word").expect_err("invalid pair");
+        assert!(matches!(error, AppError::ScriptExecutionError(_)));
+        assert!(error.to_string().contains("index 1"));
+    }
+    let legacy = TokenizationRule {
+        command: "fn tokenize(line) { line.split() }".into(),
+        ..TokenizationRule::default_whitespace()
     };
-    let error = rule
-        .tokenize("word")
-        .expect_err("every token must be a string");
-    assert!(matches!(error, AppError::ScriptExecutionError(_)));
-    assert!(error.to_string().contains("index 1"));
+    assert!(legacy.tokenize("plain strings").is_err());
+}
+
+#[test]
+fn separators_surround_words_without_becoming_words() {
+    let rule = TokenizationRule {
+        command: r#"fn tokenize(line) { [[1, "«"], [0, line], [1, "."], [1, "»"]] }"#.into(),
+        ..TokenizationRule::default_whitespace()
+    };
+    let line = rule.tokenize("lela").expect("pairs");
+    assert_eq!(line.tokens, ["lela"]);
+    assert_eq!(line.leading_separator, "«");
+    assert_eq!(line.separators[&0], ".»");
 }
 
 #[cfg(not(target_arch = "wasm32"))]

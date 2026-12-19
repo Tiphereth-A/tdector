@@ -1,30 +1,38 @@
 // The Ginger dictionary separates the keyword and definition with a tab.
-// Ordinary sentences use whitespace alone.
 fn tokenize(line) {
-    let words = line.split();
-    if !line.contains("\t") {
-        return words;
-    }
-
+    let dictionary = line.contains("\t");
     let tokens = [];
-    for (word, index) in words {
+    for (word, index) in line.split() {
         // Preserve the keyword and part-of-speech abbreviation (e.g. "k.").
-        if index < 2 {
-            tokens.push(word);
+        if dictionary && index < 2 {
+            tokens.push([0, word]);
             continue;
         }
-        let stem = if word.ends_with(".") { word[0..word.len()-1] } else { word };
+        let final_dot = word.ends_with(".");
+        let stem = if final_dot { word[0..word.len()-1] } else { word };
 
-        // Match the annotated project's word boundaries for these joined forms.
-        tokens += switch stem {
-            "jel" => ["je", "l"],
-            "jef" => ["je", "f"],
-            "jeqr" => ["je", "qr"],
-            "jehuzu" => ["je", "huzu"],
-            "sjeep" => ["sje", "ep"],
-            "ppjefam" => ["ppje", "fam"],
-            _ => [stem],
-        };
+        if stem != "" {
+            let parts = if dictionary { split_joined(stem) } else { [stem] };
+            for part in parts {
+                tokens.push([0, part]);
+            }
+        }
+        if final_dot {
+            tokens.push([1, "."]);
+        }
     }
     tokens
+}
+
+// Match the annotated dictionary's word boundaries for these joined forms.
+fn split_joined(word) {
+    switch word {
+        "jel" => ["je", "l"],
+        "jef" => ["je", "f"],
+        "jeqr" => ["je", "qr"],
+        "jehuzu" => ["je", "huzu"],
+        "sjeep" => ["sje", "ep"],
+        "ppjefam" => ["ppje", "fam"],
+        _ => [word],
+    }
 }

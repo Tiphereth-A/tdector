@@ -648,7 +648,10 @@ impl Session {
         Ok(rule.apply(word)?)
     }
 
-    pub fn preview_tokenization(rule: &TokenizationRule, text: &str) -> Result<Vec<String>> {
+    pub fn preview_tokenization(
+        rule: &TokenizationRule,
+        text: &str,
+    ) -> Result<tdector_eval::TokenizedLine> {
         Ok(rule.tokenize(text)?)
     }
 

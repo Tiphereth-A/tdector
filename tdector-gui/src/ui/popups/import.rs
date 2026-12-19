@@ -206,10 +206,10 @@ impl ImportDialog {
                             Err(error) => {
                                 ui.colored_label(ui.visuals().error_fg_color, error.to_string());
                             }
-                            Ok(tokens) if tokens.is_empty() => {
+                            Ok(line) if line.tokens.is_empty() => {
                                 ui.weak("No tokens");
                             }
-                            Ok(tokens) => show_tokens(ui, tokens),
+                            Ok(line) => show_tokens(ui, line),
                         });
                 });
             });
@@ -223,7 +223,10 @@ impl ImportDialog {
             "Script (Rhai)"
         } else {
             "Script (read-only)"
-        });
+        })
+        .on_hover_text(
+            r#"Return [0, word] or [1, separator] pairs, e.g. [[0, "lela"], [1, "."]]."#,
+        );
         pane(ui, |ui| {
             let scroll = if custom {
                 ScrollArea::vertical()
@@ -274,7 +277,7 @@ fn pane<R>(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .inner
 }
 
-fn show_tokens(ui: &mut egui::Ui, tokens: &[String]) {
+fn show_tokens(ui: &mut egui::Ui, line: &tdector_eval::TokenizedLine) {
     let colors = if ui.visuals().dark_mode {
         [Color32::from_rgb(27, 68, 99), Color32::from_rgb(26, 81, 68)]
     } else {
@@ -287,7 +290,7 @@ fn show_tokens(ui: &mut egui::Ui, tokens: &[String]) {
     let has_separator = ui.fonts_mut(|fonts| fonts.has_glyph(&font, '\u{2423}'));
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(2.0, 5.0);
-        for (i, token) in tokens.iter().enumerate() {
+        for (i, token) in line.tokens.iter().enumerate() {
             if i > 0 {
                 if has_separator {
                     ui.label(RichText::new("\u{2423}").font(font.clone()));
@@ -303,12 +306,24 @@ fn show_tokens(ui: &mut egui::Ui, tokens: &[String]) {
                     ));
                 }
             }
-            ui.label(
-                RichText::new(token)
-                    .font(font.clone())
-                    .color(ui.visuals().strong_text_color())
-                    .background_color(colors[i % colors.len()]),
+            let plain = egui::TextFormat::simple(font.clone(), ui.visuals().text_color());
+            let mut label = egui::text::LayoutJob::default();
+            if i == 0 && !line.leading_separator.is_empty() {
+                label.append(&line.leading_separator, 0.0, plain.clone());
+            }
+            label.append(
+                token,
+                0.0,
+                egui::TextFormat {
+                    background: colors[i % colors.len()],
+                    color: ui.visuals().strong_text_color(),
+                    ..plain.clone()
+                },
             );
+            if let Some(suffix) = line.separators.get(&i) {
+                label.append(suffix, 0.0, plain);
+            }
+            ui.label(label);
         }
     });
 }
