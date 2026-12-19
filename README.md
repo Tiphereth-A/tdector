@@ -50,39 +50,6 @@ A tool for assisted text decryption and translation, with desktop, browser, head
 - **Command-Line Interface**: Query, edit, validate, batch, and export projects from scripts, with versioned JSON reports and atomic file saves.
 - **MCP Server**: Connect an MCP host to one project for bounded queries, revision-checked annotation batches, previews, and explicit saves; read-only by default.
 
-## Architecture
-
-The GUI, CLI, and MCP server are adapters over `tdector-app`. The application crate owns project edits, validation, query caches, prepared transactions, and save revisions; it has no GUI, protocol-runtime, or native persistence dependencies. Its `api` module provides shared request/response types and rule selection. The CLI and MCP server share native file persistence through `tdector-io`.
-
-```rust
-use tdector_app::{Command, Session};
-use tdector_eval::TokenizationRule;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut session = Session::default();
-    session.import_text("cat dog", "Example", &TokenizationRule::default_whitespace())?;
-    session.execute(Command::SetTranslation {
-        segment: 0,
-        translation: "a cat and a dog".into(),
-    })?;
-
-    let snapshot = session.save_snapshot()?;
-    std::fs::write("project.json", &snapshot.bytes)?;
-    session.acknowledge_saved(snapshot.token);
-    Ok(())
-}
-```
-
-See [the architecture guide](docs/architecture.md) for crate boundaries, editing semantics, save acknowledgments, and adapter guidance.
-
-See [MCP setup and usage](docs/mcp.md) to connect a host, and the [MCP server design](docs/mcp-design.md) for protocol and persistence guarantees.
-
-Run the native adapters and shared API tests without building the GUI:
-
-```bash
-cargo test --locked -p tdector-cli -p tdector-io -p tdector-mcp -p tdector-app -p tdector-core -p tdector-eval -p tdector-file -p tdector-text
-```
-
 ## Usage
 
 ### Building and Using the CLI
