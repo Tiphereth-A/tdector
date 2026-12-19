@@ -48,7 +48,7 @@ tdector -p ginger-new.json lookup ji --kind usage --all --json
 
 The script splits text on whitespace and marks sentence-final periods as separators. In the tab-separated dictionary it keeps the part-of-speech abbreviation intact and splits six joined forms. In `ehu k. ehut ji.`, the abbreviation is `[0, "k."]` and the last two items are `[0, "ji"]` and `[1, "."]`. The final period belongs to the row. Both `ji.` and `ji` share one vocabulary entry.
 
-In the `aappaa` entry, the periods after `lela`, `asj` and `hji` are saved as `"separators": {"3": ".", "6": ".", "15": "."}`. Token indices start at zero with the dictionary keyword.
+In the `aappaa` entry, the periods after `lela`, `asj` and `hji` are saved as `"separators": {"3": ". ", "6": ". ", "15": "."}`. The first two separators include the space before the next sentence. Token indices start at zero with the dictionary keyword.
 
 The imported text matches all 13 sentences and 1,281 dictionary meanings in [ginger.json](ginger.json), including the two headword matches and 317 usage matches for `ji`. Open the JSON for the annotations and formation rules.
 

@@ -59,7 +59,7 @@ Edits stay in memory until `project_save`. Exiting the process, closing its inpu
 
 Page results contain `items`, `offset`, `limit`, and `total`. The page size defaults to 50, or the configured maximum if it is smaller. No returned text or tokens are silently truncated to fit a byte budget.
 
-Row `text` includes punctuation. In `segment_get`, `tokens` contains the words you can annotate. The optional `separators` map associates punctuation with the zero-based index of the preceding word. The optional `leading_separator` holds punctuation before the first word.
+Row `text` includes punctuation. In `segment_get`, `tokens` contains the words you can annotate. The optional `separators` map gives the exact text after each zero-based word index, including any spaces. An empty string joins words directly. A missing key defaults to one space between words. The optional `leading_separator` holds punctuation before the first word.
 
 Segment filtering searches each token's text and the translation. It excludes glosses, comments, and phrases spanning separate tokens. Word lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords and returns one row per meaning. In projects without a dictionary, `headword` matches the first token of each sentence.
 

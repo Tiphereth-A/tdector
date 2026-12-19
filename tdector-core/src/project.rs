@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::str::FromStr;
@@ -7,7 +7,7 @@ use std::str::FromStr;
 pub use tdector_eval::FormationRule;
 
 /// Represents a single token (word or character) within a segment. Tokens track their original form and can reference word formation rules for derived words.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Token {
     /// The actual text representation of the token as it appears in the source
     pub original: String,
@@ -31,7 +31,8 @@ pub struct Segment {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub leading_separator: String,
 
-    /// Punctuation following each zero-based token index.
+    /// Complete boundaries following zero-based word indices. An absent
+    /// boundary defaults to one space between words, an empty one joins them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub separators: BTreeMap<usize, String>,
 
@@ -56,13 +57,12 @@ impl Segment {
     }
 
     pub fn display_text(&self) -> String {
-        let mut text = String::new();
-        for index in 0..self.tokens.len() {
-            let (prefix, word, suffix) = self.word_parts(index);
-            text.push_str(prefix);
-            text.push_str(word);
-            text.push_str(suffix);
-            if index + 1 < self.tokens.len() && !suffix.ends_with(char::is_whitespace) {
+        let mut text = self.leading_separator.clone();
+        for (index, token) in self.tokens.iter().enumerate() {
+            text.push_str(&token.original);
+            if let Some(separator) = self.separators.get(&index) {
+                text.push_str(separator);
+            } else if index + 1 < self.tokens.len() {
                 text.push(' ');
             }
         }
@@ -96,9 +96,9 @@ pub struct Project {
     /// Comments for derived/formatted words created by applying formation rules
     pub formatted_word_comments: HashMap<String, String>,
 
-    /// A derivation for each commented surface no longer used by any row.
-    /// These supply vocabulary entries on save without changing plain tokens.
-    pub retained_formatted_words: BTreeMap<String, Token>,
+    /// Distinct unreferenced derivations for each commented spelling. The
+    /// spelling is shared, but different roots or rule chains stay distinct.
+    pub retained_formatted_words: BTreeMap<String, BTreeSet<Token>>,
 
     /// All text segments in the project
     pub segments: Vec<Segment>,
@@ -151,7 +151,24 @@ impl Project {
         self.segments
             .iter()
             .flat_map(|segment| &segment.tokens)
-            .chain(self.retained_formatted_words.values())
+            .chain(self.retained_formatted_words.values().flatten())
+    }
+
+    pub fn retained_formations(&self, word: &str) -> impl Iterator<Item = &Token> {
+        self.retained_formatted_words
+            .get(word)
+            .into_iter()
+            .flatten()
+    }
+
+    /// An active occurrence supersedes only its own retained chain.
+    pub fn mark_formation_active(&mut self, token: &Token) {
+        if let Some(candidates) = self.retained_formatted_words.get_mut(&token.original) {
+            candidates.remove(token);
+            if candidates.is_empty() {
+                self.retained_formatted_words.remove(&token.original);
+            }
+        }
     }
 
     pub fn sentence_count(&self) -> usize {

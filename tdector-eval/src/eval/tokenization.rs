@@ -7,7 +7,8 @@ use super::engine::{check_execution, compile_error, execution_error, with_engine
 use super::formation::default_cached_ast;
 use crate::{AppError, AppResult};
 
-/// Separators follow the word at their zero-based index. A dictionary keyword is word zero.
+/// Separators supply the full text following a zero-based word index, including
+/// any spaces. A dictionary keyword is word zero.
 #[derive(Debug, Clone, Default)]
 pub struct TokenizedLine {
     pub tokens: Vec<String>,

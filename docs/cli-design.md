@@ -120,6 +120,8 @@ Formation types are `derivation`, `inflection`, and `nonmorphological`. A format
 
 A tokenizer defines `fn tokenize(line)` and returns an array of `[category, content]` pairs. Use integer `0` for a word and `1` for a separator. Content must be a string. A plain string array fails with `script_error`. To migrate a whitespace tokenizer, return `line.split().map(|word| [0, word])`.
 
+Consecutive words have one space between them by default. An explicit separator supplies the entire boundary. For example, `[[0, "12"], [1, ":"], [0, "30"]]` displays as `12:30`. Use `[1, ". "]` for a period followed by a space, or `[1, ""]` to join two words directly.
+
 For example, `[[0, "sj."], [0, "lela"], [1, "."]]` displays as `sj. lela.`. Lookup uses `sj.` and `lela`. The `tokens` array in `tokenize preview` contains those two words and `separators` is `{"1": "."}`. The keys identify the preceding word by its zero-based token index. Leading punctuation appears in `leading_separator`. Separators have no token index or gloss of their own. See [the Ginger script](../sample/ginger.rhai) for a working example.
 
 `rule preview --script-file` and `tokenize preview` can run without a project. `rule preview` with a stored-rule selector requires one. `tokenize preview` accepts exactly one line, rejecting embedded newline characters; it does not claim to preview the complete document-import pipeline.
@@ -130,7 +132,7 @@ For example, `[[0, "sj."], [0, "lela"], [1, "."]]` displays as `sj. lela.`. Look
 
 `formation apply --word cats --base cat --rule Plural` requires `cats` to already occur and requires the rule to transform `cat` to exactly `cats`. It updates formation metadata on all occurrences of that surface word. It does not append newly generated words. The base must be in the vocabulary or resolve through an unambiguous existing derived chain.
 
-After `--replace-text`, you can restore a chain such as `play → replay → replaying` with `formation apply --word replaying --base replay --rule Progressive --in-place` even if only `replaying` occurs in the new text. The app can recover `replay` from its own retained derivation or from the earlier steps saved with `replaying`. The intermediate word gains no references.
+After `--replace-text`, you can restore a chain such as `play → replay → replaying` with `formation apply --word replaying --base replay --rule Progressive --in-place` even if only `replaying` occurs in the new text. The app can recover `replay` from its own retained derivation or from the earlier steps saved with `replaying`. The intermediate word gains no references. If the saved candidates disagree on the root or rule sequence, the command reports an ambiguous base and leaves the project unchanged.
 
 `formation pop 1 --token 1` identifies a surface/base/chain combination. It removes the last step on every matching occurrence, recomputes their surface text, and preserves preceding steps. It does not delete a stored rule. The help and operation receipt must state this scope. Do not expose `--single-occurrence` without a shared application operation supporting it.
 

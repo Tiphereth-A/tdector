@@ -43,13 +43,17 @@ Token and rule indices remain zero-based. Project replacement or import can chan
 
 New projects start with empty vocabulary, word comments, and formation rules. Explicit text replacement (`--replace-text` or the New Project checkbox) retains those fields. The existing `import_text` and `import_texts` methods perform text replacement. Both modes replace the rows and tokenizer source. Blank input, no nonblank tokens, and script failures leave the current project, save binding, and GUI state intact.
 
-Replacement imports plain tokens. For a derived spelling with a comment and no remaining derived occurrences, the project retains one root and formation chain in `vocabulary.formatted`. When the base is absent from the vocabulary and active derivations, the app checks its retained entry and the target word's chain. For a matching final rule, the preceding steps must produce the requested base. Conflicting chains are rejected. Only actual row tokens contribute to lookups and similarity.
+Replacement imports plain tokens. For each commented spelling, the project preserves every distinct root and sequence of rule indices in `vocabulary.formatted`. Repeated occurrences of the same chain share one entry. All chains for the spelling share its comment. Loading or restoring one chain leaves the other candidates intact.
+
+When the base is absent from the vocabulary and active derivations, the app checks the retained chains for that spelling and the target word's chains. For a matching final rule, the preceding steps must produce the requested base. Multiple distinct candidates make the base ambiguous, regardless of row order. Only actual row tokens contribute to lookups and similarity.
 
 Version 3 project JSON stores dictionary entries under `dictionary` and the original Rhai source in the optional `tokenizer` string. Loading uses the saved word references without running the tokenizer. Version 1 files first migrate to the indexed vocabulary introduced in version 2. Version 2 files retain any dictionary entries and tokenizer source they already contain. Missing dictionaries default to an empty list, and a missing tokenizer stays absent. Migration runs in memory. Only a save or JSON export writes version 3.
 
 Rhai tokenizers return `[0, word]` and `[1, separator]` pairs. Only words become tokens. Lookup, similarity, formation rules and gloss editing use those words. The editor, lookup windows, row text and Typst export render separators alongside them.
 
 Each v3 sentence or dictionary item can store a `separators` map. Each key is the zero-based index of the word the separator follows. In dictionary items, index 0 refers to the group's keyword and index 1 to the first word in the definition. Leading punctuation goes in `leading_separator`. Adjacent separators are concatenated in order. Both fields are omitted when empty.
+
+Row text uses each explicit separator verbatim, including its whitespace. An empty string joins the words. A missing key adds one space between consecutive words and nothing after the last word.
 
 ## Saving and platform I/O
 

@@ -345,10 +345,14 @@ fn both_samples_are_readable_with_baseline_and_current_protocols() {
                 args["segment_index"] = json!(15);
                 let item = client.call("segment_get", args);
                 assert_eq!(item["data"]["segment_id"], "D3");
+                assert_eq!(
+                    item["data"]["text"],
+                    "aappaa sj. yra lela. yra ja asj. kat yra o gta z ja ahk je hji."
+                );
                 assert_eq!(item["data"]["tokens"][3]["text"], "lela");
                 assert_eq!(
                     item["data"]["separators"],
-                    json!({"3":".", "6":".", "15":"."})
+                    json!({"3":". ", "6":". ", "15":"."})
                 );
             }
             assert!(client.finish().0.success());

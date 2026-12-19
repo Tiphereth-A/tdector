@@ -128,7 +128,7 @@ fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
     };
     let sentence = tokenizer.tokenize("lela. lela").expect("ordinary sentence");
     assert_eq!(sentence.tokens, ["lela", "lela"]);
-    assert_eq!(sentence.separators, [(0, ".".into())].into());
+    assert_eq!(sentence.separators, [(0, ". ".into())].into());
     let mut imported = Session::default();
     imported
         .import_texts(
@@ -164,9 +164,9 @@ fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
         "aappaa sj. yra lela. yra ja asj. kat yra o gta z ja ahk je hji."
     );
     assert_eq!(aappaa.tokens[1].original, "sj.");
-    for (index, word) in [(3, "lela"), (6, "asj"), (15, "hji")] {
+    for (index, word, boundary) in [(3, "lela", ". "), (6, "asj", ". "), (15, "hji", ".")] {
         assert_eq!(aappaa.tokens[index].original, word);
-        assert_eq!(aappaa.separators[&index], ".");
+        assert_eq!(aappaa.separators[&index], boundary);
     }
     for (index, (left, right)) in actual.iter().zip(expected).enumerate() {
         assert_eq!(left.separators, right.separators, "row {index}");
@@ -181,14 +181,47 @@ fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
 }
 
 #[test]
+fn explicit_separators_supply_the_entire_boundary_between_words() {
+    let rule = TokenizationRule {
+        command: r#"fn tokenize(line) {
+            [
+                [0, "12"], [1, ":"], [0, "30"],
+                [0, "a"], [1, "/"], [0, "b"],
+                [0, "well"], [1, "-"], [0, "being"],
+                [0, "end"], [1, "."], [1, " "], [0, "Next"],
+                [0, "東"], [1, ""], [0, "京"]
+            ]
+        }"#
+        .into(),
+        ..TokenizationRule::default_whitespace()
+    };
+    let line = "12:30 a/b well-being end. Next 東京";
+    let mut session = Session::default();
+    session
+        .import_texts(line, line, "Boundaries", &rule)
+        .expect("import");
+    let snapshot = session.save_snapshot().expect("save");
+    session
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload");
+    for row in &session.project().segments {
+        assert_eq!(row.display_text(), line);
+        assert_eq!(row.separators[&6], ". ");
+        assert_eq!(row.separators[&8], "");
+        assert_eq!(row.tokens.len(), 10);
+    }
+}
+
+#[test]
 fn separators_round_trip_on_rows_without_changing_word_identity() {
     let rule = TokenizationRule {
         command: r#"fn tokenize(line) {
             let items = [];
-            for word in line.split() {
+            let words = line.split();
+            for (word, index) in words {
                 if word == "lela." {
                     items.push([0, "lela"]);
-                    items.push([1, "."]);
+                    items.push([1, if index + 1 < words.len() { ". " } else { "." }]);
                 } else {
                     items.push([0, word]);
                 }
@@ -213,7 +246,7 @@ fn separators_round_trip_on_rows_without_changing_word_identity() {
     assert_eq!(json["version"], 3);
     assert_eq!(
         json["sentences"][0]["separators"],
-        serde_json::json!({"0": "."})
+        serde_json::json!({"0": ". "})
     );
     assert_eq!(json["sentences"][0]["words"], json["sentences"][1]["words"]);
     assert!(json["sentences"][1].get("separators").is_none());
@@ -939,6 +972,149 @@ fn replacement_can_use_a_retained_base_without_creating_an_occurrence() {
         session.project().segments[0].tokens[0].formation_rule_indices,
         [1, 2]
     );
+}
+
+#[test]
+fn replacement_preserves_ambiguous_bases_in_either_occurrence_order() {
+    fn assert_ambiguous(session: &mut Session) {
+        let before = session.save_snapshot().expect("snapshot");
+        let error = session
+            .execute(Command::ApplyFormationRule {
+                word: "stems".into(),
+                base_word: "stem".into(),
+                rule: 1,
+            })
+            .expect_err("neither root can be inferred");
+        assert!(matches!(error, Error::InvalidInput(_)));
+        assert_eq!(
+            error.to_string(),
+            "Base word 'stem' has ambiguous formation chains"
+        );
+        let after = session.save_snapshot().expect("unchanged snapshot");
+        assert_eq!(after.bytes, before.bytes);
+        assert_eq!(after.token, before.token);
+    }
+
+    for (first, second) in [(-1, -2), (-2, -1)] {
+        let project = serde_json::json!({
+            "version": 3,
+            "formation": [
+                {"description":"Middle","type":"inflection","command":r#"fn transform(word) { "stem" }"#},
+                {"description":"Plural","type":"inflection","command":r#"fn transform(word) { word + "s" }"#}
+            ],
+            "vocabulary": {
+                "original":[
+                    {"word":"one","meaning":"first definition"},
+                    {"word":"two","meaning":"second definition"},
+                    {"word":"stems","meaning":""}
+                ],
+                "formatted":[
+                    {"word":[0,0],"comment":"shared"},
+                    {"word":[1,0],"comment":"shared"}
+                ]
+            },
+            "sentences":[{"words":[first, second, first, 2],"meaning":""}],
+            "dictionary":[]
+        });
+        let mut session = Session::default();
+        session.load_json(&project.to_string()).expect("load");
+        assert_ambiguous(&mut session);
+        for (sentences, dictionary) in [("", "stems"), ("stems", "")] {
+            session
+                .import_texts(
+                    sentences,
+                    dictionary,
+                    "Replacement",
+                    &TokenizationRule::default_whitespace(),
+                )
+                .expect("replace text");
+            assert_ambiguous(&mut session);
+            let snapshot = session.save_snapshot().expect("save");
+            let saved: serde_json::Value = serde_json::from_slice(&snapshot.bytes).expect("JSON");
+            // The second root follows "stems" in the sorted vocabulary.
+            assert_eq!(
+                saved["vocabulary"]["formatted"],
+                serde_json::json!([
+                    {"word":[0,0],"comment":"shared"},
+                    {"word":[2,0],"comment":"shared"}
+                ])
+            );
+            session
+                .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+                .expect("reload");
+            assert_ambiguous(&mut session);
+            assert_eq!(
+                session.save_snapshot().expect("save again").bytes,
+                snapshot.bytes
+            );
+            assert!(
+                !session
+                    .lookup_maps()
+                    .1
+                    .expect("usages")
+                    .contains_key("stem")
+            );
+        }
+    }
+}
+
+#[test]
+fn distinct_rule_sequences_survive_when_only_one_chain_is_active() {
+    let project = serde_json::json!({
+        "version": 3,
+        "formation": [
+            {"description":"A","type":"inflection","command":r#"fn transform(word) { "stem" }"#},
+            {"description":"B","type":"inflection","command":r#"fn transform(word) { "stem" }"#},
+            {"description":"Plural","type":"inflection","command":r#"fn transform(word) { word + "s" }"#}
+        ],
+        "vocabulary": {
+            "original":[{"word":"one","meaning":""}],
+            "formatted":[{"word":[0,0,2],"comment":"shared"},{"word":[0,1,2]}]
+        },
+        "sentences":[{"words":[-1],"meaning":""}],
+        "dictionary":[]
+    });
+    let mut session = Session::default();
+    session.load_json(&project.to_string()).expect("load");
+    assert_eq!(session.project().retained_formations("stems").count(), 1);
+    session
+        .import_text(
+            "stem stems",
+            "Replacement",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("replace");
+    assert_eq!(session.project().retained_formations("stems").count(), 2);
+    let error = session
+        .execute(Command::ApplyFormationRule {
+            word: "stems".into(),
+            base_word: "stem".into(),
+            rule: 2,
+        })
+        .expect_err("two saved prefixes give different chains for the same root");
+    assert!(error.to_string().contains("ambiguous formation chains"));
+
+    // Explicitly restore A. B must survive both this edit and the next load.
+    apply(&mut session, "stem", "one", 0);
+    apply(&mut session, "stems", "stem", 2);
+    let snapshot = session.save_snapshot().expect("save");
+    session
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload");
+    let retained = session
+        .project()
+        .retained_formations("stems")
+        .collect::<Vec<_>>();
+    assert_eq!(retained.len(), 1);
+    assert_eq!(retained[0].formation_rule_indices, [1, 2]);
+    assert_eq!(session.token_comment(0, 1).expect("comment").1, "shared");
+    session
+        .execute(Command::RemoveFormationRule {
+            segment: 0,
+            token: 1,
+        })
+        .expect("pop A's last step");
+    assert_eq!(session.project().formatted_word_comments["stems"], "shared");
 }
 
 #[test]
