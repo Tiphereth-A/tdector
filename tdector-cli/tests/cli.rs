@@ -420,7 +420,7 @@ fn new_project_names_and_empty_tokenizer_lines_follow_the_contract() {
     fs::write(&source, "\ncat\nskip\n犬\n").expect("source");
     fs::write(
         &tokenizer,
-        "fn tokenize(line) { if line == \"skip\" { [] } else { [line] } }",
+        "fn tokenize(line) { if line == \"skip\" { [] } else { [[0, line]] } }",
     )
     .expect("tokenizer");
     let output = run(
@@ -771,7 +771,8 @@ fn new_preserves_all_input_files_even_with_overwrite() {
     let project = Project::new("old text");
     let sentences = project.write("sentences.txt", "cat runs");
     let dictionary = project.write("dictionary.txt", "cat animal");
-    let script = project.write("script.rhai", "fn tokenize(line) { line.split() }");
+    let source = "fn tokenize(line) { line.split().map(|w| [0, w]) }";
+    let script = project.write("script.rhai", source);
     for destination in [&sentences, &dictionary, &script] {
         let output = project.run(&[
             "new",
@@ -796,10 +797,7 @@ fn new_preserves_all_input_files_even_with_overwrite() {
             fs::read_to_string(&dictionary).expect("dictionary"),
             "cat animal"
         );
-        assert_eq!(
-            fs::read_to_string(&script).expect("script"),
-            "fn tokenize(line) { line.split() }"
-        );
+        assert_eq!(fs::read_to_string(&script).expect("script"), source);
     }
 }
 
@@ -1105,14 +1103,17 @@ fn script_diagnostics_stay_on_stderr_and_script_errors_are_typed() {
 }
 
 #[test]
-fn tokenizer_scripts_receive_literal_arguments_and_require_string_arrays() {
+fn tokenizer_scripts_receive_literal_arguments_and_require_category_pairs() {
     let project = Project::new("cat");
     envelope(
         &run(&["tokenize", "preview", "--line", "a\nb", "--json"], None),
         3,
     );
     let literal = "quote\" and \\ path 雪";
-    let script = project.write("tokenizer.rhai", "fn tokenize(line) { [line] }");
+    let script = project.write(
+        "tokenizer.rhai",
+        "fn tokenize(line) { [[0, line], [1, \".\"]] }",
+    );
     let output = run(
         &[
             "tokenize",
@@ -1125,8 +1126,10 @@ fn tokenizer_scripts_receive_literal_arguments_and_require_string_arrays() {
         ],
         None,
     );
-    assert_eq!(envelope(&output, 0)["data"]["tokens"], json!([literal]));
-    let invalid = project.write("invalid-tokenizer.rhai", "fn tokenize(line) { [line, 7] }");
+    let preview = envelope(&output, 0);
+    assert_eq!(preview["data"]["tokens"], json!([literal]));
+    assert_eq!(preview["data"]["separators"], json!({"0":"."}));
+    let invalid = project.write("invalid-tokenizer.rhai", "fn tokenize(line) { [line] }");
     let error = envelope(
         &run(
             &[
@@ -1455,7 +1458,7 @@ fn tokenizer_runtime_errors_report_the_input_and_physical_line() {
         r#"fn tokenize(line) {
             if line == "skip" { return []; }
             if line == "bad" { throw "bad token"; }
-            line.split()
+            line.split().map(|word| [0, word])
         }"#,
     );
     for (sentences, dictionary, location) in [
@@ -1504,8 +1507,11 @@ fn blank_or_fully_filtered_inputs_cannot_erase_a_project() {
     let empty = project.write("empty.txt", "");
     let broken = project.write("broken.rhai", "fn tokenize(line) {");
     let skip = project.write("skip.rhai", "fn tokenize(line) { [] }");
-    let missing_keyword = project.write("missing.rhai", r#"fn tokenize(line) { ["", line] }"#);
-    let blank_token = project.write("blank.rhai", r#"fn tokenize(line) { [""] }"#);
+    let missing_keyword = project.write(
+        "missing.rhai",
+        r#"fn tokenize(line) { [[0, ""], [0, line]] }"#,
+    );
+    let blank_token = project.write("blank.rhai", r#"fn tokenize(line) { [[0, ""]] }"#);
     for (inputs, tokenizer, exit, code) in [
         (
             vec![

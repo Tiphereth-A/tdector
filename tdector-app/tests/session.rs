@@ -22,7 +22,8 @@ fn tokenizer_source_round_trips_without_retokenizing_saved_rows() {
     );
 
     let custom = TokenizationRule {
-        command: "// separators\r\nfn tokenize(line) { line.split(\"|\") }\r\n".into(),
+        command: "// separators\r\nfn tokenize(line) { line.split(\"|\").map(|w| [0, w]) }\r\n"
+            .into(),
         ..TokenizationRule::default_whitespace()
     };
     session
@@ -125,6 +126,9 @@ fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
         command: include_str!("../../sample/ginger.rhai").into(),
         cached_ast: tdector_eval::default_cached_ast(),
     };
+    let sentence = tokenizer.tokenize("lela. lela").expect("ordinary sentence");
+    assert_eq!(sentence.tokens, ["lela", "lela"]);
+    assert_eq!(sentence.separators, [(0, ".".into())].into());
     let mut imported = Session::default();
     imported
         .import_texts(
@@ -139,13 +143,33 @@ fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
         .load_json(include_str!("../../sample/ginger.json"))
         .expect("load annotated Ginger");
     assert_eq!(
+        annotated
+            .project()
+            .tokenizer
+            .as_deref()
+            .expect("Ginger tokenizer")
+            .replace("\r\n", "\n"),
+        tokenizer.command.replace("\r\n", "\n")
+    );
+    assert_eq!(
         imported.project().dictionary_start,
         annotated.project().dictionary_start
     );
     let actual = &imported.project().segments;
     let expected = &annotated.project().segments;
     assert_eq!(actual.len(), expected.len());
+    let aappaa = &expected[annotated.project().sentence_count() + 2];
+    assert_eq!(
+        aappaa.display_text(),
+        "aappaa sj. yra lela. yra ja asj. kat yra o gta z ja ahk je hji."
+    );
+    assert_eq!(aappaa.tokens[1].original, "sj.");
+    for (index, word) in [(3, "lela"), (6, "asj"), (15, "hji")] {
+        assert_eq!(aappaa.tokens[index].original, word);
+        assert_eq!(aappaa.separators[&index], ".");
+    }
     for (index, (left, right)) in actual.iter().zip(expected).enumerate() {
+        assert_eq!(left.separators, right.separators, "row {index}");
         assert_eq!(
             left.tokens.iter().map(|t| &t.original).collect::<Vec<_>>(),
             right.tokens.iter().map(|t| &t.original).collect::<Vec<_>>(),
@@ -154,6 +178,70 @@ fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
         );
     }
     assert_eq!(imported.lookup_maps(), annotated.lookup_maps());
+}
+
+#[test]
+fn separators_round_trip_on_rows_without_changing_word_identity() {
+    let rule = TokenizationRule {
+        command: r#"fn tokenize(line) {
+            let items = [];
+            for word in line.split() {
+                if word == "lela." {
+                    items.push([0, "lela"]);
+                    items.push([1, "."]);
+                } else {
+                    items.push([0, word]);
+                }
+            }
+            items
+        }"#
+        .into(),
+        ..TokenizationRule::default_whitespace()
+    };
+    let mut session = Session::default();
+    session
+        .import_texts(
+            "lela. lela\nlela lela",
+            "key lela.\nkey lela",
+            "Pairs",
+            &rule,
+        )
+        .expect("import");
+    gloss(&mut session, "lela", "shared");
+    let snapshot = session.save_snapshot().expect("save");
+    let json: serde_json::Value = serde_json::from_slice(&snapshot.bytes).expect("project");
+    assert_eq!(json["version"], 3);
+    assert_eq!(
+        json["sentences"][0]["separators"],
+        serde_json::json!({"0": "."})
+    );
+    assert_eq!(json["sentences"][0]["words"], json["sentences"][1]["words"]);
+    assert!(json["sentences"][1].get("separators").is_none());
+    let items = &json["dictionary"][0]["items"];
+    assert_eq!(items[0]["separators"], serde_json::json!({"1": "."}));
+    assert_eq!(items[0]["words"], items[1]["words"]);
+    assert!(items[1].get("separators").is_none());
+
+    let mut restored = Session::default();
+    restored
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload");
+    let project = restored.project();
+    assert_eq!(project.vocabulary.len(), 2);
+    assert_eq!(project.vocabulary["lela"], "shared");
+    assert_eq!(project.segments[0].display_text(), "lela. lela");
+    assert_eq!(project.segments[1].display_text(), "lela lela");
+    assert_eq!(project.segments[2].display_text(), "key lela.");
+    assert_eq!(project.segments[3].display_text(), "key lela");
+    let usages = restored.lookup_maps().1.expect("usages");
+    assert_eq!(usages["lela"], [0, 1, 2, 3]);
+    assert!(!usages.contains_key("lela."));
+    assert!(!usages.contains_key("."));
+    assert!(restored.export_typst().contains("align(center)[lela.]"));
+    assert_eq!(
+        restored.save_snapshot().expect("save again").bytes,
+        snapshot.bytes
+    );
 }
 
 #[test]
@@ -297,10 +385,10 @@ fn invalid_dictionary_keywords_report_the_physical_line_and_keep_the_session() {
         command: r#"
             fn tokenize(line) {
                 if line == "skip" { return []; }
-                if line == "empty" { return [""]; }
-                if line == "spaces" { return ["  ", line]; }
-                if line == "missing" { return ["", line]; }
-                [line]
+                if line == "empty" { return [[0, ""]]; }
+                if line == "spaces" { return [[0, "  "], [0, line]]; }
+                if line == "missing" { return [[0, ""], [0, line]]; }
+                [[0, line]]
             }
         "#
         .into(),
@@ -463,7 +551,8 @@ fn failed_import_and_load_preserve_project_revision_dirty_and_lookups() {
     let revision = session.revision();
     let failing = TokenizationRule {
         description: "Fails on second line".into(),
-        command: r#"fn tokenize(line) { if line == "bad" { throw "bad input"; } [line] }"#.into(),
+        command: r#"fn tokenize(line) { if line == "bad" { throw "bad input"; } [[0, line]] }"#
+            .into(),
         cached_ast: tdector_eval::default_cached_ast(),
     };
     assert!(

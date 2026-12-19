@@ -87,11 +87,12 @@ def ginger(client):
     project = SAMPLE / "ginger.json"
     page = client.command("--project", project, "segment", "list",
                           "--filter", "k.", "--sort", "token-count", "--all")
-    position = next(i for i, item in enumerate(page["items"]) if item["text"] == "ehu k. ehut ji")
+    position = next(i for i, item in enumerate(page["items"]) if item["text"] == "ehu k. ehut ji.")
     target = page["items"][position]["segment_id"]
     usages = client.command("--project", project, "lookup", "subtetaf", "--all")["items"]
     usage = next(item for item in usages if item["text"].startswith("cjje "))
-    token = usage["text"].split().index("subtetaf")
+    row = client.command("--project", project, "segment", "show", usage["segment_id"])
+    token = next(t["token_index"] for t in row["tokens"] if t["text"] == "subtetaf")
     main = client.start("ginger", 1520, 1000)
     client.set(main, **{"theme": "dark", "filter": "k.", "sort": "length-asc",
                         "page-size": 10, "page": position // 10})

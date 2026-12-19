@@ -929,7 +929,7 @@ fn failed_dictionary_import_keeps_the_open_project_and_review_draft() {
     std::fs::write(&dictionary, "bad").expect("dictionary");
     std::fs::write(
         &script,
-        r#"fn tokenize(line) { if line == "bad" { throw "bad dictionary"; } [line] }"#,
+        r#"fn tokenize(line) { if line == "bad" { throw "bad dictionary"; } [[0, line]] }"#,
     )
     .expect("script");
     let handle = execute(
@@ -978,7 +978,7 @@ fn new_creates_dictionary_only_and_preserves_requested_review_through_confirmati
     let files = Files::new();
     let dictionary = files.path("meanings.txt");
     let script = files.path("split.rhai");
-    let source = "fn tokenize(line) { line.split(\"|\") }\n";
+    let source = "fn tokenize(line) { line.split(\"|\").map(|w| [0, w]) }\n";
     std::fs::write(&dictionary, "猫犬\n猫鳥").expect("dictionary");
     let (mut app, ctx, _) = app();
     let created = execute(
@@ -1133,7 +1133,7 @@ fn import_previews_both_builtins_and_preserves_the_custom_draft_until_cancel() {
     assert_eq!(get(&mut app, "preview"), json!([]));
     assert!(app.pending_import.as_ref().expect("draft").preview.is_err());
     assert!(app.error_message.is_none());
-    let script = "fn tokenize(line) { [line] }";
+    let script = "fn tokenize(line) { [[0, line]] }";
     set(&mut app, "script", script);
     set(&mut app, "tokenizer", "word-based");
     set(&mut app, "tokenizer", "custom-script");
@@ -1177,7 +1177,11 @@ fn import_custom_tokenizer_previews_and_applies_in_the_same_dialog() {
         &mut app,
         &ctx,
         "set",
-        json!({"handle":h,"control":"script","value":"fn tokenize(line) { line.split(\" \") }"}),
+        json!({"handle":h,"control":"script","value":r#"fn tokenize(line) {
+            let tokens = line.split().map(|w| [0, w]);
+            tokens.push([1, "."]);
+            tokens
+        }"#}),
     );
     execute(
         &mut app,
@@ -1192,6 +1196,12 @@ fn import_custom_tokenizer_previews_and_applies_in_the_same_dialog() {
         json!({"handle":h,"action":"test"}),
     );
     assert_eq!(tested["preview"], json!(["alpha", "beta"]));
+    assert_eq!(tested["separators"], json!({"1":"."}));
+    let inspection = execute(&mut app, &ctx, "inspect", json!({"handle":h}));
+    assert_eq!(
+        inspection["results"]["preview_separators"],
+        tested["separators"]
+    );
     assert!(!app.session.is_dirty());
     execute(
         &mut app,

@@ -121,7 +121,7 @@ Word-comment identity includes the full comment target: base-word and derived-wo
 | New Project | Set `replace-text` to `true` or `false` to control whether to keep vocabulary, word comments and formation rules. Set `tokenizer` to `word-based` (default), `character-based`, or `custom-script`. Only the custom script is editable. The `preview` updates as `script` or `test-text` changes. Invoke `apply` to import both inputs or `cancel` to discard them. |
 | Context menus, Error, Confirmation | Invoke the same available operations as the visible UI. |
 
-The `import-options` handle stays open across tokenizer changes. Its inspection results include nonblank sentence and dictionary line counts and any preview error. The `test` action returns the current tokens. The `word-based` and `character-based` actions still import immediately. The `custom-script` action selects that mode and returns the same handle.
+The `import-options` handle stays open across tokenizer changes. Its inspection results include nonblank sentence and dictionary line counts, `preview_separators`, `preview_leading_separator` and any preview error. The `test` action returns words in `preview` with separate `separators` and `leading_separator` fields. Keys in `separators` are zero-based word indices. The `word-based` and `character-based` actions still import immediately. The `custom-script` action selects that mode and returns the same handle.
 
 Unavailable actions return `action_disabled`; writes to derived or otherwise read-only values return `read_only_control`. Closing a dirty main window returns `closed: false` with a confirmation handle. Invoke the advertised confirmation/cancellation action on that handle; it is associated with the pending operation. A successful shutdown replies before terminating the host.
 
@@ -186,7 +186,7 @@ The Epigraph composition uses a 1280 by 960 logical client area; Ginger uses 152
 
 Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for `[7]`, references for the plural god at `8 --token 1`, its `Plural Noun` formation draft, and its chain.
 
-Ginger sets dark theme/filter `k.`/shortest length/page size 10, finds the page containing `ehu k. ehut ji`, and opens similarity for that item, pinned definition and references for `subteta`, token similarity, and the `subtetaf` chain in the `cjje` entry. The new rule has description `-a`, derivation type, an append-`a` script, test word `subtet`, and preview `subteta`. That draft remains open for the capture without invoking Create.
+Ginger sets dark theme/filter `k.`/shortest length/page size 10, finds the page containing `ehu k. ehut ji.`, and opens similarity for that item, pinned definition and references for `subteta`, token similarity, and the `subtetaf` chain in the `cjje` entry. The new rule has description `-a`, derivation type, an append-`a` script, test word `subtet`, and preview `subteta`. That draft remains open for the capture without invoking Create.
 
 The generator captures the app's rendered framebuffer, excluding native window decorations and other applications, and closes each session afterward. It replaces `sample/epigraph.png` and `sample/ginger.png` only after both captures succeed. A failed capture leaves the existing images in place. See the [sample instructions](../sample/README.md#regenerate-screenshots) for the build command.
 

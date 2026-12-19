@@ -315,13 +315,20 @@ impl DecryptionApp {
                     add(
                         "preview",
                         "array",
-                        json!(d.preview.as_deref().unwrap_or_default()),
+                        json!(
+                            d.preview
+                                .as_ref()
+                                .map(|line| line.tokens.as_slice())
+                                .unwrap_or_default()
+                        ),
                         "read-only",
                         Value::Null,
                     );
                     results = json!({
                         "sentence_count": d.sentences.count(),
                         "dictionary_item_count": d.dictionary.count(),
+                        "preview_leading_separator": d.preview.as_ref().ok().map(|line| &line.leading_separator),
+                        "preview_separators": d.preview.as_ref().ok().map(|line| &line.separators),
                         "preview_error": d.preview.as_ref().err().map(ToString::to_string),
                     });
                     actions.extend([
@@ -885,9 +892,13 @@ impl DecryptionApp {
                     }
                     "test" => {
                         d.refresh_preview();
-                        return Ok(
-                            json!({"handle":handle,"preview":d.preview.clone().map_err(app_error)?}),
-                        );
+                        let line = d.preview.as_ref().map_err(|e| app_error(e.clone()))?;
+                        return Ok(json!({
+                            "handle": handle,
+                            "preview": line.tokens,
+                            "leading_separator": line.leading_separator,
+                            "separators": line.separators,
+                        }));
                     }
                     // Keep the existing one-step tokenizer actions for automation.
                     "word-based" => d.tokenizer = Tokenizer::Words,

@@ -340,6 +340,17 @@ fn both_samples_are_readable_with_baseline_and_current_protocols() {
             let detail = client.call("segment_get", args);
             assert_eq!(detail["ok"], true, "{detail}");
             assert!(detail["data"]["tokens"].is_array());
+            if sample == "ginger" {
+                let mut args = identity(&info);
+                args["segment_index"] = json!(15);
+                let item = client.call("segment_get", args);
+                assert_eq!(item["data"]["segment_id"], "D3");
+                assert_eq!(item["data"]["tokens"][3]["text"], "lela");
+                assert_eq!(
+                    item["data"]["separators"],
+                    json!({"3":".", "6":".", "15":"."})
+                );
+            }
             assert!(client.finish().0.success());
         }
     }

@@ -52,6 +52,27 @@ fn dictionary_roundtrips_signed_references_and_notes() {
 }
 
 #[test]
+fn separator_indices_are_zero_based_and_include_the_dictionary_keyword() {
+    let mut value = project_json();
+    value["sentences"][0]["leading_separator"] = json!("(");
+    value["sentences"][0]["separators"] = json!({"0": ",", "1": ")"});
+    value["dictionary"] = json!([{"keyword":0,"items":[
+        {"words":[],"separators":{"0":"."},"meaning":"first","comment":""}
+    ]}]);
+    let project = load_project_from_json(value.clone()).expect("valid separator positions");
+    assert_eq!(project.segments[0].display_text(), "(cat, cats)");
+    assert_eq!(project.segments[1].display_text(), "cat.");
+    let saved = convert_to_saved_project(&project).expect("save");
+    assert_eq!(serde_json::to_value(saved).expect("JSON"), value);
+
+    let mut invalid = value.clone();
+    invalid["sentences"][0]["separators"] = json!({"2": "."});
+    assert!(load_project_from_json(invalid).is_err());
+    value["dictionary"][0]["items"][0]["separators"] = json!({"1": "."});
+    assert!(load_project_from_json(value).is_err());
+}
+
+#[test]
 fn dictionary_keywords_must_resolve_to_nonblank_words() {
     for keyword in [0, -1] {
         let mut value = project_json();

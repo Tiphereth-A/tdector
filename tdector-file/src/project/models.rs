@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub use tdector_core::project::{Project, Segment, Token};
 pub use tdector_eval::FormationRule;
@@ -46,6 +47,13 @@ pub struct SavedSentenceV2 {
     /// - Positive i64: index into vocabulary.original array
     /// - Negative i64: -(`formatted_word_index` + 1) for derived words
     pub words: Vec<i64>,
+
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leading_separator: String,
+
+    /// Optional v3 punctuation following each zero-based word index. Dictionary keywords are at zero.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub separators: BTreeMap<usize, String>,
 
     /// The target language translation for this segment
     pub meaning: String,

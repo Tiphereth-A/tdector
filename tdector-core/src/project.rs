@@ -27,6 +27,14 @@ pub struct Segment {
     /// Collection of tokens (words or characters) that make up this segment
     pub tokens: Vec<Token>,
 
+    /// Punctuation before the first word.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leading_separator: String,
+
+    /// Punctuation following each zero-based token index.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub separators: BTreeMap<usize, String>,
+
     /// The target language translation or interpretation of this segment
     pub translation: String,
 
@@ -36,6 +44,31 @@ pub struct Segment {
 }
 
 impl Segment {
+    /// Return the prefix, lexical word and suffix for one display column.
+    pub fn word_parts(&self, index: usize) -> (&str, &str, &str) {
+        let prefix = if index == 0 {
+            self.leading_separator.as_str()
+        } else {
+            ""
+        };
+        let suffix = self.separators.get(&index).map_or("", String::as_str);
+        (prefix, &self.tokens[index].original, suffix)
+    }
+
+    pub fn display_text(&self) -> String {
+        let mut text = String::new();
+        for index in 0..self.tokens.len() {
+            let (prefix, word, suffix) = self.word_parts(index);
+            text.push_str(prefix);
+            text.push_str(word);
+            text.push_str(suffix);
+            if index + 1 < self.tokens.len() && !suffix.ends_with(char::is_whitespace) {
+                text.push(' ');
+            }
+        }
+        text
+    }
+
     /// Dictionary rows need a nonblank first token. The definition may be empty.
     pub fn dictionary_keyword(&self) -> Option<&str> {
         self.tokens

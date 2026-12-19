@@ -1,18 +1,55 @@
 use serde::{Deserialize, Serialize};
 use std::cell::OnceCell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::engine::{check_execution, compile_error, execution_error, with_engine};
 use super::formation::default_cached_ast;
 use crate::{AppError, AppResult};
 
-/// A tokenization rule that splits text into tokens using a Rhai script. The script receives a line of text and returns an array of token strings.
+/// Separators follow the word at their zero-based index. A dictionary keyword is word zero.
+#[derive(Debug, Clone, Default)]
+pub struct TokenizedLine {
+    pub tokens: Vec<String>,
+    pub leading_separator: String,
+    pub separators: BTreeMap<usize, String>,
+}
+
+impl TokenizedLine {
+    fn from_pairs(items: rhai::Array) -> AppResult<Self> {
+        let mut line = Self::default();
+        for (index, item) in items.into_iter().enumerate() {
+            check_execution()?;
+            let invalid = || {
+                AppError::ScriptExecutionError(format!(
+                    "Invalid tokenizer item at index {index}. Expected [0, word] or [1, separator] with string content"
+                ))
+            };
+            let pair = item.try_cast::<rhai::Array>().ok_or_else(invalid)?;
+            let [category, content]: [_; 2] = pair.try_into().map_err(|_| invalid())?;
+            let content = content.into_string().map_err(|_| invalid())?;
+            match category.as_int() {
+                Ok(0) => line.tokens.push(content),
+                Ok(1) if line.tokens.is_empty() => line.leading_separator.push_str(&content),
+                Ok(1) => line
+                    .separators
+                    .entry(line.tokens.len() - 1)
+                    .or_default()
+                    .push_str(&content),
+                _ => return Err(invalid()),
+            }
+        }
+        Ok(line)
+    }
+}
+
+/// A Rhai tokenizer returns an array of `[category, content]` pairs.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TokenizationRule {
     /// Human-readable description of what this tokenization strategy does
     pub description: String,
 
-    /// Rhai script that implements the tokenization logic. Must define a `tokenize(line: String) -> Array` function that returns an array of strings.
+    /// Rhai source defining `tokenize(line)`. Category 0 is a word and 1 is a separator.
     pub command: String,
 
     /// Compiled once on validation or first use, then reused for every line.
@@ -41,7 +78,7 @@ impl TokenizationRule {
     }
 
     /// Tokenize a line using the compiled script, caching it on first use.
-    pub fn tokenize(&self, line: &str) -> AppResult<Vec<String>> {
+    pub fn tokenize(&self, line: &str) -> AppResult<TokenizedLine> {
         self.validate()?;
         let ast = self.cached_ast.get().ok_or_else(|| {
             AppError::ScriptExecutionError("Failed to cache Rhai AST".to_string())
@@ -56,18 +93,7 @@ impl TokenizationRule {
                 )
                 .map_err(|e| execution_error("Tokenize function error", &e))?;
 
-            let tokens: Vec<String> = result
-                .into_iter()
-                .enumerate()
-                .map(|(index, item)| {
-                    check_execution()?;
-                    item.into_string().map_err(|_| {
-                        AppError::ScriptExecutionError(format!(
-                            "Tokenize function returned a non-string token at index {index}"
-                        ))
-                    })
-                })
-                .collect::<AppResult<_>>()?;
+            let tokens = TokenizedLine::from_pairs(result)?;
 
             check_execution()?;
             Ok(tokens)
@@ -79,8 +105,7 @@ impl TokenizationRule {
             description: "Split by whitespace".to_string(),
             command: r#"
 fn tokenize(line) {
-    let tokens = line.split();
-    tokens
+    line.split().map(|word| [0, word])
 }
 "#
             .to_string(),
@@ -95,7 +120,7 @@ fn tokenize(line) {
 fn tokenize(line) {
     let tokens = [];
     for ch in line {
-        tokens.push(ch.to_string());
+        tokens.push([0, ch.to_string()]);
     }
     tokens
 }

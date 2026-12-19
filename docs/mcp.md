@@ -59,6 +59,8 @@ Edits stay in memory until `project_save`. Exiting the process, closing its inpu
 
 Page results contain `items`, `offset`, `limit`, and `total`. The page size defaults to 50, or the configured maximum if it is smaller. No returned text or tokens are silently truncated to fit a byte budget.
 
+Row `text` includes punctuation. In `segment_get`, `tokens` contains the words you can annotate. The optional `separators` map associates punctuation with the zero-based index of the preceding word. The optional `leading_separator` holds punctuation before the first word.
+
 Segment filtering searches each token's text and the translation. It excludes glosses, comments, and phrases spanning separate tokens. Word lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords and returns one row per meaning. In projects without a dictionary, `headword` matches the first token of each sentence.
 
 `set_gloss.word` is a vocabulary key. To change the base gloss displayed for a derived token, use its returned `base_word`. A comment without `token_index` belongs to the segment. A comment with `token_index` belongs to the shared word and affects its occurrences according to the existing ownership rules. `editable_comment` is the stored override; `display_comment` can be inherited. Clearing an override can reveal an inherited comment again.

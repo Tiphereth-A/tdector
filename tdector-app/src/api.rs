@@ -383,6 +383,10 @@ pub struct SegmentDetail {
     pub segment: SegmentRecord,
     pub comment: String,
     pub tokens: Vec<TokenRecord>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leading_separator: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub separators: BTreeMap<usize, String>,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -515,12 +519,7 @@ fn segment_record(session: &Session, segment_index: usize) -> Result<SegmentReco
     Ok(SegmentRecord {
         segment_index,
         segment_id: session.project().segment_id(segment_index).to_string(),
-        text: segment
-            .tokens
-            .iter()
-            .map(|token| token.original.as_str())
-            .collect::<Vec<_>>()
-            .join(" "),
+        text: segment.display_text(),
         translation: segment.translation.clone(),
         token_count: segment.tokens.len(),
     })
@@ -623,6 +622,8 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 segment: record,
                 comment: segment.comment.clone(),
                 tokens,
+                leading_separator: segment.leading_separator.clone(),
+                separators: segment.separators.clone(),
             }))
         }
         Query::VocabList { pagination } => {
@@ -1120,6 +1121,10 @@ pub struct PreviewResult {
 #[derive(Debug, Clone, Serialize)]
 pub struct TokenizeResult {
     pub tokens: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leading_separator: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub separators: BTreeMap<usize, String>,
 }
 
 pub fn preview_rule(
@@ -1156,7 +1161,10 @@ pub fn preview_tokenization(rule: &TokenizationRule, line: &str) -> Result<Token
             "Tokenizer preview accepts exactly one line".into(),
         ));
     }
+    let parts = Session::preview_tokenization(rule, line)?;
     Ok(TokenizeResult {
-        tokens: Session::preview_tokenization(rule, line)?,
+        tokens: parts.tokens,
+        leading_separator: parts.leading_separator,
+        separators: parts.separators,
     })
 }
