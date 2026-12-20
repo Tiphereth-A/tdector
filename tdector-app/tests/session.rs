@@ -129,15 +129,22 @@ fn ginger_import_matches_all_annotated_tokens_definitions_and_references() {
     let sentence = tokenizer.tokenize("lela. lela").expect("ordinary sentence");
     assert_eq!(sentence.tokens, ["lela", "lela"]);
     assert_eq!(sentence.separators, [(0, ". ".into())].into());
+    let dictionary = include_str!("../../sample/ginger-dict.txt");
     let mut imported = Session::default();
     imported
         .import_texts(
             include_str!("../../sample/ginger.txt"),
-            include_str!("../../sample/ginger-dict.txt"),
+            dictionary,
             "Ginger",
             &tokenizer,
         )
         .expect("import both Ginger text files");
+    let items = &imported.project().segments[imported.project().sentence_count()..];
+    assert_eq!(items.len(), dictionary.lines().count());
+    for (item, line) in items.iter().zip(dictionary.lines()) {
+        assert_eq!(item.tokens.len(), line.split_whitespace().count(), "{line}");
+        assert_eq!(item.display_text(), line.replace('\t', " "));
+    }
     let mut annotated = Session::default();
     annotated
         .load_json(include_str!("../../sample/ginger.json"))

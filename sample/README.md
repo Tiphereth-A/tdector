@@ -46,7 +46,7 @@ tdector -p ginger-new.json lookup ji --kind headword --all --json
 tdector -p ginger-new.json lookup ji --kind usage --all --json
 ```
 
-The script splits text on whitespace and marks sentence-final periods as separators. In the tab-separated dictionary it keeps the part-of-speech abbreviation intact and splits six joined forms. In `ehu k. ehut ji.`, the abbreviation is `[0, "k."]` and the last two items are `[0, "ji"]` and `[1, "."]`. The final period belongs to the row. Both `ji.` and `ji` share one vocabulary entry.
+The tokenizer follows the dictionary’s whitespace boundaries. In `ehu k. ehut ji.`, the part-of-speech abbreviation is `[0, "k."]` and the last two items are `[0, "ji"]` and `[1, "."]`. The final period belongs to the row. Both `ji.` and `ji` share one vocabulary entry.
 
 In the `aappaa` entry, the periods after `lela`, `asj` and `hji` are saved as `"separators": {"3": ". ", "6": ". ", "15": "."}`. The first two separators include the space before the next sentence. Token indices start at zero with the dictionary keyword.
 

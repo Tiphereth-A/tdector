@@ -1,11 +1,14 @@
 // The Ginger dictionary separates the keyword and definition with a tab.
 fn tokenize(line) {
-    let dictionary = line.contains("\t");
+    if !line.contains("\t") {
+        return tokenize_sentence(line);
+    }
+
     let tokens = [];
     let words = line.split();
     for (word, index) in words {
         // Preserve the keyword and part-of-speech abbreviation (e.g. "k.").
-        if dictionary && index < 2 {
+        if index < 2 {
             tokens.push([0, word]);
             continue;
         }
@@ -13,10 +16,7 @@ fn tokenize(line) {
         let stem = if final_dot { word[0..word.len()-1] } else { word };
 
         if stem != "" {
-            let parts = if dictionary { split_joined(stem) } else { [stem] };
-            for part in parts {
-                tokens.push([0, part]);
-            }
+            tokens.push([0, stem]);
         }
         if final_dot {
             let boundary = if index + 1 < words.len() { ". " } else { "." };
@@ -26,15 +26,25 @@ fn tokenize(line) {
     tokens
 }
 
-// Match the annotated dictionary's word boundaries for these joined forms.
-fn split_joined(word) {
-    switch word {
-        "jel" => ["je", "l"],
-        "jef" => ["je", "f"],
-        "jeqr" => ["je", "qr"],
-        "jehuzu" => ["je", "huzu"],
-        "sjeep" => ["sje", "ep"],
-        "ppjefam" => ["ppje", "fam"],
-        _ => [word],
+// Keep punctuation and its surrounding spaces together. A single space
+// between words is already implicit in the project format.
+fn tokenize_sentence(line) {
+    let tokens = [];
+    let category = 0;
+    let part = "";
+    for ch in line {
+        let next = if " .()@―".contains(ch) { 1 } else { 0 };
+        if next != category {
+            if part != "" && part != " " {
+                tokens.push([category, part]);
+            }
+            category = next;
+            part = "";
+        }
+        part += ch;
     }
+    if part != "" {
+        tokens.push([category, part]);
+    }
+    tokens
 }
