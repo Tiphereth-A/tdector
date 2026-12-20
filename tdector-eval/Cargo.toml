@@ -2,6 +2,7 @@
 name = "tdector-eval"
 version = "0.4.1"
 edition = "2024"
+license-file.workspace = true
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
