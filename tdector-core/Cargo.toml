@@ -2,6 +2,7 @@
 name = "tdector-core"
 version = "0.4.1"
 edition = "2024"
+license-file.workspace = true
 
 [dependencies]
 tdector-eval = { path = "../tdector-eval" }

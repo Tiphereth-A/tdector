@@ -2,6 +2,7 @@
 name = "tdector-app"
 version = "0.4.1"
 edition = "2024"
+license-file.workspace = true
 
 [features]
 schema = ["dep:schemars"]

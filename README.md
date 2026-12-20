@@ -219,3 +219,7 @@ trunk build --release
 ```
 
 The optimized WASM application will be in the `dist/` directory, ready for deployment to any static hosting service.
+
+## License
+
+tdector is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE).
