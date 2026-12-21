@@ -552,6 +552,74 @@ fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
 }
 
 #[test]
+fn menu_actions_open_the_selected_sentence_or_dictionary_item() {
+    let (mut app, ctx, _) = app();
+    let project = json!({
+        "version": 3,
+        "formation": [{
+            "description":"Plural", "type":"inflection",
+            "command":r#"fn transform(word) { word + "s" }"#
+        }],
+        "vocabulary": {
+            "original": [{"word":"cat","meaning":"feline"}, {"word":"dog","meaning":"canine"}],
+            "formatted": [{"word":[0,0]}, {"word":[1,0]}]
+        },
+        "sentences": [{"words":[0,-1],"meaning":""}],
+        "dictionary": [{"keyword":1,"items":[{"words":[-2],"meaning":""}]}]
+    });
+    app.session
+        .load_json(&project.to_string())
+        .expect("menu fixture");
+    app.reset_project_view(&ctx);
+    let revision = app.session.revision();
+    for (id, base, word) in [("S1", "cat", "cats"), ("D1", "dog", "dogs")] {
+        for action in [
+            "segment-comment",
+            "similar-segments",
+            "word-comment",
+            "word-formation",
+            "formation-chain",
+            "remove-formation-rule",
+        ] {
+            let row_action = matches!(action, "segment-comment" | "similar-segments");
+            let target = if row_action {
+                json!({"kind":"segment-menu", "segment_id":id})
+            } else {
+                json!({"kind":"word-menu", "segment_id":id, "token":1})
+            };
+            let menu = open(&mut app, &ctx, target);
+            let opened = execute(
+                &mut app,
+                &ctx,
+                "invoke",
+                json!({"handle":menu, "action":action}),
+            );
+            let handle = &opened["handle"];
+            let popup = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
+            assert_eq!(popup["kind"], action);
+            let target = &popup["target"];
+            if row_action || matches!(action, "formation-chain" | "remove-formation-rule") {
+                assert_eq!(target["segment_id"], id);
+            }
+            if !row_action {
+                assert_eq!(target["word"], word);
+            }
+            if action == "word-formation" {
+                let draft = execute(
+                    &mut app,
+                    &ctx,
+                    "get",
+                    json!({"handle":handle, "control":"base-word"}),
+                );
+                assert_eq!(draft["value"], base);
+            }
+            execute(&mut app, &ctx, "close", json!({"handle":handle}));
+        }
+    }
+    assert_eq!(app.session.revision(), revision);
+}
+
+#[test]
 fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
     let (mut app, ctx, main) = app();
     app.session

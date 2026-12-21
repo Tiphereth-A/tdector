@@ -78,7 +78,7 @@ pub enum Command {
         #[arg(long)]
         overwrite: bool,
     },
-    /// Apply a version-1 JSON command list and save only after every command succeeds
+    /// Apply a version-2 JSON command list and save only after every command succeeds
     Batch {
         file: PathBuf,
         #[command(flatten)]

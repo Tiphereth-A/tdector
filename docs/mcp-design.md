@@ -72,7 +72,7 @@ Except for `project_info`, every tool requires `session_id`. Read tools accept a
 
 Mark query/export tools with `readOnlyHint: true` and `openWorldHint: false`. Mark edit/save/reload as state-changing, with conservative destructive and idempotency hints. Hints describe behavior; startup policy and runtime validation enforce access. Tool descriptions must explain that `project_edit` does not save.
 
-Reuse the [existing query DTOs](../tdector-app/src/api.rs), but give each tool its specific output schema rather than the entire untagged `QueryResponse` union. Add optional `schemars` derives behind a `schema` feature for reusable API DTOs; keep `rmcp`, session envelopes, tool parameters, and transport errors in the MCP crate. Preserve existing CLI request and report schemas.
+Reuse the [existing query DTOs](../tdector-app/src/api.rs), but give each tool its specific output schema rather than the entire untagged `QueryResponse` union. Add optional `schemars` derives behind a `schema` feature for reusable API DTOs; keep `rmcp`, session envelopes, tool parameters, and transport errors in the MCP crate. Use the shared version 2 batch and result schemas. MCP protocol negotiation is independent of these application versions.
 
 Tool descriptions must preserve current semantics:
 
@@ -95,11 +95,11 @@ Each read returns data and metadata from one worker operation. Clients that need
 
 Require matching identity and revision for edits, previews, saves, and reloads. A conflict returns the current metadata without applying any operation. This prevents an index obtained before reload or another edit from silently targeting different content. Revision checks do not detect external file writers; persistence uses a separate byte baseline.
 
-Use a versioned envelope. For example, the following is the `structuredContent` of a successful edit result, not the complete JSON-RPC response:
+The following example shows the version 2 `structuredContent` of a successful edit result.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ok": true,
   "session": {
     "session_id": "7357408c-2d3e-47cb-a234-d2752d5de155",
@@ -144,7 +144,7 @@ Example `project_edit` arguments, following a read of revision `17`:
   "session_id": "7357408c-2d3e-47cb-a234-d2752d5de155",
   "expected_revision": "17",
   "batch": {
-    "schema_version": 1,
+    "schema_version": 2,
     "commands": [
       { "op": "set_gloss", "word": "cat", "meaning": "animal" },
       { "op": "set_translation", "segment_id": "S1", "translation": "A cat." }

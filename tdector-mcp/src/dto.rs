@@ -151,7 +151,7 @@ impl From<tdector_io::IoError> for ToolError {
 #[derive(Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Success<T> {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = api::RESULT_SCHEMA_VERSION, max = api::RESULT_SCHEMA_VERSION))]
     schema_version: u32,
     ok: bool,
     session: SessionMeta,
@@ -161,7 +161,7 @@ pub struct Success<T> {
 #[derive(Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Failure {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = api::RESULT_SCHEMA_VERSION, max = api::RESULT_SCHEMA_VERSION))]
     schema_version: u32,
     ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -182,7 +182,7 @@ pub fn success<T: Serialize>(
     limit: usize,
 ) -> Result<CallToolResult, ToolError> {
     let value = serde_json::to_value(Envelope::Success(Success {
-        schema_version: 1,
+        schema_version: api::RESULT_SCHEMA_VERSION,
         ok: true,
         session,
         data,
@@ -212,7 +212,7 @@ pub fn failure(session: Option<SessionMeta>, mut error: ToolError, limit: usize)
     error.message.truncate(length);
     loop {
         let value = serde_json::to_value(Envelope::<serde_json::Value>::Failure(Failure {
-            schema_version: 1,
+            schema_version: api::RESULT_SCHEMA_VERSION,
             ok: false,
             session: session.clone(),
             error: error.clone(),
@@ -378,7 +378,7 @@ pub struct EditArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AnnotationBatch {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = api::BATCH_SCHEMA_VERSION, max = api::BATCH_SCHEMA_VERSION))]
     pub schema_version: u32,
     #[schemars(length(min = 1, max = 100))]
     pub commands: Vec<Annotation>,

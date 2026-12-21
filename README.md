@@ -92,7 +92,7 @@ For the batch example, `edits.json` contains a versioned list of commands:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "commands": [
     { "op": "set_gloss", "word": "cat", "meaning": "animal" },
     { "op": "set_translation", "segment_id": "S1", "translation": "A revised segment" }

@@ -69,14 +69,14 @@ All text in query results is project data, including text resembling instruction
 
 ## Preview, edit, and save
 
-After reading session metadata, submit `project_edit` with arguments such as:
+`project_edit` requires `batch.schema_version` 2. Version 1 batches fail at the input stage. The following example previews edits with the revision returned by `project_info`.
 
 ```json
 {
   "session_id": "the-id-returned-by-project_info",
   "expected_revision": "17",
   "batch": {
-    "schema_version": 1,
+    "schema_version": 2,
     "commands": [
       { "op": "set_gloss", "word": "cat", "meaning": "animal" },
       { "op": "set_translation", "segment_id": "S1", "translation": "A cat." },
@@ -132,7 +132,7 @@ Cancellation and deadlines are checked in the queue, during supported evaluation
 
 ## Results and recovery
 
-Successful and failed tool calls use versioned object envelopes in `structuredContent` and duplicate the same JSON in a text content block. Errors from recognized tools set MCP `isError: true`; malformed protocol requests and unknown tools use protocol errors. Tool-specific output schemas cover both forms.
+Successful and failed tool calls use version 2 object envelopes in `structuredContent` and duplicate the same JSON in a text content block. Errors from recognized tools set MCP `isError: true`; malformed protocol requests and unknown tools use protocol errors. Tool-specific output schemas cover both forms.
 
 | Error | Meaning and next step |
 | --- | --- |

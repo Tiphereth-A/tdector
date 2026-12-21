@@ -61,7 +61,7 @@ fn envelope(output: &Output, exit: i32) -> Value {
             String::from_utf8_lossy(&output.stdout)
         )
     });
-    assert_eq!(value["schema_version"], 1);
+    assert_eq!(value["schema_version"], 2);
     assert_eq!(value["ok"], exit == 0);
     if exit == 0 {
         assert!(value.get("data").is_some());
@@ -123,7 +123,7 @@ impl Project {
     fn batch(&self, commands: Value) -> Output {
         let file = self.write(
             "commands.json",
-            json!({"schema_version": 1, "commands": commands}).to_string(),
+            json!({"schema_version": 2, "commands": commands}).to_string(),
         );
         self.run(&["batch", path(&file), "--in-place", "--json"])
     }
@@ -1231,6 +1231,33 @@ fn batch_failure_does_not_commit_earlier_successful_commands() {
 }
 
 #[test]
+fn version_one_batches_fail_before_decoding_or_writing_any_command() {
+    let project = Project::new("cat\ndog");
+    let before = fs::read(&project.file).expect("original project");
+    for command in [
+        json!({"op":"set_translation","segment_index":1,"translation":"legacy"}),
+        json!({"op":"set_translation","segment_id":"S1","translation":"new selector"}),
+    ] {
+        let batch = json!({"schema_version":1,"commands":[command]});
+        let file = project.write("v1.json", batch.to_string());
+        let result = envelope(
+            &project.run(&["batch", path(&file), "--in-place", "--json"]),
+            3,
+        );
+        let error = &result["error"];
+        assert_eq!(error["stage"], "input");
+        assert!(error.get("command_index").is_none());
+        assert!(
+            error["message"]
+                .as_str()
+                .expect("message")
+                .contains("Unsupported batch schema version: 1")
+        );
+        assert_eq!(fs::read(&project.file).expect("unchanged project"), before);
+    }
+}
+
+#[test]
 fn batch_decode_errors_are_indexed_and_unknown_fields_are_rejected() {
     let project = Project::new("cat");
     let before = fs::read(&project.file).expect("project");
@@ -1254,8 +1281,8 @@ fn batch_decode_errors_are_indexed_and_unknown_fields_are_rejected() {
     for contents in [
         "{",
         "{\"schema_version\":99,\"commands\":[]}",
-        "{\"schema_version\":1,\"commands\":[],\"unknown\":true}",
-        "\u{feff}\u{feff}{\"schema_version\":1,\"commands\":[]}",
+        "{\"schema_version\":2,\"commands\":[],\"unknown\":true}",
+        "\u{feff}\u{feff}{\"schema_version\":2,\"commands\":[]}",
     ] {
         let file = project.write("bad-batch.json", contents);
         let error = envelope(
@@ -1293,7 +1320,7 @@ fn batch_success_resolves_new_rules_in_the_evolving_session() {
 #[test]
 fn batch_and_edit_text_accept_stdin_when_project_comes_from_a_file() {
     let project = Project::new("cat");
-    let batch = json!({"schema_version": 1, "commands": [
+    let batch = json!({"schema_version": 2, "commands": [
         {"op": "set_gloss", "word": "cat", "meaning": "動物"},
         {"op": "set_comment", "segment_id": "S1", "comment": "共有"}
     ]});

@@ -233,6 +233,22 @@ pub fn operation(name: &str, arguments: Option<Map<String, Value>>, limits: &Lim
             "project_save" => Operation::Save(parse(value)?),
             "project_reload" => Operation::Reload(parse(value)?),
             "project_edit" => {
+                // Report an incompatible batch before interpreting its command fields.
+                if value
+                    .pointer("/batch/schema_version")
+                    .and_then(Value::as_u64)
+                    != Some(u64::from(api::BATCH_SCHEMA_VERSION))
+                {
+                    let mut error = ToolError::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "Only batch schema_version {} is supported",
+                            api::BATCH_SCHEMA_VERSION
+                        ),
+                    );
+                    error.stage = Some(api::BatchStage::Input);
+                    return Err(error);
+                }
                 if let Some(commands) = value.pointer("/batch/commands").and_then(Value::as_array) {
                     if commands.is_empty() || commands.len() > limits.batch_commands {
                         let mut error = ToolError::new(
@@ -254,14 +270,6 @@ pub fn operation(name: &str, arguments: Option<Map<String, Value>>, limits: &Lim
                     error.stage = Some(api::BatchStage::Input);
                     error
                 })?;
-                if p.batch.schema_version != 1 {
-                    let mut error = ToolError::new(
-                        ErrorCode::InvalidInput,
-                        "Only batch schema_version 1 is supported",
-                    );
-                    error.stage = Some(api::BatchStage::Input);
-                    return Err(error);
-                }
                 Operation::Edit(p)
             }
             _ => unreachable!("handler checks known tool names"),

@@ -308,9 +308,9 @@ fn rule_receipts_avoid_unstable_ids_and_selectors_resolve_after_sorting() {
 #[test]
 fn batch_decoding_rejects_unknown_fields_ops_versions_with_stage_and_index() {
     for input in [
-        r#"{"schema_version":1,"commands":[{"op":"set_gloss","word":"cat","meaning":"animal","typo":1}]}"#,
-        r#"{"schema_version":1,"commands":[{"op":"unknown"}]}"#,
-        r#"{"schema_version":1,"commands":[{"op":"set_comment","segment_index":-1,"comment":"note"}]}"#,
+        r#"{"schema_version":2,"commands":[{"op":"set_gloss","word":"cat","meaning":"animal","typo":1}]}"#,
+        r#"{"schema_version":2,"commands":[{"op":"unknown"}]}"#,
+        r#"{"schema_version":2,"commands":[{"op":"set_comment","segment_index":-1,"comment":"note"}]}"#,
     ] {
         assert!(matches!(
             parse_batch(input),
@@ -323,9 +323,10 @@ fn batch_decoding_rejects_unknown_fields_ops_versions_with_stage_and_index() {
     }
     for input in [
         "not JSON",
-        "\u{feff}{\"schema_version\":1,\"commands\":[]}",
-        r#"{"schema_version":2,"commands":[]}"#,
-        r#"{"schema_version":1,"commands":[],"unknown":1}"#,
+        "\u{feff}{\"schema_version\":2,\"commands\":[]}",
+        r#"{"schema_version":1,"commands":[]}"#,
+        r#"{"schema_version":3,"commands":[]}"#,
+        r#"{"schema_version":2,"commands":[],"unknown":1}"#,
     ] {
         assert!(matches!(
             parse_batch(input),
@@ -342,7 +343,7 @@ fn batch_decoding_rejects_unknown_fields_ops_versions_with_stage_and_index() {
 fn batch_resolves_against_evolving_session_and_reports_command_failure() {
     let mut session = imported("cats cats");
     let request = parse_batch(r#"{
-        "schema_version":1,
+        "schema_version":2,
         "commands":[
           {"op":"set_gloss","word":"cat","meaning":"animal"},
           {"op":"create_rule","description":"Plural","type":"inflection","script":"fn transform(word) { word + \"s\" }"},
@@ -367,7 +368,7 @@ fn batch_resolves_against_evolving_session_and_reports_command_failure() {
             .all(|token| token.original == "cat")
     );
     let request = parse_batch(
-        r#"{"schema_version":1,"commands":[
+        r#"{"schema_version":2,"commands":[
         {"op":"set_gloss","word":"cat","meaning":"changed"},
         {"op":"set_translation","segment_id":"S99","translation":"bad"}
     ]}"#,

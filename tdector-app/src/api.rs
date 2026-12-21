@@ -11,6 +11,11 @@ use tdector_eval::{AppError, FormationRule, FormationType, TokenizationRule};
 
 use crate::{Command, SegmentId, Session, annotate_token};
 
+/// Version of the command list accepted by the CLI and MCP annotation edits.
+pub const BATCH_SCHEMA_VERSION: u32 = 2;
+/// Version of the success and error envelopes returned by the CLI and MCP.
+pub const RESULT_SCHEMA_VERSION: u32 = 2;
+
 pub type Result<T> = std::result::Result<T, ApiError>;
 
 #[derive(Debug, Clone)]
@@ -928,6 +933,7 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BatchRequest {
+    #[cfg_attr(feature = "schema", schemars(range(min = BATCH_SCHEMA_VERSION, max = BATCH_SCHEMA_VERSION)))]
     pub schema_version: u32,
     pub commands: Vec<Mutation>,
 }
@@ -1011,6 +1017,19 @@ fn batch_error(stage: BatchStage, command_index: Option<usize>, source: ApiError
     }
 }
 
+fn check_batch_version(version: u32) -> Result<()> {
+    if version != BATCH_SCHEMA_VERSION {
+        return Err(batch_error(
+            BatchStage::Input,
+            None,
+            ApiError::InvalidInput(format!(
+                "Unsupported batch schema version: {version}. Expected {BATCH_SCHEMA_VERSION}."
+            )),
+        ));
+    }
+    Ok(())
+}
+
 /// Decode all commands first, retaining the index of a malformed command. The adapter owns UTF-8 BOM normalization, just as for `Session::load_json`.
 pub fn parse_batch(json: &str) -> Result<BatchRequest> {
     #[derive(Deserialize)]
@@ -1027,16 +1046,7 @@ pub fn parse_batch(json: &str) -> Result<BatchRequest> {
             ApiError::InvalidInput(format!("Invalid batch JSON: {error}")),
         )
     })?;
-    if raw.schema_version != 1 {
-        return Err(batch_error(
-            BatchStage::Input,
-            None,
-            ApiError::InvalidInput(format!(
-                "Unsupported batch schema version: {}",
-                raw.schema_version
-            )),
-        ));
-    }
+    check_batch_version(raw.schema_version)?;
     let commands = raw
         .commands
         .into_iter()
@@ -1052,7 +1062,7 @@ pub fn parse_batch(json: &str) -> Result<BatchRequest> {
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(BatchRequest {
-        schema_version: 1,
+        schema_version: raw.schema_version,
         commands,
     })
 }
@@ -1061,16 +1071,7 @@ pub fn parse_batch(json: &str) -> Result<BatchRequest> {
 ///
 /// This is not an in-memory transaction: on failure earlier commands remain applied. Adapters must discard the private session and never commit a failed batch. Serialization and file commit happen only after this returns success.
 pub fn execute_batch(session: &mut Session, request: BatchRequest) -> Result<BatchReceipt> {
-    if request.schema_version != 1 {
-        return Err(batch_error(
-            BatchStage::Input,
-            None,
-            ApiError::InvalidInput(format!(
-                "Unsupported batch schema version: {}",
-                request.schema_version
-            )),
-        ));
-    }
+    check_batch_version(request.schema_version)?;
     let mut commands = Vec::with_capacity(request.commands.len());
     let mut invalidated = HashSet::new();
     for (index, command) in request.commands.into_iter().enumerate() {

@@ -143,6 +143,6 @@ fn typst_adds_default_gaps_only_at_implicit_word_boundaries() {
     project.segments[0].leading_separator = "\"".into();
     project.segments[0].separators.insert(1, "\\\"".into());
     let literal = generate_typst_content(&project);
-    assert!(literal.contains(r#"align(center, "ab  --  cd")"#));
-    assert!(literal.contains(r#"align(center, "\"12:30\\\"")"#));
+    assert!(literal.contains(r#"align(center, "\"12:30\\\"ab  --  cd")"#));
+    assert_eq!(literal.matches("#h(5pt)").count(), 2);
 }

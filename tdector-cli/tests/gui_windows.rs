@@ -79,6 +79,8 @@ fn detached_gui_releases_callers_stdout_and_stderr() {
         .output()
         .expect("quit test-owned GUI");
     assert!(quit.status.success(), "test-owned GUI quit failed");
+    assert_eq!(response["schema_version"], 2);
+    assert_eq!(response["data"]["protocol_version"], 2);
     let deadline = Instant::now() + Duration::from_secs(5);
     let status = loop {
         if let Some(status) = launcher.try_wait().expect("poll launcher") {

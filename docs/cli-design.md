@@ -24,7 +24,7 @@ Only one input source may consume stdin in an invocation. For example, `--projec
 
 ## Saving
 
-Project saves and JSON exports use format version 3. Versions 1 and 2 load without rewriting the original file. Both `info` and `validate` report the current output format in `project_format_version`. The CLI report and batch `schema_version` values remain independent of the project format.
+Project saves and JSON exports use format version 3. Versions 1 and 2 load without rewriting the original file. Both `info` and `validate` report the current output format in `project_format_version`. CLI reports and batch requests use `schema_version` 2. Their versions are independent of the project format.
 
 Every headless project mutation requires exactly one of the following. GUI-control edits remain in memory until an explicit `gui save` and do not take these headless write-mode flags:
 
@@ -39,7 +39,7 @@ Every headless project mutation requires exactly one of the following. GUI-contr
 
 A regular file write stages the fully serialized result in the destination directory and commits it using the platform's atomic file replacement mechanism. A failed command or failed staged write preserves the previous destination. There must be no delete-original-then-rename fallback. A no-op in-place edit does not rewrite the source; an explicit separate output still produces a copy. Call `acknowledge_saved` only after a successful commit.
 
-Before an in-place commit, compare the input bytes with the bytes originally loaded and reject an observed change with `input_changed`. This detects changes observed before commit; it does not promise coordination with a simultaneous GUI writer. Version 1 assumes one writer per project. Session revisions and save tokens are process-local and must not be advertised as persistent file revisions.
+Before an in-place commit, compare the input bytes with the bytes originally loaded and reject an observed change with `input_changed`. This detects changes observed before commit; it does not promise coordination with a simultaneous GUI writer. The CLI assumes one writer per project. Session revisions and save tokens are process-local and must not be advertised as persistent file revisions.
 
 Raw artifact output and reports must not share stdout. `--output -` emits only the saved project; `export` to stdout emits only its artifact. Reject `--json` when stdout carries an artifact. Generate the artifact completely before writing it; an output-stream I/O failure can still leave partial bytes in a pipe. Normal text-mode errors and script diagnostics go to stderr.
 
@@ -63,7 +63,7 @@ Every command except standalone previews, help, version, and `new` without `--re
 | `comment set ID` | optional `--token N`, text options, write options | Set or clear that comment. Edit. |
 | `lookup WORD` | `--kind usage|headword`, pagination | Exact surface-word lookup; usage is the default. |
 | `similar segments ID` | `--limit N` | Compare rows using TF-IDF. Dictionary keywords are excluded from scoring. |
-| `similar tokens WORD` | `--limit N` | Token spelling similarity; version 1 accepts limits from 1 through 20. |
+| `similar tokens WORD` | `--limit N` | Token spelling similarity with a limit from 1 through 20. |
 | `rule list` | pagination | Rule indices, descriptions, and types. |
 | `rule show` | rule selector | Show the selected rule, including its script. |
 | `rule add` | `--description TEXT`, `--type TYPE`, `--script-file FILE|-`; write options | Register a formation rule. Edit. |
@@ -75,7 +75,7 @@ Every command except standalone previews, help, version, and `new` without `--re
 | `export json|typst` | `-o, --output FILE|-`, `--overwrite` | Export an artifact; output defaults to stdout. |
 | `batch FILE|-` | write options | Apply a versioned JSON command list and commit once. Edit. |
 
-Text options mean exactly one of `--text TEXT`, `--text-file FILE|-`, or `--clear`. A text file's contents, including trailing newlines, are preserved; the CLI does not silently trim translations or comments. `--clear` means the empty string. For glosses this retains the vocabulary entry; for comments it removes the comment. There is no vocabulary-delete command in version 1.
+Text options mean exactly one of `--text TEXT`, `--text-file FILE|-`, or `--clear`. A text file's contents, including trailing newlines, are preserved; the CLI does not silently trim translations or comments. `--clear` means the empty string. For glosses this retains the vocabulary entry; for comments it removes the comment. There is no vocabulary-delete command.
 
 Paginated queries default to `--offset 0 --limit 50`; `--all` conflicts with both pagination options. Similarity and vocabulary search default to `--limit 20`. Limits must be positive, and negative indices/offsets are errors. Empty list/search results succeed with an empty list. A missing object requested by an exact get/show operation produces an error.
 
@@ -150,7 +150,7 @@ Word comments survive text replacement and saving even when the word disappears 
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ok": true,
   "data": {
     "changed": true,
@@ -164,7 +164,7 @@ A dry-run receipt sets `saved` to false and includes `dry_run: true`. `changed` 
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ok": false,
   "error": {
     "code": "invalid_index",
@@ -195,7 +195,7 @@ tdector -p project.json batch edits.json --in-place --json
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "commands": [
     { "op": "set_gloss", "word": "cat", "meaning": "animal" },
     { "op": "set_translation", "segment_id": "S1", "translation": "a cat" }
@@ -205,7 +205,9 @@ tdector -p project.json batch edits.json --in-place --json
 
 Define explicit versioned request DTOs for `set_gloss`, `set_translation`, `set_comment`, `create_rule`, `apply_formation`, and `pop_formation`. Comments use segment/token coordinates; formation requests use description/index selectors. `create_rule` embeds script contents rather than a host file path. Reject unknown operation names and fields.
 
-The version-1 command fields are:
+Batch requests require `schema_version: 2`. The CLI rejects version 1 before decoding any commands. When migrating a script, replace each numeric `segment_index` with the `segment_id` returned by `segment list` for that row.
+
+### Version 2 command fields
 
 | `op` | Required fields | Optional fields |
 | --- | --- | --- |

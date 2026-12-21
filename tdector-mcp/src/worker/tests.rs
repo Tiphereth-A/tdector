@@ -56,7 +56,7 @@ fn edit(id: &str, revision: &str, translation: &str) -> Operation {
         expected_revision: revision.into(),
         dry_run: false,
         batch: AnnotationBatch {
-            schema_version: 1,
+            schema_version: api::BATCH_SCHEMA_VERSION,
             commands: vec![Annotation::SetTranslation {
                 segment_id: "S1".parse().expect("segment ID"),
                 translation: translation.into(),

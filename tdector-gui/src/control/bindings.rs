@@ -956,7 +956,7 @@ impl DecryptionApp {
             "word-menu" | "segment-menu" => {
                 let mut target = inspected["target"].clone();
                 target["kind"] = json!(requested);
-                let opened = self.control_open(ctx, &target)?;
+                let opened = self.control_open_request(ctx, target)?;
                 self.control_close(ctx, handle)?;
                 return Ok(opened);
             }

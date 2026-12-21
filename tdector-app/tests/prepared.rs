@@ -10,7 +10,7 @@ use tdector_eval::{FormationType, TokenizationRule};
 
 fn batch(commands: Vec<Mutation>) -> BatchRequest {
     BatchRequest {
-        schema_version: 1,
+        schema_version: api::BATCH_SCHEMA_VERSION,
         commands,
     }
 }
@@ -68,6 +68,21 @@ fn fixture() -> Session {
     let token = session.save_snapshot().expect("save").token;
     assert!(session.acknowledge_saved(token));
     session
+}
+
+#[test]
+fn preparing_a_legacy_batch_rejects_it_before_applying_commands() {
+    let session = fixture();
+    let mut legacy = batch(vec![translation("legacy")]);
+    legacy.schema_version = 1;
+    assert!(matches!(
+        api::prepare_batch(&session, legacy),
+        Err(ApiError::Batch {
+            stage: BatchStage::Input,
+            command_index: None,
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -467,11 +482,13 @@ fn reusable_schema_derives_preserve_existing_serialized_shapes() {
     assert!(schema["properties"]["tokens"].is_object());
     let schema = serde_json::to_value(schemars::schema_for!(api::BatchRequest)).expect("schema");
     assert_eq!(schema["additionalProperties"], false);
+    assert_eq!(schema["properties"]["schema_version"]["minimum"], 2);
+    assert_eq!(schema["properties"]["schema_version"]["maximum"], 2);
     let request = batch(vec![translation("value")]);
     assert_eq!(
         serde_json::to_value(request).expect("serialize"),
         serde_json::json!({
-            "schema_version": 1,
+            "schema_version": 2,
             "commands": [{"op": "set_translation", "segment_id": "S1", "translation": "value"}]
         })
     );

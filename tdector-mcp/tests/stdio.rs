@@ -192,7 +192,7 @@ impl Client {
         );
         let result = &response["result"];
         let envelope = result["structuredContent"].clone();
-        assert_eq!(envelope["schema_version"], 1, "{response}");
+        assert_eq!(envelope["schema_version"], 2, "{response}");
         assert_eq!(
             result["isError"].as_bool().unwrap_or(false),
             envelope["ok"] == false,
@@ -294,7 +294,7 @@ fn identity(info: &Value) -> Value {
 
 fn edit_args(info: &Value, translation: &str, dry_run: bool) -> Value {
     let mut args = identity(info);
-    args["batch"] = json!({"schema_version": 1, "commands": [{"op": "set_translation", "segment_id": "S1", "translation": translation}]});
+    args["batch"] = json!({"schema_version": 2, "commands": [{"op": "set_translation", "segment_id": "S1", "translation": translation}]});
     args["dry_run"] = json!(dry_run);
     args
 }
@@ -423,8 +423,26 @@ fn schemas_and_runtime_reject_invalid_arguments_without_protocol_success() {
         );
     }
     let mut invalid = edit_args(&info, "value", false);
-    invalid["batch"]["schema_version"] = json!(2);
-    assert!(!edit_validator.is_valid(&invalid));
+    for version in [1, 3] {
+        invalid["batch"]["schema_version"] = json!(version);
+        assert!(!edit_validator.is_valid(&invalid));
+        let rejected = client.call("project_edit", invalid.clone());
+        assert_error(&rejected, "invalid_input");
+        assert_eq!(rejected["error"]["stage"], "input");
+        assert!(rejected["error"].get("command_index").is_none());
+    }
+    invalid["batch"] = json!({"schema_version": 1, "commands": [
+        {"op": "set_translation", "segment_index": 0, "translation": "legacy"}
+    ]});
+    let rejected = client.call("project_edit", invalid);
+    assert_error(&rejected, "invalid_input");
+    assert!(
+        rejected["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("schema_version 2")
+    );
+    assert!(rejected["error"].get("command_index").is_none());
     let mut invalid = edit_args(&info, "value", false);
     invalid["expected_revision"] = json!("1e2");
     assert!(!edit_validator.is_valid(&invalid));
@@ -767,7 +785,7 @@ fn result_budget_rejects_large_reads_and_edits_before_commit() {
     args["segment_id"] = json!("S1");
     assert_error(&client.call("segment_get", args), "result_too_large");
     let mut args = identity(&info);
-    args["batch"] = json!({"schema_version": 1, "commands": (0..100).map(|n| json!({"op": "set_comment", "segment_id": "S1", "token_index": 0, "comment": format!("note {n}")})).collect::<Vec<_>>()});
+    args["batch"] = json!({"schema_version": 2, "commands": (0..100).map(|n| json!({"op": "set_comment", "segment_id": "S1", "token_index": 0, "comment": format!("note {n}")})).collect::<Vec<_>>()});
     let rejected = client.call("project_edit", args);
     assert_error(&rejected, "result_too_large");
     assert_eq!(rejected["session"], info["session"]);

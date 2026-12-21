@@ -38,11 +38,13 @@ Pass `--session SESSION` to address a specific session; `TDECTOR_GUI_SESSION` is
 
 Each GUI control request or reply can contain up to 8 MiB including its final newline and up to 262,144 JSON values. The count includes the root, each array element, and each object member's value. Text counts as one value regardless of its length. The transport rejects an over-limit frame with `message_too_large`. If the client receives such a frame after sending a command, it reports `outcome_unknown` with `message_too_large` as the cause.
 
-Commands return the standard CLI report envelope with `--json`:
+`gui start` reports `protocol_version` 2. Clients and hosts must use the same protocol version. A mismatch returns `protocol_mismatch` before the host dispatches a command. The session locator format is unchanged.
+
+With `--json`, GUI commands use the standard CLI report envelope shown below.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ok": true,
   "data": { "handle": "w-opaque-id", "kind": "word-comment", "reused": false }
 }
