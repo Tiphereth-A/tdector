@@ -1,6 +1,6 @@
 [package]
 name = "tdector-io"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2024"
 license-file.workspace = true
 description = "Native project persistence and checked atomic replacement for tdector"

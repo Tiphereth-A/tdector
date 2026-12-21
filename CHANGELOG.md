@@ -1,3 +1,26 @@
+# v0.5.0
+
+## Breaking changes
+- Saves and JSON exports now use project format 3. Versions 1 and 2 still open. Save to a new file if you need to keep the original usable in older releases.
+- Replace `tdector import` and `tdector gui import` with `tdector new` and `tdector gui new`. Specify `--sentences FILE`, `--dictionary FILE`, or both, plus `--tokenizer` with `whitespace`, `character`, or a Rhai script path.
+- Use segment IDs such as `S1` for the first sentence and `D1` for the first dictionary meaning. Replace numeric selectors and `--segment` with positional IDs in CLI and GUI-control commands, and replace `segment_index` with `segment_id` in JSON. Token indices remain zero-based.
+- CLI reports, MCP results, and batch requests now use `schema_version` 2. GUI-control clients and hosts must both use protocol version 2.
+- Rhai tokenizers must return an array of `[0, word]` and `[1, separator]` pairs. Plain string arrays are no longer accepted.
+- Change the workspace license from MIT to MIT + NO CLAUDE (MITNC-1.0).
+
+## Features
+- Import sentences and dictionaries together or separately. Repeated headwords add meanings to the same entry. **Show Definition** lists meanings for the selected headword, while **Show References** also finds occurrences in sentences and definitions.
+- When a formation edit merges dictionary headwords, use `moved_segments` in the result to find the new IDs of any meanings that changed position.
+- Preview tokenization in the New Project dialog and save the tokenizer source with the project. Use `--replace-text` or the matching dialog option to retain vocabulary, word comments, and formation rules.
+- Preserve punctuation and word joins in the GUI and Typst exports without giving separators their own glosses. The updated Ginger sample includes a dictionary and a custom tokenizer.
+
+## Fixes
+- Preserve text shaping when highlighting search matches and align gloss boxes for derived and plain words.
+- Correct glyph order and grammatical mark placement in the Nari font and Epigraph sample.
+
+## CI/Deps
+- Update `egui` and `eframe` to 0.38.1, `rmcp` to 3.15.0, and `jsonschema` to 0.66.1.
+
 # v0.4.1
 
 ## Fixes
