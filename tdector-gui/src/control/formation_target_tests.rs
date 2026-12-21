@@ -83,7 +83,7 @@ fn coordinate_formation_open_seeds_the_selected_token_while_word_only_remains_co
     let selected = open(
         &mut app,
         &ctx,
-        json!({"kind":"word-formation","word":"cat","segment":0,"token":1}),
+        json!({"kind":"word-formation","word":"cat","segment_id":"S1","token":1}),
     );
     assert_formation_draft(&mut app, &ctx, &selected, "cat", Some(0), "cat");
     execute(&mut app, &ctx, "close", json!({"handle":selected}));
@@ -102,15 +102,15 @@ fn coordinate_formation_open_seeds_the_selected_token_while_word_only_remains_co
 fn invalid_formation_coordinates_are_rejected_before_opening_a_draft() {
     for (args, code) in [
         (
-            json!({"kind":"word-formation","word":"cat","segment":99,"token":1}),
+            json!({"kind":"word-formation","word":"cat","segment_id":"S100","token":1}),
             "invalid_index",
         ),
         (
-            json!({"kind":"word-formation","word":"cat","segment":0,"token":99}),
+            json!({"kind":"word-formation","word":"cat","segment_id":"S1","token":99}),
             "invalid_index",
         ),
         (
-            json!({"kind":"word-formation","word":"cat","segment":0}),
+            json!({"kind":"word-formation","word":"cat","segment_id":"S1"}),
             "invalid_input",
         ),
         (
@@ -122,7 +122,7 @@ fn invalid_formation_coordinates_are_rejected_before_opening_a_draft() {
             "invalid_input",
         ),
         (
-            json!({"kind":"word-formation","word":"dog","segment":0,"token":1}),
+            json!({"kind":"word-formation","word":"dog","segment_id":"S1","token":1}),
             "invalid_input",
         ),
     ] {
@@ -159,11 +159,11 @@ fn invalid_formation_coordinates_do_not_reuse_or_overwrite_an_existing_draft() {
     let before = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
     for (args, code) in [
         (
-            json!({"kind":"word-formation","word":"cat","segment":0,"token":99}),
+            json!({"kind":"word-formation","word":"cat","segment_id":"S1","token":99}),
             "invalid_index",
         ),
         (
-            json!({"kind":"word-formation","word":"cat","segment":0,"token":2}),
+            json!({"kind":"word-formation","word":"cat","segment_id":"S1","token":2}),
             "invalid_input",
         ),
     ] {

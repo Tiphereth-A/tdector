@@ -5,7 +5,7 @@ edition = "2024"
 license-file.workspace = true
 
 [features]
-schema = ["dep:schemars"]
+schema = ["dep:schemars", "tdector-core/schema"]
 
 [dependencies]
 tdector-core = { path = "../tdector-core" }

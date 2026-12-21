@@ -11,6 +11,10 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
+// The locator describes a port and token. Keep its format stable so peers
+// with different message versions can exchange a protocol_mismatch response.
+const LOCATOR_PREFIX: &str = "tdector-gui-v1";
+
 /// A session locator grants full control of its host. It must not enter diagnostics.
 #[derive(Clone)]
 pub struct SessionLocator {
@@ -28,7 +32,7 @@ impl SessionLocator {
         let token = parts
             .next()
             .filter(|t| t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit()));
-        if prefix != Some("tdector-gui-v1")
+        if prefix != Some(LOCATOR_PREFIX)
             || port.is_none()
             || token.is_none()
             || parts.next().is_some()
@@ -44,7 +48,7 @@ impl SessionLocator {
         })
     }
     pub fn encode(&self) -> String {
-        format!("tdector-gui-v1:{}:{}", self.port, self.token)
+        format!("{LOCATOR_PREFIX}:{}:{}", self.port, self.token)
     }
 }
 
@@ -680,27 +684,28 @@ mod tests {
             .code,
             "authentication_failed"
         );
-        let mut stream =
-            TcpStream::connect((Ipv4Addr::LOCALHOST, first_locator.port)).expect("connect");
-        write_message(
-            &mut stream,
-            &Request {
-                protocol_version: PROTOCOL_VERSION + 1,
-                token: first_locator.token,
-                command: "status".into(),
-                args: json!({}),
-                timeout_ms: 1000,
-            },
-        )
-        .expect("write");
-        assert_eq!(
-            read_message::<Response>(stream)
-                .expect("response")
-                .result
-                .expect_err("version")
-                .code,
-            "protocol_mismatch"
-        );
+        for protocol_version in [1, PROTOCOL_VERSION + 1] {
+            let mut stream =
+                TcpStream::connect((Ipv4Addr::LOCALHOST, first_locator.port)).expect("connect");
+            write_message(
+                &mut stream,
+                &Request {
+                    protocol_version,
+                    token: first_locator.token.clone(),
+                    command: "open".into(),
+                    args: json!({"kind":"definition","word":"cat","segment":null}),
+                    timeout_ms: 1000,
+                },
+            )
+            .expect("write");
+            let response: Response = read_message(stream).expect("response");
+            assert_eq!(response.protocol_version, 2);
+            assert_eq!(
+                response.result.expect_err("version").code,
+                "protocol_mismatch"
+            );
+            assert!(first.try_recv().is_none());
+        }
     }
     #[test]
     fn transport_authentication_and_single_execution() {

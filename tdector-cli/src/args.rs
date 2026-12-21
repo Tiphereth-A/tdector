@@ -2,12 +2,16 @@
 
 use std::path::{Path, PathBuf};
 
+use clap::builder::TypedValueParser;
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use tdector_app::SegmentId;
 use tdector_app::api::{FormationKind, LookupKind, Pagination, RuleSelector, SegmentSort};
 
 use crate::error::{Failure, Result};
 
-const INDICES: &str = "Segment, token, and rule indices are zero-based (the GUI displays segments starting at one). Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
+pub const SEGMENT_HELP: &str =
+    "One-based sentence or dictionary ID, e.g. S1 for [S1] or D1 for [D1]";
+const INDICES: &str = "Pass a sentence ID (S1) or dictionary item ID (D1) as a positional argument. Bare numbers are rejected. Token and rule indices are zero-based. Formation edits that regroup dictionary meanings report changed IDs in moved_segments. Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
 
 #[derive(Debug, Parser)]
 #[command(name = "tdector", version, about, after_help = INDICES, propagate_version = true)]
@@ -35,14 +39,11 @@ pub enum Command {
     /// Parse, migrate, validate references, and reconstruct derived words without saving
     Validate,
     /// Create a project or explicitly replace its text, retaining vocabulary and rules
-    Import {
-        input: PathBuf,
+    New {
+        #[command(flatten)]
+        inputs: NewProjectOptions,
         #[arg(long)]
         name: Option<String>,
-        #[arg(long)]
-        replace_text: bool,
-        #[command(flatten)]
-        tokenizer: TokenizerOptions,
         #[command(flatten)]
         save: SaveOptions,
     },
@@ -52,7 +53,7 @@ pub enum Command {
     Vocab(VocabCommand),
     #[command(subcommand, about = "Read or edit segment comments or shared word comments", after_help = INDICES)]
     Comment(CommentCommand),
-    /// Exact surface lookup; headword means the first token of a segment
+    /// Look up an exact word in the project
     Lookup {
         word: String,
         #[arg(long, value_enum, default_value = "usage")]
@@ -77,7 +78,7 @@ pub enum Command {
         #[arg(long)]
         overwrite: bool,
     },
-    /// Apply a version-1 JSON command list and save only after every command succeeds
+    /// Apply a version-2 JSON command list and save only after every command succeeds
     Batch {
         file: PathBuf,
         #[command(flatten)]
@@ -97,10 +98,14 @@ pub enum SegmentCommand {
         #[command(flatten)]
         page: PageOptions,
     },
-    /// Show a segment and annotated tokens, with zero-based indices
-    Show { index: usize },
+    /// Show a sentence or dictionary item and its annotated tokens
+    Show {
+        #[arg(value_name = "ID", help = SEGMENT_HELP)]
+        segment: SegmentId,
+    },
     Translate {
-        index: usize,
+        #[arg(value_name = "ID", help = SEGMENT_HELP)]
+        segment: SegmentId,
         #[command(flatten)]
         text: TextOptions,
         #[command(flatten)]
@@ -151,7 +156,8 @@ pub enum CommentCommand {
 #[derive(Debug, Subcommand)]
 pub enum SimilarCommand {
     Segments {
-        index: usize,
+        #[arg(value_name = "ID", help = SEGMENT_HELP)]
+        segment: SegmentId,
         #[arg(long, default_value_t = 20, value_parser = positive)]
         limit: usize,
     },
@@ -315,21 +321,53 @@ impl Selector {
 
 #[derive(Debug, Args)]
 pub struct CommentTarget {
-    #[arg(long)]
-    pub segment: usize,
+    #[arg(value_name = "ID", help = SEGMENT_HELP)]
+    pub segment: SegmentId,
     #[arg(long)]
     pub token: Option<usize>,
 }
 
 #[derive(Debug, Args)]
 pub struct TokenTarget {
-    #[arg(long)]
-    pub segment: usize,
+    #[arg(value_name = "ID", help = SEGMENT_HELP)]
+    pub segment: SegmentId,
     #[arg(long)]
     pub token: usize,
 }
 
+/// Shared input contract for headless, GUI and interactive project creation.
 #[derive(Debug, Args)]
+#[command(group(clap::ArgGroup::new("inputs")
+    .required(true)
+    .multiple(true)
+    .args(["sentences", "dictionary"])))]
+pub struct NewProjectOptions {
+    /// UTF-8 sentence text, one sentence per line
+    #[arg(long, value_name = "FILE")]
+    pub sentences: Option<PathBuf>,
+    /// UTF-8 dictionary text, one meaning per line
+    #[arg(long, value_name = "FILE")]
+    pub dictionary: Option<PathBuf>,
+    /// Use a built-in tokenizer or a UTF-8 Rhai file defining tokenize(line)
+    #[arg(long, value_name = "whitespace|character|FILE",
+        value_parser = clap::builder::PathBufValueParser::new().map(TokenizerOptions::from_selector))]
+    pub tokenizer: TokenizerOptions,
+    /// Keep vocabulary, word comments and formation rules from the current project
+    #[arg(long)]
+    pub replace_text: bool,
+}
+
+impl NewProjectOptions {
+    pub fn paths(&self) -> [(&'static str, Option<&Path>); 3] {
+        [
+            ("sentence", self.sentences.as_deref()),
+            ("dictionary", self.dictionary.as_deref()),
+            ("tokenizer", self.tokenizer.tokenizer_script.as_deref()),
+        ]
+    }
+}
+
+#[derive(Debug, Clone, Args)]
 #[group(multiple = true)]
 pub struct TokenizerOptions {
     /// Built-in strategy (default: whitespace)
@@ -338,6 +376,18 @@ pub struct TokenizerOptions {
     /// UTF-8 Rhai source defining tokenize(line); '-' reads stdin
     #[arg(long, value_name = "FILE")]
     pub tokenizer_script: Option<PathBuf>,
+}
+
+impl TokenizerOptions {
+    fn from_selector(value: PathBuf) -> Self {
+        let tokenizer = value
+            .to_str()
+            .and_then(|s| TokenizerArg::from_str(s, false).ok());
+        Self {
+            tokenizer,
+            tokenizer_script: tokenizer.is_none().then_some(value),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -367,7 +417,9 @@ impl From<SortArg> for SegmentSort {
 }
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum LookupArg {
+    /// Find every sentence and dictionary item containing the word
     Usage,
+    /// Match dictionary keywords, or sentence-initial words if there is no dictionary
     Headword,
 }
 impl From<LookupArg> for LookupKind {
@@ -418,7 +470,7 @@ pub fn is_stdin(path: &Path) -> bool {
 impl Cli {
     pub fn save_options(&self) -> Option<&SaveOptions> {
         match &self.command {
-            Command::Import { save, .. }
+            Command::New { save, .. }
             | Command::Batch { save, .. }
             | Command::Segment(SegmentCommand::Translate { save, .. })
             | Command::Vocab(VocabCommand::Set { save, .. })
@@ -433,10 +485,10 @@ impl Cli {
 
     pub fn validate(&self) -> Result<()> {
         let needs_project = match &self.command {
-            Command::Import { replace_text, .. } => {
-                if self.project.is_some() != *replace_text {
+            Command::New { inputs, .. } => {
+                if self.project.is_some() != inputs.replace_text {
                     return Err(Failure::syntax(
-                        "Import with --project requires --replace-text, and --replace-text requires --project",
+                        "new with --project requires --replace-text, and --replace-text requires --project",
                     ));
                 }
                 false
@@ -495,11 +547,10 @@ impl Cli {
             stdin_count += usize::from(path.is_some_and(is_stdin));
         };
         match &self.command {
-            Command::Import {
-                input, tokenizer, ..
-            } => {
-                count(Some(input));
-                count(tokenizer.tokenizer_script.as_deref());
+            Command::New { inputs, .. } => {
+                for (_, path) in inputs.paths() {
+                    count(path);
+                }
             }
             Command::Batch { file, .. } => count(Some(file)),
             Command::Rule(RuleCommand::Add { script_file, .. }) => count(Some(script_file)),
@@ -520,5 +571,57 @@ impl Cli {
             return Err(Failure::syntax("Only one input source may consume stdin"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_row_commands_require_one_displayed_segment_id() {
+        for command in [
+            &["segment", "show"][..],
+            &["segment", "translate", "--clear", "--dry-run"],
+            &["similar", "segments"],
+            &["comment", "get"],
+            &["comment", "set", "--clear", "--dry-run"],
+            &["formation", "chain", "--token", "0"],
+            &["formation", "pop", "--token", "0", "--dry-run"],
+        ] {
+            let parse = |selector: &[&str]| {
+                Cli::try_parse_from(
+                    ["tdector", "-p", "test.json"]
+                        .iter()
+                        .chain(command)
+                        .chain(selector),
+                )
+            };
+            for invalid in [
+                &[][..],
+                &["0"],
+                &["1"],
+                &["24"],
+                &["S0"],
+                &["S"],
+                &["S+1"],
+                &["D0"],
+                &["D"],
+                &["-1"],
+                &["D+1"],
+                &["D1x"],
+                &["S1", "D1"],
+                &["--segment", "1"],
+                &["--segment", "D1"],
+                &["--segment=1"],
+                &["--sentence", "1"],
+                &["--dictionary", "1"],
+            ] {
+                assert!(parse(invalid).is_err(), "{command:?} {invalid:?}");
+            }
+            for id in ["S1", "D1", "S24", "D24"] {
+                parse(&[id]).expect("one valid segment ID");
+            }
+        }
     }
 }

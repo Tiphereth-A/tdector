@@ -6,7 +6,7 @@ pub const WINDOW_HEIGHT: f32 = 768.0;
 
 pub const POPUP_WIDTH: f32 = 400.0;
 
-pub const POPUP_DEFINITION_HEIGHT: f32 = 120.0;
+pub const POPUP_DEFINITION_HEIGHT: f32 = 320.0;
 
 pub const POPUP_REFERENCE_HEIGHT: f32 = 500.0;
 

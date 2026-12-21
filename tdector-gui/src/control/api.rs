@@ -5,11 +5,14 @@ use std::path::{Path, PathBuf};
 use egui::Context;
 use serde_json::{Value, json};
 use tdector_app::{Command, PreparedLoad};
+#[cfg(test)]
 use tdector_eval::TokenizationRule;
 
 use super::protocol::{ControlError, Result};
-use crate::enums::{AppAction, DictionaryPopupType, PinnedPopup};
+use crate::enums::{AppAction, PinnedPopup};
+use crate::ui::states::import::{ImportDialog, ImportFile, Source, Tokenizer};
 use crate::ui::states::state::*;
+use crate::ui::{DefinitionPopup, ReferencePopup};
 
 #[path = "bindings.rs"]
 mod bindings;
@@ -39,9 +42,9 @@ pub(crate) enum PendingOperation {
         path: PathBuf,
         bytes: Vec<u8>,
     },
-    Import {
-        content: String,
-        name: String,
+    New {
+        dialog: Box<ImportDialog>,
+        review: bool,
     },
 }
 
@@ -96,6 +99,26 @@ pub(super) fn index(args: &Value, field: &str) -> Result<usize> {
         .ok_or_else(|| invalid(format!("{field} must be a non-negative integer")))
 }
 
+fn read_text(path: &Path) -> Result<String> {
+    let bytes = tdector_io::read_file(path).map_err(io_error)?;
+    Ok(tdector_io::decode_utf8(&bytes)
+        .map_err(io_error)?
+        .to_owned())
+}
+
+fn new_project_input(args: &Value, key: &str) -> Result<ImportFile> {
+    if args[key].is_null() {
+        return Ok(ImportFile::default());
+    }
+    let path = Path::new(string(args, key)?);
+    let name = path
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    Ok(ImportFile::new(name, read_text(path)?))
+}
+
 fn already_open(handle: &str) -> ControlError {
     let mut error = failure(
         "already_open",
@@ -109,10 +132,16 @@ fn already_open(handle: &str) -> ControlError {
 impl DecryptionApp {
     /// Called only by the native host's main-thread logic hook.
     pub fn control_execute(&mut self, ctx: &Context, command: &str, args: Value) -> Result<Value> {
+        if args.get("segment").is_some() || args.get("segment_index").is_some() {
+            return Err(invalid("Use segment_id with a value such as S1 or D1"));
+        }
         self.sync_control_windows();
         let result = match command {
             "status" => Ok(json!({
                 "project_name": self.session.project().project_name,
+                "segment_count": self.session.project().segments.len(),
+                "sentence_count": self.session.project().sentence_count(),
+                "dictionary_item_count": self.session.project().dictionary_item_count(),
                 "dirty": self.session.is_dirty(), "revision": self.session.revision(),
                 "generation": self.control_windows.borrow().generation,
                 "main_handle": self.control_windows.borrow().main_handle(),
@@ -122,12 +151,12 @@ impl DecryptionApp {
             })),
             "windows" => {
                 let windows = self.control_windows.borrow().windows.iter().map(|w| {
-                    json!({"handle": w.handle, "kind": w.kind, "target": w.target,
+                    json!({"handle": w.handle, "kind": w.kind, "target": self.describe_target(&w.target),
                         "pinned": w.pinned.is_some(), "resizable": w.resizable, "geometry": w.geometry})
                 }).collect::<Vec<_>>();
                 Ok(json!({"windows": windows}))
             }
-            "open" => self.control_open(ctx, &args),
+            "open" => self.control_open_request(ctx, args),
             "inspect" => self.control_inspect(ctx, string(&args, "handle")?),
             "get" => {
                 let handle = string(&args, "handle")?;
@@ -192,7 +221,7 @@ impl DecryptionApp {
             }
             "move" | "resize" => self.control_geometry(ctx, command, &args),
             "close" => self.control_close(ctx, string(&args, "handle")?),
-            "load" | "import" => self.control_read(ctx, command, &args),
+            "load" | "new" => self.control_read(ctx, command, &args),
             "font" => self.control_font(ctx, Path::new(string(&args, "path")?)),
             "save" => self.control_save(ctx, &args),
             "export" => self.control_export(&args),
@@ -225,6 +254,27 @@ impl DecryptionApp {
         }
         ctx.request_repaint();
         result
+    }
+
+    fn describe_target(&self, target: &Value) -> Value {
+        let mut result = target.clone();
+        if let Some(fields) = result.as_object_mut()
+            && let Some(index) = fields.remove("segment").and_then(|value| value.as_u64())
+        {
+            fields.insert(
+                "segment_id".into(),
+                json!(self.session.project().segment_id(index as usize)),
+            );
+        }
+        result
+    }
+
+    fn control_open_request(&mut self, ctx: &Context, mut args: Value) -> Result<Value> {
+        if !args["segment_id"].is_null() {
+            let id = string(&args, "segment_id")?.parse().map_err(invalid)?;
+            args["segment"] = json!(self.session.resolve_segment(id).map_err(app_error)?);
+        }
+        self.control_open(ctx, &args)
     }
 
     fn token_coordinates(&self, args: &Value) -> Result<(usize, usize)> {
@@ -349,32 +399,17 @@ impl DecryptionApp {
                         .similar_segments(s, crate::consts::domain::DEFAULT_SIMILARITY_RESULTS)
                         .map_err(app_error)?,
                     id,
-                    format!("📌 Similar to [{}]", s + 1),
+                    format!("📌 Similar to {}", self.session.project().segment_label(s)),
                 ),
-                _ => PinnedPopup::Dictionary(
-                    word.clone(),
-                    if kind == "definition" {
-                        DictionaryPopupType::Definition
-                    } else {
-                        DictionaryPopupType::Reference
-                    },
-                    id,
-                    crate::ui::popup_utils::create_pinned_title_string(
-                        if kind == "definition" {
-                            "📌 Definition: "
-                        } else {
-                            "📌 References: "
-                        },
-                        &word,
-                        self.custom_font_name.is_some(),
-                    ),
-                ),
+                "definition" => PinnedPopup::Definition(DefinitionPopup { word }, id),
+                "references" => PinnedPopup::Reference(ReferencePopup { word }, id),
+                _ => return Err(invalid("This window cannot be pinned")),
             };
             self.pinned_popups.push(popup);
         } else {
             match kind {
-                "definition" => self.definition_popup = Some(word),
-                "references" => self.reference_popup = Some(word),
+                "definition" => self.definition_popup = Some(DefinitionPopup { word }),
+                "references" => self.reference_popup = Some(ReferencePopup { word }),
                 "similar-segments" => self.compute_similar_segments(s),
                 "similar-tokens" => {
                     self.similar_tokens_popup =
@@ -492,7 +527,9 @@ impl DecryptionApp {
         }
         if let Some(id) = window.pinned {
             self.pinned_popups.retain(|p| match p {
-                PinnedPopup::Dictionary(_, _, p, _) | PinnedPopup::Similar(_, _, p, _) => *p != id,
+                PinnedPopup::Definition(_, pin)
+                | PinnedPopup::Reference(_, pin)
+                | PinnedPopup::Similar(_, _, pin, _) => *pin != id,
             });
         } else {
             match window.kind.as_str() {
@@ -508,7 +545,6 @@ impl DecryptionApp {
                 "new-formation-rule" => self.new_formation_rule_popup = None,
                 "word-comment" => self.update_comment_popup = None,
                 "segment-comment" => self.update_sentence_comment_popup = None,
-                "custom-tokenization" => self.custom_tokenization_popup = None,
                 "import-options" => self.pending_import = None,
                 "error" => self.error_message = None,
                 "confirmation" => {
@@ -545,33 +581,46 @@ impl DecryptionApp {
     }
 
     fn control_read(&mut self, ctx: &Context, command: &str, args: &Value) -> Result<Value> {
-        let path = PathBuf::from(string(args, "path")?);
-        let bytes = tdector_io::read_file(&path).map_err(io_error)?;
-        let content = tdector_io::decode_utf8(&bytes).map_err(io_error)?;
-        let pending =
-            if command == "load" {
-                PendingOperation::Load {
-                    prepared: self.session.prepare_load_json(content).map_err(app_error)?,
-                    path,
-                    bytes,
-                }
-            } else {
-                if let Some(w) =
-                    self.control_windows.borrow().windows.iter().find(|w| {
-                        matches!(w.kind.as_str(), "import-options" | "custom-tokenization")
-                    })
-                {
-                    return Err(already_open(&w.handle));
-                }
-                PendingOperation::Import {
-                    content: content.to_owned(),
-                    name: path
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
+        let pending = if command == "load" {
+            let path = PathBuf::from(string(args, "path")?);
+            let bytes = tdector_io::read_file(&path).map_err(io_error)?;
+            let content = tdector_io::decode_utf8(&bytes).map_err(io_error)?;
+            PendingOperation::Load {
+                prepared: self.session.prepare_load_json(content).map_err(app_error)?,
+                path,
+                bytes,
+            }
+        } else {
+            if let Some(w) = self.control_windows.borrow().find("import-options", None) {
+                return Err(already_open(&w.handle));
+            }
+            if args["sentences"].is_null() && args["dictionary"].is_null() {
+                return Err(invalid(
+                    "Specify --sentences FILE, --dictionary FILE, or both",
+                ));
+            }
+            let flag = |name: &str| match args.get(name) {
+                None => Ok(false),
+                Some(value) => value
+                    .as_bool()
+                    .ok_or_else(|| invalid(format!("{name} must be a boolean"))),
+            };
+            let review = flag("review")?;
+            let mut dialog = Box::new(ImportDialog::new(self.session.revision()));
+            dialog.replace_text = flag("replace_text")?;
+            dialog.tokenizer = match string(args, "tokenizer")? {
+                "whitespace" => Tokenizer::Words,
+                "character" => Tokenizer::Characters,
+                "" => return Err(invalid("Specify a tokenizer or Rhai script file")),
+                path => {
+                    dialog.custom_script = read_text(Path::new(path))?;
+                    Tokenizer::Custom
                 }
             };
+            dialog.sentences = new_project_input(args, "sentences")?;
+            dialog.dictionary = new_project_input(args, "dictionary")?;
+            PendingOperation::New { dialog, review }
+        };
         if self.session.is_dirty() {
             if let Some(w) = self
                 .control_windows
@@ -589,12 +638,12 @@ impl DecryptionApp {
             };
             self.control_data.pending = Some(pending);
             self.confirmation = Some((
-                "You have unsaved changes. Continue with the requested file?".into(),
+                "You have unsaved changes. Continue with the requested project?".into(),
                 action,
             ));
             self.sync_control_windows();
             return Ok(
-                json!({"applied":false,"handle":self.control_windows.borrow().find("confirmation",None).map(|w| w.handle.clone())}),
+                json!({"applied":false,"kind":"confirmation","handle":self.control_windows.borrow().find("confirmation",None).map(|w| w.handle.clone())}),
             );
         }
         self.control_commit_read(ctx, pending)
@@ -614,12 +663,27 @@ impl DecryptionApp {
                 self.sync_control_windows();
                 Ok(json!({"loaded":true,"generation":self.control_windows.borrow().generation}))
             }
-            PendingOperation::Import { content, name } => {
-                self.pending_import = Some((content, name));
-                self.sync_control_windows();
-                Ok(
-                    json!({"handle":self.control_windows.borrow().find("import-options",None).map(|w| w.handle.clone()),"kind":"import-options"}),
-                )
+            PendingOperation::New { mut dialog, review } => {
+                if review {
+                    dialog.select_first_line(Source::Sentences);
+                    self.pending_import = Some(*dialog);
+                    self.sync_control_windows();
+                    return Ok(json!({
+                        "applied": false,
+                        "handle": self.control_windows.borrow().find("import-options", None).map(|w| w.handle.clone()),
+                        "kind": "import-options",
+                    }));
+                }
+                self.create_project(&dialog, ctx).map_err(app_error)?;
+                let project = self.session.project();
+                Ok(json!({
+                    "applied": true,
+                    "project_name": project.project_name,
+                    "sentence_count": project.sentence_count(),
+                    "dictionary_item_count": project.dictionary_item_count(),
+                    "segment_count": project.segments.len(),
+                    "generation": self.control_windows.borrow().generation,
+                }))
             }
         }
     }
@@ -629,7 +693,7 @@ impl DecryptionApp {
         let matches = matches!(
             (&self.control_data.pending, action),
             (Some(PendingOperation::Load { .. }), AppAction::Open)
-                | (Some(PendingOperation::Import { .. }), AppAction::Import)
+                | (Some(PendingOperation::New { .. }), AppAction::Import)
         );
         if matches && let Some(pending) = self.control_data.pending.take() {
             if let Err(error) = self.control_commit_read(ctx, pending) {
@@ -708,10 +772,12 @@ impl DecryptionApp {
         Ok(json!({"exported":true,"format":"typst","output":path}))
     }
 
-    fn control_apply(&mut self, ctx: &Context, command: Command) -> Result<()> {
-        self.execute_gui_command(command, ctx)
-            .map(|_| ())
-            .map_err(app_error)
+    fn control_apply(
+        &mut self,
+        ctx: &Context,
+        command: Command,
+    ) -> Result<tdector_app::CommandOutcome> {
+        self.execute_gui_command(command, ctx).map_err(app_error)
     }
 }
 

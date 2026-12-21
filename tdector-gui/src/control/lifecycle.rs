@@ -1,6 +1,6 @@
 //! Window identities and pending presentation requests. Drafts remain in typed UI state.
 use super::protocol::ControlError;
-use crate::enums::{CommentTarget, DictionaryPopupType, PinnedPopup};
+use crate::enums::{CommentTarget, PinnedPopup};
 use crate::ui::states::state::DecryptionApp;
 use eframe::egui;
 use serde::Serialize;
@@ -99,11 +99,14 @@ impl WindowRegistry {
         &self.windows[0].handle
     }
     pub fn invalidate_project(&mut self) {
-        self.generation += 1;
         self.windows.retain(|w| w.kind == "main");
-        if let Some(main) = self.windows.first_mut() {
-            main.focus = None;
-            main.scroll.clear();
+        self.invalidate_row_controls();
+    }
+    pub fn invalidate_row_controls(&mut self) {
+        self.generation += 1;
+        for window in &mut self.windows {
+            window.focus = None;
+            window.scroll.clear();
         }
     }
     fn add(&mut self, kind: &str, target: Value, pinned: Option<u64>, resizable: bool) {
@@ -178,11 +181,11 @@ impl DecryptionApp {
             self.control_data.pending = None;
         }
         let mut live = vec![];
-        if let Some(word) = &self.definition_popup {
-            live.push(("definition", json!({"word":word}), None, true));
+        if let Some(popup) = &self.definition_popup {
+            live.push(("definition", json!({"word":popup.word}), None, true));
         }
-        if let Some(word) = &self.reference_popup {
-            live.push(("references", json!({"word":word}), None, true));
+        if let Some(popup) = &self.reference_popup {
+            live.push(("references", json!({"word":popup.word}), None, true));
         }
         if let Some((segment, _)) = &self.similar_popup {
             live.push(("similar-segments", json!({"segment":segment}), None, true));
@@ -244,11 +247,8 @@ impl DecryptionApp {
                 true,
             ));
         }
-        if self.custom_tokenization_popup.is_some() {
-            live.push(("custom-tokenization", json!({}), None, true));
-        }
         if self.pending_import.is_some() {
-            live.push(("import-options", json!({}), None, false));
+            live.push(("import-options", json!({}), None, true));
         }
         if self.error_message.is_some() {
             live.push(("error", json!({}), None, false));
@@ -258,16 +258,12 @@ impl DecryptionApp {
         }
         for popup in &self.pinned_popups {
             match popup {
-                PinnedPopup::Dictionary(word, mode, id, _) => live.push((
-                    if *mode == DictionaryPopupType::Definition {
-                        "definition"
-                    } else {
-                        "references"
-                    },
-                    json!({"word":word}),
-                    Some(*id),
-                    true,
-                )),
+                PinnedPopup::Definition(popup, id) => {
+                    live.push(("definition", json!({"word":popup.word}), Some(*id), true));
+                }
+                PinnedPopup::Reference(popup, id) => {
+                    live.push(("references", json!({"word":popup.word}), Some(*id), true));
+                }
                 PinnedPopup::Similar(segment, _, id, _) => live.push((
                     "similar-segments",
                     json!({"segment":segment}),
@@ -393,9 +389,7 @@ impl DecryptionApp {
                     .ok_or_else(|| fail("invalid_arguments", "A scroll area is required"))?;
                 let prefix = format!("g{generation}:");
                 let area = area.strip_prefix(&prefix).unwrap_or(area);
-                if area != "main" && area != "content" && !area.starts_with("segment:") {
-                    return Err(fail("unknown_control", "Unknown scroll area"));
-                }
+                // control_execute already checked this area against the live window's inspection.
                 let offset = pair("x", "y")?;
                 if offset.iter().any(|n| *n < 0.0) {
                     return Err(fail("invalid_value", "Scroll offsets cannot be negative"));

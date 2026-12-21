@@ -29,15 +29,31 @@ Available commands cover glosses, translations, word and segment comments, forma
 
 `project()` provides a read-only domain view. Filtering, lookups, similarity, related words, script previews, and formation-chain queries work without a frame, window, or GUI event loop. Query results have no popup or pointer-coordinate fields. Token annotation queries share base gloss, formation descriptions, inherited display comments, and editable comment ownership across adapters. Lookup snapshots share immutable indexes rather than copying the full maps every frame. Token-text changes have a separate revision so GUI result windows can refresh without recalculating similarity on each translation/comment edit.
 
-Segment, token, and rule indices are zero-based positions in the current project. They are not persistent identifiers across imports or project replacement. MCP requests include a session ID and can require a specific revision; successful reload rotates that ID and invalidates old indices. Rules are sorted when saved, so their indices can also change after save/reload. Description selectors require an exact, unique match; ambiguous descriptions return their matching indices so the caller can use a snapshot-local rule index.
+The editor labels the first sentence `[S1]` and the first dictionary item `[D1]`. Sentences come first, followed by one row per dictionary meaning. Both CLI modes take the ID without brackets as a positional argument. Batch, MCP and GUI control requests use the same string in `segment_id`. Only the session resolves these IDs to internal row indices.
+
+Token and rule indices remain zero-based. Project replacement or import can change which data an ID or index identifies. MCP requests include a session ID and can require a specific revision. Successful reload rotates that ID and invalidates old indices. Rules are sorted when saved, so their indices can also change after save/reload. Description selectors require an exact, unique match. Ambiguous descriptions return their matching indices so the caller can use a snapshot-local rule index.
 
 ## Loading and importing
 
 `load_json` parses, migrates, validates references, and reconstructs the entire candidate before replacing the current project. A successful load starts clean. Invalid references and script failures are returned as errors rather than silently substituting token text. `prepare_load_json` and `commit_load` expose the same candidate/installation boundary for the MCP worker, which checks cancellation, deadlines, and response size before installing a reload. Failed or cancelled preparation retains the live project, revisions, save authority, and caches.
 
-`import_text` tokenizes all input before changing the session. On success it replaces segments and the project name while preserving the existing vocabulary, comments, and formation rules, matching the editor's import behavior. A failed import retains the current project. GUI presentation state is reset only after success.
+`Session::create_project` validates the tokenizer and tokenizes both inputs before replacing the current project. Each dictionary line that produces tokens needs a nonblank first token. A keyword can have an empty definition. Text errors identify the source line. JSON validation checks the resolved keyword, including any formation steps.
 
-Custom tokenization must return strings. Mixed arrays are rejected rather than silently dropping non-string values.
+`Project::group_dictionary_items` keeps meanings of each vocabulary reference together in first-seen order. Text import, JSON loading and formation edits use this same ordering. A formation edit can move rows immediately when it merges previously separate keywords. `Session::execute_with_row_moves` reports the old and new combined indices. The GUI updates draft and search targets and invalidates stale controls. The CLI reports the changed displayed IDs in `moved_segments`. Saving and reopening the edited project preserves the live order.
+
+New projects start with empty vocabulary, word comments, and formation rules. Explicit text replacement (`--replace-text` or the New Project checkbox) retains those fields. The existing `import_text` and `import_texts` methods perform text replacement. Both modes replace the rows and tokenizer source. Blank input, no nonblank tokens, and script failures leave the current project, save binding, and GUI state intact.
+
+Replacement imports plain tokens. For each commented spelling, the project preserves every distinct root and sequence of rule indices in `vocabulary.formatted`. Repeated occurrences of the same chain share one entry. All chains for the spelling share its comment. Loading or restoring one chain leaves the other candidates intact.
+
+When the base is absent from the vocabulary and active derivations, the app checks the retained chains for that spelling and the target word's chains. For a matching final rule, the preceding steps must produce the requested base. Multiple distinct candidates make the base ambiguous, regardless of row order. Only actual row tokens contribute to lookups and similarity.
+
+Version 3 project JSON stores dictionary entries under `dictionary` and the original Rhai source in the optional `tokenizer` string. Loading uses the saved word references without running the tokenizer. Version 1 files first migrate to the indexed vocabulary introduced in version 2. Version 2 files retain any dictionary entries and tokenizer source they already contain. Missing dictionaries default to an empty list, and a missing tokenizer stays absent. Migration runs in memory. Only a save or JSON export writes version 3.
+
+Rhai tokenizers return `[0, word]` and `[1, separator]` pairs. Only words become tokens. Lookup, similarity, formation rules and gloss editing use those words. The editor, lookup windows, row text and Typst export render separators alongside them.
+
+Each v3 sentence or dictionary item can store a `separators` map. Each key is the zero-based index of the word the separator follows. In dictionary items, index 0 refers to the group's keyword and index 1 to the first word in the definition. Leading punctuation goes in `leading_separator`. Adjacent separators are concatenated in order. Both fields are omitted when empty.
+
+Row text uses each explicit separator verbatim, including its whitespace. An empty string joins the words. A missing key adds one space between consecutive words and nothing after the last word.
 
 ## Saving and platform I/O
 
@@ -79,7 +95,7 @@ GUI lifecycle metadata associates an opaque instance handle with its kind, targe
 
 Internal movement and resizing are pending requests consumed by rendering, so subsequent dragging and resizing remain available. Explicit movement removes centered anchoring. Internal coordinates are egui points relative to the viewport; native position is outer-window desktop logical coordinates and native size is client-area size. Inspection reports actual geometry and platform capabilities. Wayland cannot set native outer position and returns `unsupported_operation`; internal movement remains available.
 
-Control bindings preserve immediate versus draft semantics. Translation and base gloss edits call validated application commands immediately. Comment, formation, and tokenizer fields remain drafts until their UI commit action. Derived annotations and previews are read-only. Direct path operations use native I/O for explicit project/font loading, text import, save, and export. Successful saves acknowledge their exact snapshot token. Pending dirty-close confirmations remain associated with the actual operation; shutdown replies before exiting.
+Control bindings preserve immediate versus draft semantics. Translation and base gloss edits call validated application commands immediately. Comment, formation, and tokenizer fields remain drafts until their UI commit action. Derived annotations and previews are read-only. The GUI command `new` accepts the same input files and tokenizer selector as the headless command. It commits directly unless `--review` requests a prefilled dialog. Both modes retain the selected inputs through unsaved-change confirmation. Successful saves acknowledge their exact snapshot token. Pending dirty-close confirmations remain associated with the actual operation; shutdown replies before exiting.
 
 The CLI and REPL share Clap definitions. `shlex` only tokenizes REPL input; it runs no shell and performs no expansion. The session locator selects and authenticates the long-lived host. EOF and `exit` detach, while `quit` requests shutdown. See [the GUI-control reference](gui-control.md) for public behavior and reproduction scripts.
 

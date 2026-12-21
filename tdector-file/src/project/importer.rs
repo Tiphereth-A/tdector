@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
+use tdector_core::consts::domain::PROJECT_VERSION;
 use tdector_eval::{AppError, AppResult, check_execution};
 
-use super::models::{Project, SavedProjectV2, Segment, Token};
+use super::models::{Project, SavedProjectV3, Segment, Token};
 use super::update_v1::migrate_v1_to_v2;
-
-const PROJECT_VERSION: u64 = 2;
+use super::update_v2::migrate_v2_to_v3;
 
 /// Migrate a JSON value from any supported version to the current project format.
-pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV2> {
+pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV3> {
     check_execution()?;
     let version = value.get("version").and_then(Value::as_u64).unwrap_or(0);
     if !(1..=PROJECT_VERSION).contains(&version) {
@@ -20,6 +20,9 @@ pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV2> {
     if version == 1 {
         value = migrate_v1_to_v2(value)?;
     }
+    if version <= 2 {
+        value = migrate_v2_to_v3(value)?;
+    }
     let saved = serde_json::from_value(value).map_err(|error| {
         AppError::InvalidProjectFormat(format!("Failed to parse project: {error}"))
     })?;
@@ -29,16 +32,16 @@ pub fn migrate_to_latest(mut value: Value) -> AppResult<SavedProjectV2> {
 
 /// Load a project, reporting invalid references and rule failures before returning any state.
 pub fn load_project_from_json(value: Value) -> AppResult<Project> {
-    try_convert_from_saved_project_v2(migrate_to_latest(value)?)
+    try_convert_from_saved_project_v3(migrate_to_latest(value)?)
 }
 
-/// Compatibility wrapper for callers that only need success or failure. New callers should use [`try_convert_from_saved_project_v2`] for diagnostics.
-pub fn convert_from_saved_project_v2(saved: SavedProjectV2) -> Option<Project> {
-    try_convert_from_saved_project_v2(saved).ok()
+/// For callers that only need success or failure. Use [`try_convert_from_saved_project_v3`] for diagnostics.
+pub fn convert_from_saved_project_v3(saved: SavedProjectV3) -> Option<Project> {
+    try_convert_from_saved_project_v3(saved).ok()
 }
 
 /// Validate and reconstruct a saved project without silently discarding invalid data.
-pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult<Project> {
+pub fn try_convert_from_saved_project_v3(mut saved: SavedProjectV3) -> AppResult<Project> {
     check_execution()?;
     if saved.version != PROJECT_VERSION {
         return Err(AppError::InvalidProjectFormat(format!(
@@ -86,23 +89,76 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
                 other => other,
             })?;
         }
-        formatted_word_comments.insert(original.clone(), entry.comment.clone());
-        formatted_tokens.push(Token {
+        let token = Token {
             original,
             base_word: Some(base_word.word.clone()),
             formation_rule_indices: rule_indices.to_vec(),
-        });
+        };
+        if !entry.comment.is_empty() {
+            formatted_word_comments.insert(token.original.clone(), entry.comment.clone());
+        }
+        formatted_tokens.push(token);
     }
 
-    let mut segments = Vec::with_capacity(saved.sentences.len());
+    let dictionary_start = (!saved.dictionary.is_empty()).then_some(saved.sentences.len());
+    for (index, entry) in saved.dictionary.into_iter().enumerate() {
+        check_execution()?;
+        if entry.items.is_empty() {
+            return Err(AppError::InvalidProjectFormat(format!(
+                "Dictionary entry {index} has no items"
+            )));
+        }
+        for mut item in entry.items {
+            check_execution()?;
+            item.words.insert(0, entry.keyword);
+            saved.sentences.push(item);
+        }
+    }
+    let mut project = Project {
+        project_name: saved.project_name,
+        tokenizer: saved.tokenizer,
+        vocabulary: HashMap::with_capacity(saved.vocabulary.original.len()),
+        vocabulary_comments: HashMap::with_capacity(saved.vocabulary.original.len()),
+        formatted_word_comments,
+        segments: Vec::with_capacity(saved.sentences.len()),
+        dictionary_start,
+        formation_rules: saved.formation,
+        ..Project::default()
+    };
+    // A comment belongs to the spelling, even when only one of several
+    // chains carries it in the input. Rows below claim their exact chains.
+    for token in &formatted_tokens {
+        check_execution()?;
+        if project
+            .formatted_word_comments
+            .contains_key(&token.original)
+        {
+            project
+                .retained_formatted_words
+                .entry(token.original.clone())
+                .or_default()
+                .insert(token.clone());
+        }
+    }
     for (sentence_idx, sentence) in saved.sentences.into_iter().enumerate() {
         check_execution()?;
         let mut tokens = Vec::with_capacity(sentence.words.len());
         for (token_idx, word_ref) in sentence.words.into_iter().enumerate() {
             check_execution()?;
             let invalid_reference = || {
+                let location = match dictionary_start {
+                    Some(start) if sentence_idx >= start => {
+                        let number = sentence_idx - start + 1;
+                        if token_idx == 0 {
+                            format!("Dictionary item [D{number}], keyword")
+                        } else {
+                            format!("Dictionary item [D{number}], token {token_idx}")
+                        }
+                    }
+                    _ => format!("Sentence {sentence_idx}, token {token_idx}"),
+                };
                 AppError::InvalidProjectFormat(format!(
-                    "Sentence {sentence_idx}, token {token_idx}: invalid word reference {word_ref}"
+                    "{location}: invalid word reference {word_ref}"
                 ))
             };
             let token = if word_ref >= 0 {
@@ -121,35 +177,50 @@ pub fn try_convert_from_saved_project_v2(mut saved: SavedProjectV2) -> AppResult
                 // Add before negating so i64::MIN cannot overflow.
                 let formatted_idx =
                     usize::try_from(-(word_ref + 1)).map_err(|_| invalid_reference())?;
-                formatted_tokens
+                let token = formatted_tokens
                     .get(formatted_idx)
-                    .ok_or_else(invalid_reference)?
-                    .clone()
+                    .ok_or_else(invalid_reference)?;
+                project.mark_formation_active(token);
+                token.clone()
             };
             tokens.push(token);
         }
-        segments.push(Segment {
+        if let Some((&position, _)) = sentence.separators.last_key_value()
+            && position >= tokens.len()
+        {
+            return Err(AppError::InvalidProjectFormat(format!(
+                "Separator index {position} is out of range for a row with {} words",
+                tokens.len()
+            )));
+        }
+        let segment = Segment {
             tokens,
+            leading_separator: sentence.leading_separator,
+            separators: sentence.separators,
             translation: sentence.meaning,
             comment: sentence.comment,
-        });
+        };
+        if let Some(start) = dictionary_start
+            && sentence_idx >= start
+            && segment.dictionary_keyword().is_none()
+        {
+            let number = sentence_idx - start + 1;
+            return Err(AppError::InvalidProjectFormat(format!(
+                "Dictionary item [D{number}], keyword must not be blank"
+            )));
+        }
+        project.segments.push(segment);
     }
 
-    let mut vocabulary = HashMap::with_capacity(saved.vocabulary.original.len());
-    let mut vocabulary_comments = HashMap::with_capacity(saved.vocabulary.original.len());
     for entry in saved.vocabulary.original {
         check_execution()?;
-        vocabulary.insert(entry.word.clone(), entry.meaning);
-        vocabulary_comments.insert(entry.word, entry.comment);
+        project.vocabulary.insert(entry.word.clone(), entry.meaning);
+        project
+            .vocabulary_comments
+            .insert(entry.word, entry.comment);
     }
 
     check_execution()?;
-    Ok(Project {
-        project_name: saved.project_name,
-        vocabulary,
-        vocabulary_comments,
-        formatted_word_comments,
-        segments,
-        formation_rules: saved.formation,
-    })
+    project.group_dictionary_items();
+    Ok(project)
 }

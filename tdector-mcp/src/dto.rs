@@ -151,7 +151,7 @@ impl From<tdector_io::IoError> for ToolError {
 #[derive(Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Success<T> {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = api::RESULT_SCHEMA_VERSION, max = api::RESULT_SCHEMA_VERSION))]
     schema_version: u32,
     ok: bool,
     session: SessionMeta,
@@ -161,7 +161,7 @@ pub struct Success<T> {
 #[derive(Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Failure {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = api::RESULT_SCHEMA_VERSION, max = api::RESULT_SCHEMA_VERSION))]
     schema_version: u32,
     ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -182,7 +182,7 @@ pub fn success<T: Serialize>(
     limit: usize,
 ) -> Result<CallToolResult, ToolError> {
     let value = serde_json::to_value(Envelope::Success(Success {
-        schema_version: 1,
+        schema_version: api::RESULT_SCHEMA_VERSION,
         ok: true,
         session,
         data,
@@ -212,7 +212,7 @@ pub fn failure(session: Option<SessionMeta>, mut error: ToolError, limit: usize)
     error.message.truncate(length);
     loop {
         let value = serde_json::to_value(Envelope::<serde_json::Value>::Failure(Failure {
-            schema_version: 1,
+            schema_version: api::RESULT_SCHEMA_VERSION,
             ok: false,
             session: session.clone(),
             error: error.clone(),
@@ -331,7 +331,7 @@ read_args!(SegmentsArgs {
     #[serde(default = "default_limit")]
     #[schemars(range(min = 1, max = 200))] pub limit: usize,
 });
-read_args!(SegmentArgs { pub segment_index: usize, });
+read_args!(SegmentArgs { pub segment_id: tdector_app::SegmentId, });
 read_args!(PageArgs {
     #[serde(default)] pub offset: usize,
     #[serde(default = "default_limit")]
@@ -378,7 +378,7 @@ pub struct EditArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AnnotationBatch {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = api::BATCH_SCHEMA_VERSION, max = api::BATCH_SCHEMA_VERSION))]
     pub schema_version: u32,
     #[schemars(length(min = 1, max = 100))]
     pub commands: Vec<Annotation>,
@@ -396,11 +396,11 @@ pub enum Annotation {
         meaning: String,
     },
     SetTranslation {
-        segment_index: usize,
+        segment_id: tdector_app::SegmentId,
         translation: String,
     },
     SetComment {
-        segment_index: usize,
+        segment_id: tdector_app::SegmentId,
         #[serde(default)]
         token_index: Option<usize>,
         comment: String,
@@ -412,18 +412,18 @@ impl From<Annotation> for api::Mutation {
         match value {
             Annotation::SetGloss { word, meaning } => Self::SetGloss { word, meaning },
             Annotation::SetTranslation {
-                segment_index,
+                segment_id,
                 translation,
             } => Self::SetTranslation {
-                segment_index,
+                segment_id,
                 translation,
             },
             Annotation::SetComment {
-                segment_index,
+                segment_id,
                 token_index,
                 comment,
             } => Self::SetComment {
-                segment_index,
+                segment_id,
                 token_index,
                 comment,
             },

@@ -12,5 +12,7 @@ pub(crate) mod states;
 
 pub use menu::render_menu_bar;
 pub use pagination::render_pagination;
+pub use popups::definition::DefinitionPopup;
+pub use popups::reference::ReferencePopup;
 pub use segment::{render_clickable_tokens, render_segment};
 pub use states::DecryptionApp;

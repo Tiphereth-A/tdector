@@ -4,7 +4,7 @@ use crate::consts::{
     colors::{FONT_DARK, FONT_LIGHT},
     ui::PANEL_SPACING,
 };
-use crate::enums::{DictionaryPopupType, PopupRequest, SortMode, UiAction};
+use crate::enums::{PopupRequest, SortMode, UiAction};
 use crate::ui;
 use crate::ui::states::state::DecryptionApp;
 
@@ -151,16 +151,12 @@ impl DecryptionApp {
                                         *popup_request = Some(PopupRequest::Similar(seg_num - 1));
                                     }
                                     UiAction::ShowDefinition(word) => {
-                                        *popup_request = Some(PopupRequest::Dictionary(
-                                            word.to_string(),
-                                            DictionaryPopupType::Definition,
-                                        ));
+                                        *popup_request =
+                                            Some(PopupRequest::Definition(word.to_string()));
                                     }
                                     UiAction::ShowReference(word) => {
-                                        *popup_request = Some(PopupRequest::Dictionary(
-                                            word.to_string(),
-                                            DictionaryPopupType::Reference,
-                                        ));
+                                        *popup_request =
+                                            Some(PopupRequest::Reference(word.to_string()));
                                     }
                                     UiAction::None => {}
                                 }
@@ -188,7 +184,7 @@ impl DecryptionApp {
     fn render_empty_state(ui: &mut egui::Ui, filter_text: &str) {
         ui.centered_and_justified(|ui| {
             if filter_text.is_empty() {
-                ui.label("Import a text file or open a project to begin.");
+                ui.label("Open a project or choose File > New Project... to import text files.");
             } else {
                 ui.label("No segments match filter.");
             }

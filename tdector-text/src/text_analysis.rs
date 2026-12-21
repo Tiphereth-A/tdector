@@ -5,51 +5,62 @@ use tdector_eval::{AppError, AppResult, TokenizationRule};
 pub struct TextProcessor;
 
 impl TextProcessor {
-    /// Split text into segments using the provided tokenization rule. Empty lines are skipped; other lines become separate segments.
+    /// Split sentence input into segments, skipping blank lines and empty token lists.
     pub fn segment_text_with_rule(
         text: &str,
         tokenization_rule: Option<&TokenizationRule>,
     ) -> AppResult<Vec<Segment>> {
-        let lines: Vec<&str> = text.lines().collect();
-        let mut segments = Vec::new();
+        let rule = tokenization_rule.ok_or_else(|| {
+            AppError::InvalidProjectFormat("No tokenization rule provided".to_string())
+        })?;
+        rule.validate()?;
 
-        for line in lines {
-            // Skip empty lines
-            if line.trim().is_empty() {
-                continue;
+        text.lines()
+            .enumerate()
+            .filter_map(|(index, line)| {
+                Self::segment_input_line(line, rule, "Sentence", index + 1).transpose()
+            })
+            .collect()
+    }
+
+    /// Add the physical input line to script errors while preserving the Rhai diagnostic.
+    pub fn segment_input_line(
+        line: &str,
+        rule: &TokenizationRule,
+        source: &str,
+        line_number: usize,
+    ) -> AppResult<Option<Segment>> {
+        Self::segment_line_with_rule(line, rule).map_err(|error| match error {
+            AppError::ScriptExecutionError(message) => {
+                AppError::ScriptExecutionError(format!("{source} line {line_number}: {message}"))
             }
+            other => other,
+        })
+    }
 
-            // Get tokenization rule (fail if none provided)
-            let rule = tokenization_rule.ok_or_else(|| {
-                AppError::InvalidProjectFormat("No tokenization rule provided".to_string())
-            })?;
-
-            // Tokenize the line using the Rhai script
-            let token_strings = rule.tokenize(line)?;
-
-            // Convert token strings to Token objects
-            let tokens = token_strings
-                .into_iter()
-                .map(|text| Token {
-                    original: text,
-                    base_word: None,
-                    formation_rule_indices: Vec::new(),
-                })
-                .collect();
-
-            // Create and add segment if it has tokens
-            let segment = Segment {
-                tokens,
-                translation: String::new(),
-                comment: String::new(),
-            };
-
-            if !segment.tokens.is_empty() {
-                segments.push(segment);
-            }
+    /// Tokenize a single line, omitting blank lines and empty token lists.
+    pub fn segment_line_with_rule(
+        line: &str,
+        rule: &TokenizationRule,
+    ) -> AppResult<Option<Segment>> {
+        if line.trim().is_empty() {
+            return Ok(None);
         }
-
-        Ok(segments)
+        let parts = rule.tokenize(line)?;
+        let tokens: Vec<_> = parts
+            .tokens
+            .into_iter()
+            .map(|original| Token {
+                original,
+                ..Token::default()
+            })
+            .collect();
+        Ok((!tokens.is_empty()).then_some(Segment {
+            tokens,
+            leading_separator: parts.leading_separator,
+            separators: parts.separators,
+            ..Segment::default()
+        }))
     }
 
     /// Calculate what percentage of a segment has been translated. Returns 1.0 if translation is present and non-empty, 0.0 otherwise.

@@ -38,11 +38,13 @@ Pass `--session SESSION` to address a specific session; `TDECTOR_GUI_SESSION` is
 
 Each GUI control request or reply can contain up to 8 MiB including its final newline and up to 262,144 JSON values. The count includes the root, each array element, and each object member's value. Text counts as one value regardless of its length. The transport rejects an over-limit frame with `message_too_large`. If the client receives such a frame after sending a command, it reports `outcome_unknown` with `message_too_large` as the cause.
 
-Commands return the standard CLI report envelope with `--json`:
+`gui start` reports `protocol_version` 2. Clients and hosts must use the same protocol version. A mismatch returns `protocol_mismatch` before the host dispatches a command. The session locator format is unchanged.
+
+With `--json`, GUI commands use the standard CLI report envelope shown below.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ok": true,
   "data": { "handle": "w-opaque-id", "kind": "word-comment", "reused": false }
 }
@@ -58,9 +60,9 @@ Use `tdector gui COMMAND --help` for argument details.
 | --- | --- |
 | `start [--project FILE] [--font FILE] [--width W --height H]` | Launch a host and return its session and main-window handle. |
 | `repl` | Attach an interactive prompt. |
-| `status` | Inspect project name, dirty state, generation, and capabilities. |
+| `status` | Inspect the project name, sentence and dictionary item counts, combined segment count, dirty state, generation, and capabilities. |
 | `windows` | Discover open windows, dialogs, and context menus. |
-| `open KIND [--word WORD] [--segment N] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
+| `open KIND [ID] [--word WORD] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
 | `inspect HANDLE` | Read target, geometry, controls, current values, and actions. |
 | `move HANDLE --x X --y Y` | Move the main window or an internal view. |
 | `resize HANDLE --width W --height H` | Resize a resizable window; inspect the resulting constraints. |
@@ -71,7 +73,7 @@ Use `tdector gui COMMAND --help` for argument details.
 | `invoke HANDLE ACTION` | Run an advertised action. |
 | `close HANDLE` | Close a popup or request shutdown of the main window. |
 | `load FILE` | Replace the live project from an explicit path. |
-| `import FILE` | Read text and open Import Options. |
+| `new [--sentences FILE] [--dictionary FILE] --tokenizer TOKENIZER [--replace-text] [--review]` | Create a project from one or both files. Add `--replace-text` to retain vocabulary, word comments and formation rules. Add `--review` to open the prefilled New Project dialog. |
 | `font FILE` | Load a sentence font and repaint. |
 | `save [--output FILE] [--overwrite]` | Explicitly save the live project. |
 | `export typst --output FILE [--overwrite]` | Export the current project. |
@@ -79,21 +81,35 @@ Use `tdector gui COMMAND --help` for argument details.
 | `screenshot --output FILE [--overwrite]` | Save the rendered GUI framebuffer as PNG for visual checks. |
 | `quit [--discard]` | Request shutdown; `--discard` explicitly abandons unsaved edits. |
 
-The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. Import Options, Custom Tokenization, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
+The `new` command replaces the previous GUI `import` command. Use `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer PATH` for a UTF-8 Rhai script. Paths resolve in the client. The saved JSON contains the tokenizer source, including for built-in tokenizers.
 
-Segment and token arguments are zero-based. Displayed segment `[7]` is `--segment 6`; displayed segment `[275]` is `--segment 274`. A word's surface form and its base form can differ. Query `segment show` or inspect the selected token before reusing a coordinate from a fixture.
+By default, the new project starts without vocabulary, word comments or formation rules from the current project. `--replace-text` keeps those fields and preselects the corresponding checkbox during review. Both modes use the selected text file's name and clear the previous save path. At least one sentence or dictionary line must produce a nonblank token. A dictionary line can contain just a keyword. Empty or whitespace-only keywords are rejected.
 
-For `word-formation`, supply both `--segment` and `--token` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates; a word-only request uses the first matching occurrence.
+```bash
+tdector gui new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai --review
+```
+
+Without `--review`, the command applies the inputs immediately and reports the row counts. With `--review`, it returns the `import-options` handle. If the current project has unsaved changes, either mode returns a confirmation handle first. Invoke `confirm` to continue with the selected mode or `cancel` to keep the current project. Use `gui save --output FILE` to write the new project.
+
+The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. New Project, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
+
+For a popup that targets a row, pass the displayed ID without brackets after the popup kind. For example, `open segment-comment S1` opens the first sentence and `open word-menu D1 --token 0` opens the menu for the first dictionary keyword. Each dictionary meaning has its own ID. Token indices stay zero-based. Both the GUI command and its REPL reject the old `--segment` flag.
+
+For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
+
+Use the `segment_id` string from list and lookup results as the positional ID. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The main window lists these IDs in `displayed_segments`. The JSON protocol requires `segment_id` for row targets and rejects numeric IDs, `segment` and `segment_index`.
 
 ## Handles, controls, and edits
 
 Handles are opaque application identifiers. Moving, resizing, focusing, or pinning preserves a handle. Closing invalidates it permanently. Reopening gets a new handle. The main handle survives project replacement; project-specific views and control identifiers do not. Controls that address project data include the project generation, so stale identifiers fail instead of silently editing replacement data. Discover current controls using `inspect` after loading or importing.
 
+When a formation edit brings previously separated meanings of a keyword together, dictionary positions change immediately. The `invoke` result includes `moved_segments` mapping each affected old ID to its new ID, just like the headless formation command. Open comment drafts and similarity views follow the same meanings. The GUI advances the control generation and invalidates handles for moved targets. Use `windows` and `inspect` to get current handles, row IDs and controls before editing again.
+
 Ordinary dialogs are singletons. Opening the same kind and target returns the existing handle without resetting the draft. A different target in an occupied singleton returns `already_open` and the existing handle. Close that view or pin it where supported before opening another target. Pinned definition, reference, and segment-similarity views can coexist. Mouse-opened views participate in the same discovery and lifecycle.
 
 Word-comment identity includes the full comment target: base-word and derived-word comments remain separate even when their spelling is identical. Inspection exposes this as `target.comment_target` with `kind` (`base_word` or `formatted_word`) and `word`. Transient word and segment context menus retarget on mouse right-click; changing the target invalidates the previous menu handle. Direct control `open` requests retain the singleton behavior above.
 
-`inspect` supplies control types, enum choices, read-only/disabled state, and commit behavior. Use those returned identifiers and choices rather than treating displayed labels or egui widget IDs as an API. Project fields use generation-qualified identifiers, for example `gN:segment:7:translation`; obtain `N` and the full identifier from the current inspection. The main `page` control is zero-based; the `jump` draft uses one-based page numbers and takes effect when the `jump` action is invoked.
+`inspect` supplies control types, enum choices, read-only/disabled state, and commit behavior. Use those returned identifiers and choices rather than treating displayed labels or egui widget IDs as an API. Project fields use generation-qualified identifiers, for example `gN:segment:S1:translation`; obtain `N` and the full identifier from the current inspection. The main `page` control is zero-based; the `jump` draft uses one-based page numbers and takes effect when the `jump` action is invoked.
 
 | Surface | Behavior |
 | --- | --- |
@@ -104,13 +120,14 @@ Word-comment identity includes the full comment target: base-word and derived-wo
 | Apply formation rule | Base word, search, and selected rule update the preview; Apply commits. |
 | New formation rule | Description, type, script, and test word update a draft and preview; Create commits. |
 | Formation chain/removal | Chain inspection is read-only; removal requires the advertised confirmation action. |
-| Custom tokenizer | Script and test text are drafts; Test previews and Apply imports. |
-| Import Options | Select word-based, character-based, or custom-script tokenization, or Cancel. |
+| New Project | Set `replace-text` to `true` or `false` to control whether to keep vocabulary, word comments and formation rules. Set `tokenizer` to `word-based` (default), `character-based`, or `custom-script`. Only the custom script is editable. The `preview` updates as `script` or `test-text` changes. Invoke `apply` to import both inputs or `cancel` to discard them. |
 | Context menus, Error, Confirmation | Invoke the same available operations as the visible UI. |
+
+The `import-options` handle stays open across tokenizer changes. Its inspection results include nonblank sentence and dictionary line counts, `preview_separators`, `preview_leading_separator` and any preview error. The `test` action returns words in `preview` with separate `separators` and `leading_separator` fields. Keys in `separators` are zero-based word indices. Row text uses each separator verbatim, including spaces. A missing separator between words defaults to one space. The `word-based` and `character-based` actions still import immediately. The `custom-script` action selects that mode and returns the same handle.
 
 Unavailable actions return `action_disabled`; writes to derived or otherwise read-only values return `read_only_control`. Closing a dirty main window returns `closed: false` with a confirmation handle. Invoke the advertised confirmation/cancellation action on that handle; it is associated with the pending operation. A successful shutdown replies before terminating the host.
 
-Direct file paths remove the need to automate OS file pickers. Controlled project saves use native atomic replacement and conflict checks and acknowledge the exact saved snapshot only after success. As with headless CLI and MCP saves, use one writer per project; these checks are not interprocess locking. Project edits never autosave. GUI handles, layout, and session locators are not stored in project JSON, and the saved-project format is unchanged.
+Direct file paths remove the need to automate OS file pickers. Controlled project saves use native atomic replacement and conflict checks and acknowledge the exact saved snapshot only after success. As with headless CLI and MCP saves, use one writer per project; these checks are not interprocess locking. Project edits never autosave. GUI handles, layout, and session locators stay outside project JSON.
 
 ## Geometry and rendering
 
@@ -135,7 +152,7 @@ Inside the prompt:
 
 ```text
 windows
-open segment-comment --segment 0
+open segment-comment S1
 set w-opaque-id comment --value "Check this translation"
 get w-opaque-id comment
 invoke w-opaque-id save
@@ -148,31 +165,3 @@ The prompt uses the same Clap commands with `shlex` tokenization on every platfo
 The REPL reserves stdin for commands and rejects `--value-file -`. Ordinary shell commands can read that value from stdin. `exit` or EOF detaches; `quit` requests GUI shutdown. A session can be reattached from a later prompt or controlled by separate shell commands.
 
 `set --value` parses valid JSON values and otherwise treats its argument as text. For a text field that should contain a number or another JSON literal, encode it as a JSON string (for example `--value '"123"'`) or use `--value-file` to preserve literal text. The screenshot generator encodes values with Python's `json.dumps` and passes argument arrays without a shell.
-
-## README reproduction
-
-[sample/generate_screenshots.py](../sample/generate_screenshots.py) rebuilds both README screenshots on Windows, macOS, and Linux. It requires Python 3.9 or later and uses only the standard library. The GUI-enabled executable itself does not require Python.
-
-On macOS or Linux:
-
-```bash
-python3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdector
-```
-
-On Windows with the Python launcher (use `python` if preferred):
-
-```powershell
-py -3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdector.exe
-```
-
-The only option is `--tdector`, which defaults to `tdector` on `PATH`. A supplied executable path resolves from the current directory. Sample projects, the font, and output PNGs are located relative to the script, so the current directory need not be the repository root. The generator performs no project save, export, or draft commit action.
-
-The Epigraph composition uses a 1280 by 960 logical client area; Ginger uses 1400 by 1000. At high DPI, these can exceed the physical display. If the window manager constrains the startup size, the generator requests the full composition size with `resize` and checks the observed dimensions. It stops if the platform still refuses that size. Renderer screenshots include the full client canvas even when a window extends beyond the desktop.
-
-Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for index 6, references for the plural god at segment 7/token 1, its `Plural Noun` formation draft, and its chain.
-
-Ginger sets dark theme/filter `k.`/shortest length/page size 50, scrolls to displayed segment `[275]`, and opens similarity for index 274, pinned definition and references for `subteta`, token similarity, and the `subtetaf` chain at segment 187/token 2. The new rule has description `-a`, derivation type, an append-`a` script, test word `subtet`, and preview `subteta`. That draft remains open for the capture without invoking Create.
-
-The generator captures the app's rendered framebuffer, excluding native window decorations and other applications, and closes each session afterward. It replaces `sample/epigraph.png` and `sample/ginger.png` only after both captures succeed. A failed capture leaves the existing images in place. See the [sample instructions](../sample/README.md#regenerate-screenshots) for the build command.
-
-For a separate session you control yourself, use `tdector gui screenshot --session SESSION --output capture.png`. An existing output requires `--overwrite`.

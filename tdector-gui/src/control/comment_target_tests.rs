@@ -89,7 +89,7 @@ fn base_and_identity_derived_comments_do_not_reuse_or_save_each_others_target() 
     let base = open(
         &mut app,
         &ctx,
-        json!({"kind":"word-comment","segment":0,"token":1}),
+        json!({"kind":"word-comment","segment_id":"S1","token":1}),
     );
     assert_eq!(comment_value(&mut app, &ctx, &base), "base comment");
     execute(
@@ -103,7 +103,7 @@ fn base_and_identity_derived_comments_do_not_reuse_or_save_each_others_target() 
         .control_execute(
             &ctx,
             "open",
-            json!({"kind":"word-comment","segment":0,"token":0}),
+            json!({"kind":"word-comment","segment_id":"S1","token":0}),
         )
         .expect_err(
             "same spelling with different comment ownership occupies another singleton target",
@@ -130,7 +130,7 @@ fn base_and_identity_derived_comments_do_not_reuse_or_save_each_others_target() 
     let derived = open(
         &mut app,
         &ctx,
-        json!({"kind":"word-comment","segment":0,"token":0}),
+        json!({"kind":"word-comment","segment_id":"S1","token":0}),
     );
     assert_ne!(base, derived);
     assert_eq!(comment_value(&mut app, &ctx, &derived), "derived comment");
@@ -138,7 +138,7 @@ fn base_and_identity_derived_comments_do_not_reuse_or_save_each_others_target() 
         .control_execute(
             &ctx,
             "open",
-            json!({"kind":"word-comment","segment":1,"token":1}),
+            json!({"kind":"word-comment","segment_id":"S2","token":1}),
         )
         .expect_err("derived singleton must also reject a base target with the same spelling");
     assert_eq!(conflict.code, "already_open");
@@ -175,7 +175,7 @@ fn equal_full_comment_targets_reuse_drafts_across_token_coordinates() {
         let handle = open(
             &mut app,
             &ctx,
-            json!({"kind":"word-comment","segment":0,"token":token}),
+            json!({"kind":"word-comment","segment_id":"S1","token":token}),
         );
         execute(
             &mut app,
@@ -187,7 +187,7 @@ fn equal_full_comment_targets_reuse_drafts_across_token_coordinates() {
             &mut app,
             &ctx,
             "open",
-            json!({"kind":"word-comment","segment":1,"token":token}),
+            json!({"kind":"word-comment","segment_id":"S2","token":token}),
         );
         assert_eq!(reused["handle"], handle);
         assert_eq!(reused["reused"], true);
@@ -227,7 +227,7 @@ fn registry_reconciliation_replaces_identity_when_comment_ownership_changes() {
     let base = open(
         &mut app,
         &ctx,
-        json!({"kind":"word-comment","segment":0,"token":1}),
+        json!({"kind":"word-comment","segment_id":"S1","token":1}),
     );
     // Model replacement of the typed GUI draft independently of control_open.
     // Registry reconciliation must use its actual ownership, not just its title.
@@ -264,7 +264,7 @@ fn registry_reconciliation_replaces_identity_when_comment_ownership_changes() {
         &mut app,
         &ctx,
         "open",
-        json!({"kind":"word-comment","segment":0,"token":0}),
+        json!({"kind":"word-comment","segment_id":"S1","token":0}),
     );
     assert_eq!(reused["handle"], derived);
     assert_eq!(reused["reused"], true);

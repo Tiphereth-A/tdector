@@ -5,27 +5,18 @@ const INPUT: &str = "tests/libs/project/sample/migrate_v1_to_v2.json";
 const EXPECTED: &str = "tests/libs/project/sample/migrate_v1_to_v2.expected.json";
 
 #[test]
-fn test_roundtrip_v1_to_v2() {
+fn test_migrate_v1_to_v2() {
     let v1_content = fs::read_to_string(INPUT).expect("Failed to read INPUT");
     let v1_value: Value = serde_json::from_str(&v1_content).expect("Failed to parse INPUT");
 
-    let project = tdector_file::project::load_project_from_json(v1_value)
-        .expect("Failed to load and convert v1 JSON to Project");
-
-    let saved_project = tdector_file::project::convert_to_saved_project(&project)
-        .expect("Failed to convert Project back to SavedProjectV2");
-
-    let saved_json =
-        serde_json::to_value(&saved_project).expect("Failed to serialize SavedProjectV2 to JSON");
+    let migrated = tdector_file::project::update_v1::migrate_v1_to_v2(v1_value)
+        .expect("Failed to migrate v1 JSON to v2");
 
     let expected_content = fs::read_to_string(EXPECTED).expect("Failed to read EXPECTED");
     let expected_value: Value =
         serde_json::from_str(&expected_content).expect("Failed to parse EXPECTED");
 
-    assert_eq!(
-        saved_json, expected_value,
-        "Serialized result does not match expected output"
-    );
+    assert_eq!(migrated, expected_value);
 }
 
 #[test]

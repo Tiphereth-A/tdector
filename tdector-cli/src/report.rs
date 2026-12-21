@@ -4,13 +4,14 @@ use std::fmt::Write as _;
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
+use tdector_app::api::RESULT_SCHEMA_VERSION;
 
 use crate::error::{Failure, Result};
 use crate::io;
 
 pub fn success(data: Value, json_mode: bool) -> Result<()> {
     let bytes = if json_mode {
-        json_bytes(&json!({"schema_version": 1, "ok": true, "data": data}))?
+        json_bytes(&json!({"schema_version": RESULT_SCHEMA_VERSION, "ok": true, "data": data}))?
     } else {
         let mut text = String::new();
         render(&data, 0, &mut text);
@@ -23,8 +24,10 @@ pub fn success(data: Value, json_mode: bool) -> Result<()> {
 pub fn failure(error: Failure, json_mode: bool) -> ExitCode {
     let exit_code = error.exit_code;
     if json_mode {
-        let result = json_bytes(&json!({"schema_version": 1, "ok": false, "error": error}))
-            .and_then(|bytes| io::write_stdout(&bytes).map_err(Failure::from));
+        let result = json_bytes(
+            &json!({"schema_version": RESULT_SCHEMA_VERSION, "ok": false, "error": error}),
+        )
+        .and_then(|bytes| io::write_stdout(&bytes).map_err(Failure::from));
         if let Err(write_error) = result {
             eprintln!("{}", write_error.message);
             return ExitCode::from(write_error.exit_code);

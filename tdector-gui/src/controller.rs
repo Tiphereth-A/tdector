@@ -4,11 +4,26 @@ use std::sync::{Arc, Mutex};
 
 use eframe::egui;
 use tdector_app::{Command, SaveToken};
-use tdector_eval::{AppError, AppResult, TokenizationRule};
+#[cfg(test)]
+use tdector_eval::TokenizationRule;
+use tdector_eval::{AppError, AppResult};
 
 use crate::enums::{AppAction, PinnedPopup};
 use crate::platform::{self, FileIO, FileType};
+use crate::ui::states::import::{ImportDialog, ImportFile, ImportTarget};
 use crate::ui::states::state::DecryptionApp;
+
+const STALE_IMPORT: &str =
+    "The project changed. Close this dialog and choose New Project... again.";
+
+fn decode_import_text(bytes: Vec<u8>, source: &str) -> AppResult<String> {
+    let mut text = String::from_utf8(bytes)
+        .map_err(|error| AppError::IoError(format!("Failed to decode {source}: {error}")))?;
+    if text.starts_with('\u{feff}') {
+        text.remove(0);
+    }
+    Ok(text)
+}
 
 /// Deliver platform results and wake the UI, including when the browser is otherwise idle.
 fn run_file_task<T: 'static>(
@@ -35,24 +50,76 @@ impl DecryptionApp {
         &mut self,
         command: Command,
         ctx: &egui::Context,
-    ) -> tdector_app::Result<bool> {
+    ) -> tdector_app::Result<tdector_app::CommandOutcome> {
         let text_revision = self.session.text_revision();
-        match self.session.execute(command) {
-            Ok(changed) => {
-                if changed {
+        match self.session.execute_with_row_moves(command) {
+            Ok(outcome) => {
+                if outcome.changed {
                     self.filter_dirty = true;
                     self.update_title(ctx);
+                    if !outcome.moved_segments.is_empty() {
+                        self.remap_segment_targets(&outcome.moved_segments, ctx);
+                    }
                     if text_revision != self.session.text_revision() {
                         self.refresh_similarity_views();
                     }
                     ctx.request_repaint();
                 }
-                Ok(changed)
+                Ok(outcome)
             }
             Err(error) => {
                 self.error_message = Some(error.to_string());
                 ctx.request_repaint();
                 Err(error)
+            }
+        }
+    }
+
+    /// Keep open drafts and searches attached to their original meaning.
+    /// A control referring to the previous row number must no longer edit it.
+    fn remap_segment_targets(
+        &mut self,
+        moved: &std::collections::BTreeMap<usize, usize>,
+        ctx: &egui::Context,
+    ) {
+        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+        self.control_windows.borrow_mut().invalidate_row_controls();
+        ctx.memory_mut(|memory| {
+            if let Some(id) = memory.focused() {
+                memory.surrender_focus(id);
+            }
+        });
+        self.cached_filtered_indices.clear();
+        self.word_menu_popup = None;
+        self.sentence_menu_popup = None;
+        for target in [
+            self.similar_popup.as_mut().map(|(index, _)| index),
+            self.formatting_chain_popup
+                .as_mut()
+                .map(|d| &mut d.sentence_idx),
+            self.remove_formation_rule_popup
+                .as_mut()
+                .map(|d| &mut d.sentence_idx),
+            self.update_sentence_comment_popup
+                .as_mut()
+                .map(|d| &mut d.segment_idx),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Some(&new) = moved.get(target) {
+                *target = new;
+            }
+        }
+        for popup in &mut self.pinned_popups {
+            if let PinnedPopup::Similar(target, _, _, title) = popup
+                && let Some(&new) = moved.get(target)
+            {
+                *target = new;
+                *title = format!(
+                    "📌 Similar to {}",
+                    self.session.project().segment_label(new)
+                );
             }
         }
     }
@@ -82,6 +149,7 @@ impl DecryptionApp {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn import_text(
         &mut self,
         content: &str,
@@ -89,18 +157,48 @@ impl DecryptionApp {
         rule: &TokenizationRule,
         ctx: &egui::Context,
     ) -> bool {
-        match self.session.import_text(content, name, rule) {
-            Ok(()) => {
-                self.project_filename = None;
-                self.reset_project_view(ctx);
-                true
-            }
-            Err(error) => {
-                self.error_message = Some(error.to_string());
-                ctx.request_repaint();
-                false
-            }
+        if self.session.import_text(content, name, rule).is_err() {
+            return false;
         }
+        self.project_filename = None;
+        self.reset_project_view(ctx);
+        true
+    }
+
+    pub(crate) fn apply_import(&mut self, ctx: &egui::Context) -> tdector_app::Result<()> {
+        let dialog = self.pending_import.take().ok_or_else(|| {
+            tdector_app::Error::InvalidInput("The New Project dialog is closed.".into())
+        })?;
+        let result = self.create_project(&dialog, ctx);
+        if result.is_err() {
+            self.pending_import = Some(dialog);
+        }
+        result
+    }
+
+    pub(crate) fn create_project(
+        &mut self,
+        dialog: &ImportDialog,
+        ctx: &egui::Context,
+    ) -> tdector_app::Result<()> {
+        if !dialog.can_import() {
+            return Err(tdector_app::Error::InvalidInput(
+                "Choose a nonempty text file first.".into(),
+            ));
+        }
+        if dialog.revision != self.session.revision() {
+            return Err(tdector_app::Error::InvalidInput(STALE_IMPORT.into()));
+        }
+        self.session.create_project(
+            &dialog.sentences.text,
+            &dialog.dictionary.text,
+            dialog.name(),
+            &dialog.rule(),
+            dialog.replace_text,
+        )?;
+        self.project_filename = None;
+        self.reset_project_view(ctx);
+        Ok(())
     }
 
     pub(crate) fn reset_project_view(&mut self, ctx: &egui::Context) {
@@ -121,14 +219,19 @@ impl DecryptionApp {
         self.update_title(ctx);
     }
 
-    pub(crate) fn load_text_file(&mut self, ctx: &egui::Context) {
-        let revision = self.session.revision();
-        run_file_task(ctx, self.pending_text_file.clone(), async move {
-            let kind = FileType::Text;
-            let (bytes, name, _) = FileIO::pick_file(kind.filter_name(), kind.extensions()).await?;
-            let text = String::from_utf8(bytes)
-                .map_err(|error| AppError::IoError(format!("Failed to decode file: {error}")))?;
-            Ok((revision, text, name))
+    pub(crate) fn pick_import_file(&mut self, target: ImportTarget, ctx: &egui::Context) {
+        let Some(dialog) = &mut self.pending_import else {
+            return;
+        };
+        let pending = Arc::new(Mutex::new(None));
+        dialog.pending_read = Some(pending.clone());
+        run_file_task(ctx, pending, async move {
+            let (label, kind) = match target {
+                ImportTarget::Text(source) => (source.label(), FileType::Text),
+                ImportTarget::Script => (FileType::Rhai.filter_name(), FileType::Rhai),
+            };
+            let (bytes, name, _) = FileIO::pick_file(label, kind.extensions()).await?;
+            Ok((target, name, decode_import_text(bytes, label)?))
         });
     }
 
@@ -258,7 +361,10 @@ impl DecryptionApp {
             return;
         }
         match action {
-            AppAction::Import => self.load_text_file(ctx),
+            AppAction::Import => {
+                self.pending_import
+                    .get_or_insert_with(|| ImportDialog::new(self.session.revision()));
+            }
             AppAction::Open => self.load_project(ctx),
             AppAction::Export => self.export_typst(ctx),
             AppAction::Quit => {
@@ -275,22 +381,24 @@ impl DecryptionApp {
     }
 
     pub(crate) fn process_pending_file_operations(&mut self, ctx: &egui::Context) {
-        let result = self
-            .pending_text_file
-            .lock()
-            .ok()
-            .and_then(|mut pending| pending.take());
-        if let Some(result) = result {
-            match result {
-                Ok((revision, _, _)) if revision != self.session.revision() => {
-                    self.error_message = Some(
-                        "The project changed while the text file was loading. Please try Import again."
-                            .into(),
-                    );
+        if let Some(dialog) = &mut self.pending_import {
+            let result = dialog
+                .pending_read
+                .as_ref()
+                .and_then(|pending| pending.lock().ok()?.take());
+            if let Some(result) = result {
+                dialog.pending_read = None;
+                match result {
+                    Ok(_) if dialog.revision != self.session.revision() => {
+                        self.error_message = Some(STALE_IMPORT.into());
+                    }
+                    Ok((ImportTarget::Text(source), name, text)) => {
+                        dialog.set_file(source, ImportFile::new(name, text));
+                    }
+                    Ok((ImportTarget::Script, _, script)) => dialog.set_script(script),
+                    Err(AppError::OperationCancelled) => {}
+                    Err(error) => self.error_message = Some(error.to_string()),
                 }
-                Ok((_, content, name)) => self.pending_import = Some((content, name)),
-                Err(AppError::OperationCancelled) => {}
-                Err(error) => self.error_message = Some(error.to_string()),
             }
         }
 
@@ -383,6 +491,7 @@ impl DecryptionApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::states::import::{Source, Tokenizer};
     use tdector_eval::FormationType;
 
     fn imported_app(content: &str, ctx: &egui::Context) -> DecryptionApp {
@@ -394,6 +503,91 @@ mod tests {
             ctx,
         ));
         app
+    }
+
+    #[test]
+    fn picked_text_files_ignore_one_utf8_bom_before_tokenization() {
+        let mut app = DecryptionApp::default();
+        let ctx = egui::Context::default();
+        app.trigger_action(AppAction::Import, &ctx);
+        let draft = app.pending_import.as_mut().expect("empty dialog");
+        assert!(!draft.can_import());
+        for (source, text) in [
+            (Source::Dictionary, "\u{feff}cat animal\ncat pet"),
+            (Source::Sentences, "\u{feff}cat runs"),
+        ] {
+            let content = decode_import_text(text.into(), source.label()).expect("text");
+            let result = (ImportTarget::Text(source), source.label().into(), content);
+            let draft = app.pending_import.as_mut().expect("draft");
+            draft.pending_read = Some(Arc::new(Mutex::new(Some(Ok(result)))));
+            app.process_pending_file_operations(&ctx);
+        }
+        assert!(!app.session.is_dirty());
+        app.apply_import(&ctx).expect("commit both files");
+        assert!(app.pending_import.is_none());
+        assert_eq!(app.session.project().project_name, "sentences");
+        let (definitions, usages) = app.session.lookup_maps();
+        assert_eq!(definitions.expect("definitions")["cat"], [1, 2]);
+        assert_eq!(usages.expect("usages")["cat"], [0, 1, 2]);
+    }
+
+    #[test]
+    fn picked_tokenizer_script_updates_the_selected_preview_and_project() {
+        let mut app = DecryptionApp::default();
+        let ctx = egui::Context::default();
+        app.trigger_action(AppAction::Import, &ctx);
+        let draft = app.pending_import.as_mut().expect("draft");
+        draft.set_file(
+            Source::Sentences,
+            ImportFile::new("example.txt".into(), "first\ncat|runs".into()),
+        );
+        draft.select_line(Source::Sentences, 1);
+        let script = "fn tokenize(line) { line.split(\"|\").map(|w| [0, w]) }\n";
+        let result = (ImportTarget::Script, "split.rhai".into(), script.into());
+        draft.pending_read = Some(Arc::new(Mutex::new(Some(Ok(result)))));
+        assert!(!draft.can_import());
+        app.process_pending_file_operations(&ctx);
+
+        let draft = app.pending_import.as_ref().expect("draft");
+        assert_eq!(draft.tokenizer, Tokenizer::Custom);
+        assert_eq!(draft.selected, Some((Source::Sentences, 1)));
+        assert_eq!(draft.test_text, "cat|runs");
+        assert_eq!(
+            draft.preview.as_ref().expect("preview").tokens,
+            ["cat", "runs"]
+        );
+        assert!(!app.session.is_dirty());
+        app.apply_import(&ctx).expect("create project");
+        let project = app.session.project();
+        assert_eq!(project.project_name, "example.txt");
+        assert_eq!(project.tokenizer.as_deref(), Some(script));
+        assert_eq!(project.segments[1].tokens[1].original, "runs");
+    }
+
+    #[test]
+    fn cancelling_a_script_pick_preserves_the_draft() {
+        let mut app = DecryptionApp::default();
+        let ctx = egui::Context::default();
+        app.trigger_action(AppAction::Import, &ctx);
+        let draft = app.pending_import.as_mut().expect("draft");
+        draft.test_text = "two words".into();
+        let script = "fn tokenize(line) { [[0, line]] }";
+        draft.set_script(script.into());
+        draft.pending_read = Some(Arc::new(Mutex::new(Some(Err(
+            AppError::OperationCancelled,
+        )))));
+        app.process_pending_file_operations(&ctx);
+
+        let draft = app.pending_import.as_ref().expect("draft");
+        assert!(draft.pending_read.is_none());
+        assert_eq!(draft.tokenizer, Tokenizer::Custom);
+        assert_eq!(draft.custom_script, script);
+        assert_eq!(
+            draft.preview.as_ref().expect("preview").tokens,
+            ["two words"]
+        );
+        assert!(!draft.can_import());
+        assert!(app.error_message.is_none());
     }
 
     #[test]
@@ -464,7 +658,7 @@ mod tests {
 
         let imported = app.session.save_snapshot().expect("replacement snapshot");
         let json = String::from_utf8(old.bytes).expect("JSON");
-        app.pending_import = Some(("stale text".into(), "Old import".into()));
+        app.execute_action(AppAction::Import, &ctx);
         *app.pending_project_file.lock().expect("project result") = Some(Ok((
             app.session.revision(),
             json,
@@ -662,7 +856,12 @@ mod tests {
         let ctx = egui::Context::default();
         for replace_project in [false, true] {
             let mut app = imported_app("cat", &ctx);
-            let requested_revision = app.session.revision();
+            app.execute_action(AppAction::Import, &ctx);
+            let pending = Arc::new(Mutex::new(None));
+            app.pending_import
+                .as_mut()
+                .expect("import dialog")
+                .pending_read = Some(pending.clone());
             if replace_project {
                 assert!(app.import_text(
                     "dog",
@@ -670,6 +869,7 @@ mod tests {
                     &TokenizationRule::default_whitespace(),
                     &ctx,
                 ));
+                app.execute_action(AppAction::Import, &ctx);
             } else {
                 assert!(app.apply_command(
                     Command::SetTranslation {
@@ -679,17 +879,36 @@ mod tests {
                     &ctx
                 ));
             }
-            let current_import = ("current text".to_owned(), "current.txt".to_owned());
-            app.pending_import = Some(current_import.clone());
+            app.pending_import
+                .as_mut()
+                .expect("import dialog")
+                .set_file(
+                    Source::Sentences,
+                    ImportFile::new("current.txt".into(), "current text".into()),
+                );
             let before = app.session.save_snapshot().expect("current state").bytes;
             let current_revision = app.session.revision();
-            *app.pending_text_file.lock().expect("text result") = Some(Ok((
-                requested_revision,
-                "stale text".into(),
+            *pending.lock().expect("picker result") = Some(Ok((
+                ImportTarget::Text(Source::Sentences),
                 "stale.txt".into(),
+                "stale text".into(),
             )));
             app.process_pending_file_operations(&ctx);
-            assert_eq!(app.pending_import, Some(current_import));
+            assert_eq!(
+                app.pending_import.as_ref().expect("import dialog").name(),
+                "current.txt"
+            );
+            if replace_project {
+                assert!(app.error_message.is_none());
+            } else {
+                assert!(
+                    app.error_message
+                        .as_deref()
+                        .expect("stale revision")
+                        .contains(STALE_IMPORT)
+                );
+                assert!(app.apply_import(&ctx).is_err());
+            }
             assert_eq!(
                 app.session.save_snapshot().expect("preserved state").bytes,
                 before
@@ -697,32 +916,6 @@ mod tests {
             assert_eq!(app.session.revision(), current_revision);
             assert!(app.session.is_dirty());
             assert!(app.unsaved_changes.get());
-            assert!(
-                app.error_message
-                    .as_deref()
-                    .is_some_and(|error| error.contains("try Import again"))
-            );
-
-            app.error_message = None;
-            *app.pending_text_file.lock().expect("retried text result") = Some(Ok((
-                current_revision,
-                "retried text".into(),
-                "retry.txt".into(),
-            )));
-            app.process_pending_file_operations(&ctx);
-            assert_eq!(
-                app.pending_import,
-                Some(("retried text".into(), "retry.txt".into()))
-            );
-            assert_eq!(
-                app.session
-                    .save_snapshot()
-                    .expect("unchanged project")
-                    .bytes,
-                before
-            );
-            assert_eq!(app.session.revision(), current_revision);
-            assert!(app.error_message.is_none());
         }
     }
 }
@@ -779,23 +972,17 @@ impl DecryptionApp {
         req: crate::enums::PopupRequest,
         ctx: &egui::Context,
     ) {
-        use crate::enums::{DictionaryPopupType, PopupRequest};
+        use crate::enums::PopupRequest;
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
         {
             match &req {
                 PopupRequest::Filter(_) => {}
-                PopupRequest::Dictionary(word, mode) => {
-                    self.open_from_mouse(
-                        ctx,
-                        if *mode == DictionaryPopupType::Definition {
-                            "definition"
-                        } else {
-                            "references"
-                        },
-                        Some(word),
-                        None,
-                        None,
-                    );
+                PopupRequest::Definition(word) => {
+                    self.open_from_mouse(ctx, "definition", Some(word), None, None);
+                    return;
+                }
+                PopupRequest::Reference(word) => {
+                    self.open_from_mouse(ctx, "references", Some(word), None, None);
                     return;
                 }
                 PopupRequest::Similar(segment) => {
@@ -860,10 +1047,12 @@ impl DecryptionApp {
         #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
         let _ = ctx;
         match req {
-            PopupRequest::Dictionary(word, mode) => match mode {
-                DictionaryPopupType::Definition => self.definition_popup = Some(word),
-                DictionaryPopupType::Reference => self.reference_popup = Some(word),
-            },
+            PopupRequest::Definition(word) => {
+                self.definition_popup = Some(crate::ui::DefinitionPopup { word });
+            }
+            PopupRequest::Reference(word) => {
+                self.reference_popup = Some(crate::ui::ReferencePopup { word });
+            }
             PopupRequest::Similar(idx) => {
                 self.compute_similar_segments(idx);
             }

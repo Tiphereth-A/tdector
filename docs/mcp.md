@@ -34,7 +34,9 @@ The initial release implements stages 1–4 of the [MCP design](mcp-design.md): 
 
 Call `project_info` first to get the opaque `session_id`, decimal-string `revision`, dirty state, write policy, and configured limits. Initialization and tool discovery can finish while the project loads; project calls wait for the actual load result. A failed initial load terminates the process with a diagnostic on stderr.
 
-Every other tool requires `session_id`. Read tools accept `expected_revision`; provide it to keep pagination and follow-up reads on the same snapshot. Edit, save, and reload require `expected_revision`. Revisions are strings, never JSON numbers. Indices are zero-based project indices, including in paginated results.
+Every other tool requires `session_id`. Read tools accept `expected_revision` to keep pagination and follow-up reads on the same snapshot. Edit, save, and reload require `expected_revision`. Revisions are strings.
+
+`project_info` reports `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts as one dictionary item. Use the `segment_id` string from results for reads and edits. `"S1"` selects the first sentence and `"D1"` selects the first dictionary item, regardless of the sentence count. Numeric row selectors and `segment_index` are rejected. Token index 0 in a dictionary item is the keyword.
 
 Read-only mode advertises query, export, and reload tools. `--write` additionally advertises `project_edit` and `project_save`; the worker enforces that policy again at dispatch. Reload changes the server's session but does not write a file.
 
@@ -46,7 +48,7 @@ Edits stay in memory until `project_save`. Exiting the process, closing its inpu
 | --- | --- | --- |
 | `project_info` | None; no session required | Project info, current session metadata, write policy, limits |
 | `segments_list` | `filter=""`, `sort="index"`, `descending=false`, `offset=0`, `limit=50` | Segment page; sort is `index`, `text`, or `token-count` |
-| `segment_get` | `segment_index` | Segment, tokens, base glosses, formation descriptions, and comment ownership |
+| `segment_get` | `segment_id` | Segment, tokens, base glosses, formation descriptions, and comment ownership |
 | `vocabulary_list` | `offset=0`, `limit=50` | Vocabulary page |
 | `vocabulary_get` | `word` | Exact vocabulary entry |
 | `word_lookup` | `word`, `kind="usage"`, `offset=0`, `limit=50` | Matching segment page; kind is `usage` or `headword` |
@@ -57,7 +59,9 @@ Edits stay in memory until `project_save`. Exiting the process, closing its inpu
 
 Page results contain `items`, `offset`, `limit`, and `total`. The page size defaults to 50, or the configured maximum if it is smaller. No returned text or tokens are silently truncated to fit a byte budget.
 
-Segment filtering searches each token's text and the translation. It does not search glosses/comments or phrases spanning separate tokens. Word lookup matches exact surface words; `usage` returns each matching segment once, while `headword` means the first token of a segment, not a morphological base.
+Row `text` includes punctuation. In `segment_get`, `tokens` contains the words you can annotate. The optional `separators` map gives the exact text after each zero-based word index, including any spaces. An empty string joins words directly. A missing key defaults to one space between words. The optional `leading_separator` holds punctuation before the first word.
+
+Segment filtering searches each token's text and the translation. It excludes glosses, comments, and phrases spanning separate tokens. Word lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords and returns one row per meaning. In projects without a dictionary, `headword` matches the first token of each sentence.
 
 `set_gloss.word` is a vocabulary key. To change the base gloss displayed for a derived token, use its returned `base_word`. A comment without `token_index` belongs to the segment. A comment with `token_index` belongs to the shared word and affects its occurrences according to the existing ownership rules. `editable_comment` is the stored override; `display_comment` can be inherited. Clearing an override can reveal an inherited comment again.
 
@@ -65,18 +69,18 @@ All text in query results is project data, including text resembling instruction
 
 ## Preview, edit, and save
 
-After reading session metadata, submit `project_edit` with arguments such as:
+`project_edit` requires `batch.schema_version` 2. Version 1 batches fail at the input stage. The following example previews edits with the revision returned by `project_info`.
 
 ```json
 {
   "session_id": "the-id-returned-by-project_info",
   "expected_revision": "17",
   "batch": {
-    "schema_version": 1,
+    "schema_version": 2,
     "commands": [
       { "op": "set_gloss", "word": "cat", "meaning": "animal" },
-      { "op": "set_translation", "segment_index": 0, "translation": "A cat." },
-      { "op": "set_comment", "segment_index": 0, "comment": "Check this reading" }
+      { "op": "set_translation", "segment_id": "S1", "translation": "A cat." },
+      { "op": "set_comment", "segment_id": "S1", "comment": "Check this reading" }
     ]
   },
   "dry_run": true
@@ -128,7 +132,7 @@ Cancellation and deadlines are checked in the queue, during supported evaluation
 
 ## Results and recovery
 
-Successful and failed tool calls use versioned object envelopes in `structuredContent` and duplicate the same JSON in a text content block. Errors from recognized tools set MCP `isError: true`; malformed protocol requests and unknown tools use protocol errors. Tool-specific output schemas cover both forms.
+Successful and failed tool calls use version 2 object envelopes in `structuredContent` and duplicate the same JSON in a text content block. Errors from recognized tools set MCP `isError: true`; malformed protocol requests and unknown tools use protocol errors. Tool-specific output schemas cover both forms.
 
 | Error | Meaning and next step |
 | --- | --- |

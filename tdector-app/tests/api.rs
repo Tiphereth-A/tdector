@@ -49,10 +49,16 @@ fn paginated_records_keep_original_indices_and_matching_totals() {
     assert_eq!(result["total"], 2);
     assert_eq!(result["offset"], 1);
     assert_eq!(result["limit"], 1);
-    assert_eq!(result["items"][0]["segment_index"], 0);
+    assert_eq!(result["items"][0]["segment_id"], "S1");
     assert_eq!(result["items"][0]["token_count"], 2);
-    let detail = response(&mut session, Query::SegmentShow { segment_index: 0 });
-    assert_eq!(detail["segment_index"], 0);
+    let detail = response(
+        &mut session,
+        Query::SegmentShow {
+            segment_id: "S1".parse().expect("segment ID"),
+        },
+    );
+    assert_eq!(detail["segment_id"], "S1");
+    assert!(detail.get("segment_index").is_none());
     assert_eq!(detail["tokens"][1]["token_index"], 1);
     assert_eq!(detail["tokens"][1]["text"], "dog");
     let result = response(
@@ -83,7 +89,7 @@ fn lists_use_shared_text_sort_and_filter_excludes_glosses_and_comments() {
     apply_mutation(
         &mut session,
         Mutation::SetComment {
-            segment_index: 1,
+            segment_id: "S2".parse().expect("segment ID"),
             token_index: None,
             comment: "needle".into(),
         },
@@ -92,7 +98,7 @@ fn lists_use_shared_text_sort_and_filter_excludes_glosses_and_comments() {
     apply_mutation(
         &mut session,
         Mutation::SetTranslation {
-            segment_index: 2,
+            segment_id: "S3".parse().expect("segment ID"),
             translation: "needle".into(),
         },
     )
@@ -107,7 +113,7 @@ fn lists_use_shared_text_sort_and_filter_excludes_glosses_and_comments() {
         },
     );
     assert_eq!(
-        result["items"][0]["segment_index"], 1,
+        result["items"][0]["segment_id"], "S2",
         "aa sorts before concatenated az"
     );
     let result = response(
@@ -120,7 +126,7 @@ fn lists_use_shared_text_sort_and_filter_excludes_glosses_and_comments() {
         },
     );
     assert_eq!(result["total"], 1);
-    assert_eq!(result["items"][0]["segment_index"], 2);
+    assert_eq!(result["items"][0]["segment_id"], "S3");
 }
 
 #[test]
@@ -129,7 +135,7 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
     let noop = apply_mutation(
         &mut session,
         Mutation::SetComment {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(0),
             comment: String::new(),
         },
@@ -139,7 +145,7 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
     apply_mutation(
         &mut session,
         Mutation::SetComment {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(0),
             comment: "base note\n".into(),
         },
@@ -153,7 +159,7 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
     let plain = response(
         &mut session,
         Query::CommentGet {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(0),
         },
     );
@@ -176,7 +182,7 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
     let inherited = response(
         &mut session,
         Query::CommentGet {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(1),
         },
     );
@@ -189,7 +195,7 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
     apply_mutation(
         &mut session,
         Mutation::SetComment {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(1),
             comment: "derived note".into(),
         },
@@ -202,7 +208,7 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
     let shared = response(
         &mut session,
         Query::CommentGet {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(2),
         },
     );
@@ -302,9 +308,9 @@ fn rule_receipts_avoid_unstable_ids_and_selectors_resolve_after_sorting() {
 #[test]
 fn batch_decoding_rejects_unknown_fields_ops_versions_with_stage_and_index() {
     for input in [
-        r#"{"schema_version":1,"commands":[{"op":"set_gloss","word":"cat","meaning":"animal","typo":1}]}"#,
-        r#"{"schema_version":1,"commands":[{"op":"unknown"}]}"#,
-        r#"{"schema_version":1,"commands":[{"op":"set_comment","segment_index":-1,"comment":"note"}]}"#,
+        r#"{"schema_version":2,"commands":[{"op":"set_gloss","word":"cat","meaning":"animal","typo":1}]}"#,
+        r#"{"schema_version":2,"commands":[{"op":"unknown"}]}"#,
+        r#"{"schema_version":2,"commands":[{"op":"set_comment","segment_index":-1,"comment":"note"}]}"#,
     ] {
         assert!(matches!(
             parse_batch(input),
@@ -317,9 +323,10 @@ fn batch_decoding_rejects_unknown_fields_ops_versions_with_stage_and_index() {
     }
     for input in [
         "not JSON",
-        "\u{feff}{\"schema_version\":1,\"commands\":[]}",
-        r#"{"schema_version":2,"commands":[]}"#,
-        r#"{"schema_version":1,"commands":[],"unknown":1}"#,
+        "\u{feff}{\"schema_version\":2,\"commands\":[]}",
+        r#"{"schema_version":1,"commands":[]}"#,
+        r#"{"schema_version":3,"commands":[]}"#,
+        r#"{"schema_version":2,"commands":[],"unknown":1}"#,
     ] {
         assert!(matches!(
             parse_batch(input),
@@ -336,12 +343,12 @@ fn batch_decoding_rejects_unknown_fields_ops_versions_with_stage_and_index() {
 fn batch_resolves_against_evolving_session_and_reports_command_failure() {
     let mut session = imported("cats cats");
     let request = parse_batch(r#"{
-        "schema_version":1,
+        "schema_version":2,
         "commands":[
           {"op":"set_gloss","word":"cat","meaning":"animal"},
           {"op":"create_rule","description":"Plural","type":"inflection","script":"fn transform(word) { word + \"s\" }"},
           {"op":"apply_formation","word":"cats","base":"cat","rule":"Plural"},
-          {"op":"pop_formation","segment_index":0,"token_index":1}
+          {"op":"pop_formation","segment_id":"S1","token_index":1}
         ]
     }"#).expect("decode");
     let receipt = execute_batch(&mut session, request).expect("batch");
@@ -361,9 +368,9 @@ fn batch_resolves_against_evolving_session_and_reports_command_failure() {
             .all(|token| token.original == "cat")
     );
     let request = parse_batch(
-        r#"{"schema_version":1,"commands":[
+        r#"{"schema_version":2,"commands":[
         {"op":"set_gloss","word":"cat","meaning":"changed"},
-        {"op":"set_translation","segment_index":99,"translation":"bad"}
+        {"op":"set_translation","segment_id":"S99","translation":"bad"}
     ]}"#,
     )
     .expect("decode");
@@ -461,7 +468,7 @@ fn limits_are_validated_before_results_and_exact_gets_reject_missing_objects() {
             limit: 0,
         },
         Query::SimilarSegments {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             limit: 0,
         },
     ] {
@@ -480,10 +487,15 @@ fn limits_are_validated_before_results_and_exact_gets_reject_missing_objects() {
         Err(ApiError::NotFound { .. })
     ));
     assert!(matches!(
-        query(&mut session, Query::SegmentShow { segment_index: 9 }),
+        query(
+            &mut session,
+            Query::SegmentShow {
+                segment_id: "S10".parse().expect("segment ID")
+            }
+        ),
         Err(ApiError::Application(tdector_app::Error::InvalidIndex {
-            kind: "segment",
-            index: 9
+            kind: "sentence",
+            index: 10
         }))
     ));
 }

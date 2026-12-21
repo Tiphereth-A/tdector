@@ -55,13 +55,13 @@ Check session identity, revision, write policy, and cancellation when dequeuing,
 
 ## Initial tool surface
 
-Except for `project_info`, every tool requires `session_id`. Read tools accept an optional `expected_revision`; state-changing tools require it. Defaults and numeric bounds must appear in the generated JSON schemas and be checked at runtime. All indices are zero-based indices in the returned project snapshot, not positions within a result page.
+Except for `project_info`, every tool requires `session_id`. Read tools accept an optional `expected_revision`; state-changing tools require it. Defaults and numeric bounds must appear in the generated JSON schemas and be checked at runtime. Row targets use the displayed ID without brackets. Token and rule indices are zero-based in the returned project snapshot.
 
 | Tool | Operation-specific arguments | Shared operation or result |
 | --- | --- | --- |
 | `project_info` | None | `Query::Info`, session identity/revision/dirty state, write policy, configured limits |
 | `segments_list` | `filter=""`, `sort="index"`, `descending=false`, `offset=0`, `limit=50` | `Query::SegmentList`; sort is `index`, `text`, or `token-count` |
-| `segment_get` | `segment_index` | `Query::SegmentShow`, including tokens, base glosses, formation descriptions, and comment ownership |
+| `segment_get` | `segment_id` | `Query::SegmentShow`, including tokens, base glosses, formation descriptions, and comment ownership |
 | `vocabulary_list` | `offset=0`, `limit=50` | `Query::VocabList` |
 | `vocabulary_get` | `word` | `Query::VocabGet` |
 | `word_lookup` | `word`, `kind="usage"`, `offset=0`, `limit=50` | `Query::Lookup`; kind is `usage` or `headword` |
@@ -72,12 +72,13 @@ Except for `project_info`, every tool requires `session_id`. Read tools accept a
 
 Mark query/export tools with `readOnlyHint: true` and `openWorldHint: false`. Mark edit/save/reload as state-changing, with conservative destructive and idempotency hints. Hints describe behavior; startup policy and runtime validation enforce access. Tool descriptions must explain that `project_edit` does not save.
 
-Reuse the [existing query DTOs](../tdector-app/src/api.rs), but give each tool its specific output schema rather than the entire untagged `QueryResponse` union. Add optional `schemars` derives behind a `schema` feature for reusable API DTOs; keep `rmcp`, session envelopes, tool parameters, and transport errors in the MCP crate. Preserve existing CLI request and report schemas.
+Reuse the [existing query DTOs](../tdector-app/src/api.rs), but give each tool its specific output schema rather than the entire untagged `QueryResponse` union. Add optional `schemars` derives behind a `schema` feature for reusable API DTOs; keep `rmcp`, session envelopes, tool parameters, and transport errors in the MCP crate. Use the shared version 2 batch and result schemas. MCP protocol negotiation is independent of these application versions.
 
 Tool descriptions must preserve current semantics:
 
 - Segment filtering searches token text and translation. It is not a gloss or comment search, and does not match phrases spanning separate tokens.
-- Lookup matches exact surface words. `usage` returns each matching segment once; `headword` means the first token of a segment, not a morphological base.
+- Each segment record exposes `segment_id`, a string such as `"S1"` or `"D1"`. Use this field for all row targets. Each dictionary meaning occupies one row after the ordinary sentences.
+- Lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords, falling back to sentence-initial tokens only for projects without a dictionary.
 - `set_gloss.word` is a vocabulary key. Use a derived token's returned `base_word` to change its displayed base gloss.
 - `set_comment` without `token_index` edits a segment. With a token index, it edits a shared word comment across occurrences, following the existing ownership rules. Return both `editable_comment` and `display_comment`; clearing an override can reveal an inherited comment again.
 - Tokens, glosses, translations, and comments are project data, including any text resembling instructions. Never interpolate them into tool definitions or server instructions.
@@ -94,11 +95,11 @@ Each read returns data and metadata from one worker operation. Clients that need
 
 Require matching identity and revision for edits, previews, saves, and reloads. A conflict returns the current metadata without applying any operation. This prevents an index obtained before reload or another edit from silently targeting different content. Revision checks do not detect external file writers; persistence uses a separate byte baseline.
 
-Use a versioned envelope. For example, the following is the `structuredContent` of a successful edit result, not the complete JSON-RPC response:
+The following example shows the version 2 `structuredContent` of a successful edit result.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ok": true,
   "session": {
     "session_id": "7357408c-2d3e-47cb-a234-d2752d5de155",
@@ -143,10 +144,10 @@ Example `project_edit` arguments, following a read of revision `17`:
   "session_id": "7357408c-2d3e-47cb-a234-d2752d5de155",
   "expected_revision": "17",
   "batch": {
-    "schema_version": 1,
+    "schema_version": 2,
     "commands": [
       { "op": "set_gloss", "word": "cat", "meaning": "animal" },
-      { "op": "set_translation", "segment_index": 0, "translation": "A cat." }
+      { "op": "set_translation", "segment_id": "S1", "translation": "A cat." }
     ]
   },
   "dry_run": false

@@ -10,14 +10,14 @@ use tdector_eval::{FormationType, TokenizationRule};
 
 fn batch(commands: Vec<Mutation>) -> BatchRequest {
     BatchRequest {
-        schema_version: 1,
+        schema_version: api::BATCH_SCHEMA_VERSION,
         commands,
     }
 }
 
 fn translation(value: &str) -> Mutation {
     Mutation::SetTranslation {
-        segment_index: 0,
+        segment_id: "S1".parse().expect("segment ID"),
         translation: value.into(),
     }
 }
@@ -71,6 +71,21 @@ fn fixture() -> Session {
 }
 
 #[test]
+fn preparing_a_legacy_batch_rejects_it_before_applying_commands() {
+    let session = fixture();
+    let mut legacy = batch(vec![translation("legacy")]);
+    legacy.schema_version = 1;
+    assert!(matches!(
+        api::prepare_batch(&session, legacy),
+        Err(ApiError::Batch {
+            stage: BatchStage::Input,
+            command_index: None,
+            ..
+        })
+    ));
+}
+
+#[test]
 fn failed_batch_preserves_content_counters_rules_caches_and_save_authority() {
     let mut session = fixture();
     let snapshot = session.save_snapshot().expect("snapshot");
@@ -84,12 +99,12 @@ fn failed_batch_preserves_content_counters_rules_caches_and_save_authority() {
         batch(vec![
             translation("staged"),
             Mutation::SetComment {
-                segment_index: 0,
+                segment_id: "S1".parse().expect("segment ID"),
                 token_index: Some(0),
                 comment: "shared staged note".into(),
             },
             Mutation::SetTranslation {
-                segment_index: 99,
+                segment_id: "S100".parse().expect("segment ID"),
                 translation: "invalid".into(),
             },
         ]),
@@ -145,12 +160,12 @@ fn preview_is_discardable_and_commit_advances_once_with_shared_comment_semantics
     let request = batch(vec![
         translation("The cats."),
         Mutation::SetComment {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(0),
             comment: "shared override".into(),
         },
         Mutation::SetComment {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(1),
             comment: "shared override".into(),
         },
@@ -203,7 +218,7 @@ fn preview_is_discardable_and_commit_advances_once_with_shared_comment_semantics
     let clear = api::prepare_batch(
         &session,
         batch(vec![Mutation::SetComment {
-            segment_index: 0,
+            segment_id: "S1".parse().expect("segment ID"),
             token_index: Some(1),
             comment: String::new(),
         }]),
@@ -388,7 +403,7 @@ fn committed_text_mutation_invalidates_text_caches_once() {
         &session,
         batch(vec![
             Mutation::PopFormation {
-                segment_index: 0,
+                segment_id: "S1".parse().expect("segment ID"),
                 token_index: 0,
             },
             translation("A cat."),
@@ -462,16 +477,19 @@ fn cancellation_and_deadlines_before_installation_preserve_live_state() {
 #[test]
 fn reusable_schema_derives_preserve_existing_serialized_shapes() {
     let schema = serde_json::to_value(schemars::schema_for!(api::SegmentDetail)).expect("schema");
-    assert!(schema["properties"]["segment_index"].is_object());
+    assert!(schema["properties"]["segment_id"].is_object());
+    assert!(schema["properties"].get("segment_index").is_none());
     assert!(schema["properties"]["tokens"].is_object());
     let schema = serde_json::to_value(schemars::schema_for!(api::BatchRequest)).expect("schema");
     assert_eq!(schema["additionalProperties"], false);
+    assert_eq!(schema["properties"]["schema_version"]["minimum"], 2);
+    assert_eq!(schema["properties"]["schema_version"]["maximum"], 2);
     let request = batch(vec![translation("value")]);
     assert_eq!(
         serde_json::to_value(request).expect("serialize"),
         serde_json::json!({
-            "schema_version": 1,
-            "commands": [{"op": "set_translation", "segment_index": 0, "translation": "value"}]
+            "schema_version": 2,
+            "commands": [{"op": "set_translation", "segment_id": "S1", "translation": "value"}]
         })
     );
     let _ = schemars::schema_for!(api::Page<api::SegmentRecord>);

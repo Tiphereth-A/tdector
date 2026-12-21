@@ -4106,6 +4106,7 @@ name = "tdector-core"
 version = "0.4.1"
 dependencies = [
  "ndarray",
+ "schemars",
  "serde",
  "tdector-eval",
 ]

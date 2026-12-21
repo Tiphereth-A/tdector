@@ -389,7 +389,7 @@ impl State {
                 self.write_policy()?;
                 self.validate(&p.session_id, Some(&p.expected_revision))?;
                 // Validate again on the owner, independent of transport parsing.
-                if p.batch.schema_version != 1
+                if p.batch.schema_version != api::BATCH_SCHEMA_VERSION
                     || p.batch.commands.is_empty()
                     || p.batch.commands.len() > self.limits.batch_commands
                 {
@@ -416,7 +416,7 @@ impl State {
                 let prepared = api::prepare_batch(
                     &self.session,
                     api::BatchRequest {
-                        schema_version: 1,
+                        schema_version: p.batch.schema_version,
                         commands,
                     },
                 )?;

@@ -39,8 +39,8 @@ fn typst_exports_derived_base_gloss_and_escaped_formation_chain() {
     assert!(
         output.contains(r"text(size: 8pt)[stone \[gift\] \#power (Script \[PUA\]; plural\_\*)])")
     );
-    assert!(output.contains("align(center)[\u{f0010}]))"));
-    assert!(output.contains("align(center)[\u{f0010}\\[s\\]]))"));
+    assert!(output.contains("align(center, \"\u{f0010}\")"));
+    assert!(output.contains("align(center, \"\u{f0010}[s]\")"));
     assert!(!output.contains("unrelated surface gloss"));
 }
 
@@ -87,9 +87,62 @@ fn typst_preserves_plain_tokens_empty_glosses_and_text_escaping() {
             "#set text(size: 12pt)\n",
             "= Plain \\[study\\]\n\n",
             "#block(inset: 10pt, stroke: none)[\n  ",
-            "#box(stack(dir: ttb, align(center, text(size: 8pt)[literal\\_\\*]), v(0.5em), align(center)[\\#word])) #h(5pt) ",
-            "#box(stack(dir: ttb, align(center, text(size: 8pt)[]), v(0.5em), align(center)[unknown])) #h(5pt) ",
+            "#box(stack(dir: ttb, align(center, text(size: 8pt)[literal\\_\\*]), v(0.5em), align(center, \"#word\"))) #h(5pt) ",
+            "#box(stack(dir: ttb, align(center, text(size: 8pt)[]), v(0.5em), align(center, \"unknown\")))",
             "\n\n  *trans:* A \\[translation\\] \\#tag.\n]\n#v(1em)\n"
         )
     );
+}
+
+#[test]
+fn typst_adds_default_gaps_only_at_implicit_word_boundaries() {
+    let segment = Segment {
+        tokens: ["12", "30", "ab", "cd", "well", "being", "東", "京", "end"]
+            .map(|word| Token {
+                original: word.into(),
+                ..Default::default()
+            })
+            .into(),
+        separators: [
+            (0, ":".into()),
+            (2, String::new()),
+            (4, "-".into()),
+            (6, String::new()),
+            (7, ". ".into()),
+            (8, "!".into()),
+        ]
+        .into(),
+        ..Default::default()
+    };
+    let mut project = Project {
+        vocabulary: [
+            ("12".into(), "twelve".into()),
+            ("30".into(), "thirty".into()),
+        ]
+        .into(),
+        segments: vec![segment],
+        ..Default::default()
+    };
+    let joined = generate_typst_content(&project);
+    assert!(joined.contains("text(size: 8pt)[twelve thirty]"));
+    for text in ["12:30", "abcd", "well-being", "東京. end!"] {
+        assert!(
+            joined.contains(&format!("align(center, \"{text}\")")),
+            "{joined}"
+        );
+    }
+    assert_eq!(joined.matches("#h(5pt)").count(), 3);
+
+    project.segments[0].separators.remove(&2);
+    let spaced = generate_typst_content(&project);
+    assert!(spaced.contains("align(center, \"ab\"))) #h(5pt) #box("));
+    assert!(spaced.contains("align(center, \"cd\")"));
+    assert_eq!(spaced.matches("#h(5pt)").count(), 4);
+
+    project.segments[0].separators.insert(2, "  --  ".into());
+    project.segments[0].leading_separator = "\"".into();
+    project.segments[0].separators.insert(1, "\\\"".into());
+    let literal = generate_typst_content(&project);
+    assert!(literal.contains(r#"align(center, "\"12:30\\\"ab  --  cd")"#));
+    assert_eq!(literal.matches("#h(5pt)").count(), 2);
 }

@@ -4,7 +4,7 @@
 #[path = "gui_windows.rs"]
 mod windows;
 use crate::{
-    args::{Cli, Command},
+    args::{Cli, Command, NewProjectOptions},
     error::{Failure, Result},
     report,
 };
@@ -51,9 +51,9 @@ pub enum GuiCommand {
         kind: OpenKind,
         #[arg(long)]
         word: Option<String>,
-        #[arg(long)]
-        segment: Option<usize>,
-        #[arg(long)]
+        #[arg(value_name = "ID", help = crate::args::SEGMENT_HELP)]
+        segment: Option<tdector_app::SegmentId>,
+        #[arg(long, requires = "segment")]
         token: Option<usize>,
         #[arg(long)]
         pinned: bool,
@@ -109,8 +109,13 @@ pub enum GuiCommand {
     Load {
         file: PathBuf,
     },
-    Import {
-        file: PathBuf,
+    /// Create a project from sentence text, dictionary text, or both
+    New {
+        #[command(flatten)]
+        inputs: NewProjectOptions,
+        /// Open the prefilled New Project dialog for review before creating the project
+        #[arg(long)]
+        review: bool,
     },
     Font {
         file: PathBuf,
@@ -288,10 +293,41 @@ fn request(command: &GuiCommand, in_repl: bool) -> Result<(&'static str, Value)>
             segment,
             token,
             pinned,
-        } => (
-            "open",
-            json!({"kind":kind.to_possible_value().expect("enum name").get_name(),"word":word,"segment":segment,"token":token,"pinned":pinned}),
-        ),
+        } => {
+            match kind {
+                OpenKind::Definition
+                | OpenKind::References
+                | OpenKind::SimilarTokens
+                | OpenKind::NewFormationRule => {
+                    if segment.is_some() {
+                        return Err(Failure::syntax("This popup does not accept a row ID"));
+                    }
+                }
+                OpenKind::WordFormation if segment.is_none() => {}
+                _ if segment.is_none() => {
+                    return Err(Failure::syntax("Specify a row ID after the popup kind"));
+                }
+                OpenKind::SimilarSegments | OpenKind::SegmentMenu | OpenKind::SegmentComment => {
+                    if token.is_some() {
+                        return Err(Failure::syntax("This popup does not accept --token"));
+                    }
+                }
+                _ if token.is_none() => {
+                    return Err(Failure::syntax("Specify --token for this popup"));
+                }
+                _ => {}
+            }
+            (
+                "open",
+                json!({
+                    "kind": kind.to_possible_value().expect("enum name").get_name(),
+                    "word": word,
+                    "segment_id": segment.map(|id| id.to_string()),
+                    "token": token,
+                    "pinned": pinned,
+                }),
+            )
+        }
         GuiCommand::Inspect { handle } => ("inspect", json!({"handle":handle})),
         GuiCommand::Move { handle, x, y } => ("move", json!({"handle":handle,"x":x,"y":y})),
         GuiCommand::Resize {
@@ -336,7 +372,24 @@ fn request(command: &GuiCommand, in_repl: bool) -> Result<(&'static str, Value)>
         }
         GuiCommand::Close { handle } => ("close", json!({"handle":handle})),
         GuiCommand::Load { file } => ("load", json!({"path":absolute_path(file)?})),
-        GuiCommand::Import { file } => ("import", json!({"path":absolute_path(file)?})),
+        GuiCommand::New { inputs, review } => {
+            let tokenizer = if let Some(script) = &inputs.tokenizer.tokenizer_script {
+                json!(absolute_path(script)?)
+            } else {
+                let builtin = inputs.tokenizer.tokenizer.expect("required tokenizer");
+                json!(builtin.to_possible_value().expect("enum name").get_name())
+            };
+            (
+                "new",
+                json!({
+                    "sentences": inputs.sentences.as_deref().map(absolute_path).transpose()?,
+                    "dictionary": inputs.dictionary.as_deref().map(absolute_path).transpose()?,
+                    "tokenizer": tokenizer,
+                    "review": review,
+                    "replace_text": inputs.replace_text,
+                }),
+            )
+        }
         GuiCommand::Font { file } => ("font", json!({"path":absolute_path(file)?})),
         GuiCommand::Save { output, overwrite } => (
             "save",
@@ -461,7 +514,7 @@ fn repl(session: String, timeout: Option<f64>, json_mode: bool) -> Result<()> {
         let words = match shlex::split(&line) {
             Some(words) => words,
             None => {
-                report::failure(
+                let _ = report::failure(
                     Failure::syntax("Unclosed quote or dangling backslash in interactive command"),
                     json_mode,
                 );
@@ -492,7 +545,7 @@ fn repl(session: String, timeout: Option<f64>, json_mode: bool) -> Result<()> {
                 continue;
             }
             Err(error) => {
-                report::failure(Failure::syntax(error.to_string()), json_mode);
+                let _ = report::failure(Failure::syntax(error.to_string()), json_mode);
                 continue;
             }
         };
@@ -524,7 +577,7 @@ fn repl(session: String, timeout: Option<f64>, json_mode: bool) -> Result<()> {
                 }
             }
             Err(error) => {
-                report::failure(error, output_json);
+                let _ = report::failure(error, output_json);
             }
         }
     }
@@ -569,6 +622,132 @@ mod tests {
             "C:\\fonts\\sample.ttf"
         );
     }
+    #[test]
+    fn gui_segment_ids_work_in_both_single_commands_and_the_prompt() {
+        let parse = |args: &[&str]| {
+            Cli::try_parse_from(
+                ["tdector", "gui", "open", "segment-comment"]
+                    .iter()
+                    .chain(args),
+            )
+        };
+        for invalid in [
+            &["0"][..],
+            &["1"],
+            &["S0"],
+            &["D0"],
+            &["S1", "D1"],
+            &["--segment", "1"],
+            &["--segment", "D1"],
+            &["--segment=1"],
+            &["--sentence", "1"],
+            &["--dictionary", "1"],
+        ] {
+            assert!(parse(invalid).is_err(), "{invalid:?}");
+        }
+        let Command::Gui(missing) = parse(&[]).expect("parse").command else {
+            panic!("gui command");
+        };
+        assert_eq!(
+            request(&missing.command, false)
+                .expect_err("missing row ID")
+                .exit_code,
+            2
+        );
+        for id in ["S1", "D1", "S123", "D123"] {
+            let Command::Gui(options) = parse(&[id]).expect("parse").command else {
+                panic!("gui command");
+            };
+            for in_repl in [true, false] {
+                let (name, args) = request(&options.command, in_repl).expect("request");
+                assert_eq!(name, "open");
+                assert_eq!(args["segment_id"], id);
+                assert!(args.get("segment").is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn gui_new_requires_at_least_one_input_and_the_tokenizer() {
+        for args in [
+            &["import", "sentences.txt"][..],
+            &["new", "--tokenizer", "whitespace"],
+            &["new", "--tokenizer", "whitespace", "--replace-text"],
+            &["new", "--sentences", "sentences.txt"],
+            &[
+                "new",
+                "--dictionary",
+                "dict.txt",
+                "--tokerizer",
+                "character",
+            ],
+        ] {
+            assert!(
+                Cli::try_parse_from(["tdector", "gui"].into_iter().chain(args.iter().copied()))
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn gui_new_resolves_input_and_script_paths_for_shell_and_repl() {
+        for (sentences, dictionary, tokenizer, review, replace_text) in [
+            (true, false, "whitespace", false, false),
+            (false, true, "character", true, false),
+            (true, true, "my tokenizer.rhai", true, true),
+            (true, false, "character", false, true),
+        ] {
+            let mut argv = vec!["tdector", "gui", "new", "--tokenizer", tokenizer];
+            if sentences {
+                argv.extend(["--sentences", "sentences.txt"]);
+            }
+            if dictionary {
+                argv.extend(["--dictionary", "dictionary.txt"]);
+            }
+            if review {
+                argv.push("--review");
+            }
+            if replace_text {
+                argv.push("--replace-text");
+            }
+            let Command::Gui(options) = Cli::try_parse_from(argv).expect("new command").command
+            else {
+                panic!("gui command");
+            };
+            for in_repl in [false, true] {
+                let (name, args) = request(&options.command, in_repl).expect("new request");
+                assert_eq!(name, "new");
+                let absolute = |file: &str| json!(absolute_path(Path::new(file)).expect("path"));
+                assert_eq!(
+                    args["sentences"],
+                    if sentences {
+                        absolute("sentences.txt")
+                    } else {
+                        Value::Null
+                    }
+                );
+                assert_eq!(
+                    args["dictionary"],
+                    if dictionary {
+                        absolute("dictionary.txt")
+                    } else {
+                        Value::Null
+                    }
+                );
+                assert_eq!(
+                    args["tokenizer"],
+                    if tokenizer.ends_with(".rhai") {
+                        absolute(tokenizer)
+                    } else {
+                        json!(tokenizer)
+                    }
+                );
+                assert_eq!(args["review"], review);
+                assert_eq!(args["replace_text"], replace_text);
+            }
+        }
+    }
+
     #[test]
     fn stdin_in_prompt_and_invalid_coordinates_are_rejected() {
         let cli = Cli::try_parse_from([
