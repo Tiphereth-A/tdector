@@ -186,7 +186,7 @@ The only option is `--tdector`, which defaults to `tdector` on `PATH`. A supplie
 
 The Epigraph composition uses a 1280 by 960 logical client area; Ginger uses 1520 by 1000. At high DPI, these can exceed the physical display. If the window manager constrains the startup size, the generator requests the full composition size with `resize` and checks the observed dimensions. It stops if the platform still refuses that size. Renderer screenshots include the full client canvas even when a window extends beyond the desktop.
 
-Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for `[7]`, references for the plural god at `8 --token 1`, its `Plural Noun` formation draft, and its chain.
+Epigraph loads `sample/epigraph.otf`, sets light theme/index ascending/page size 10, scrolls to the latter half of page one, and opens similarity for `[S7]`, references for the plural god at `S8 --token 1`, its `Plural Noun` formation draft, and its chain.
 
 Ginger sets dark theme/filter `k.`/shortest length/page size 10, finds the page containing `ehu k. ehut ji.`, and opens similarity for that item, pinned definition and references for `subteta`, token similarity, and the `subtetaf` chain in the `cjje` entry. The new rule has description `-a`, derivation type, an append-`a` script, test word `subtet`, and preview `subteta`. That draft remains open for the capture without invoking Create.
 
