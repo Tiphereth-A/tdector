@@ -67,7 +67,7 @@ impl DecryptionApp {
             ui.vertical(|ui| {
                 scroll_area(
                     ui,
-                    &format!("segment:{index}"),
+                    &format!("segment:{}", self.session.project().segment_id(index)),
                     egui::ScrollArea::horizontal(),
                 )
                 .max_width(ui.available_width())

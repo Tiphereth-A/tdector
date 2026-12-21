@@ -132,6 +132,9 @@ fn already_open(handle: &str) -> ControlError {
 impl DecryptionApp {
     /// Called only by the native host's main-thread logic hook.
     pub fn control_execute(&mut self, ctx: &Context, command: &str, args: Value) -> Result<Value> {
+        if args.get("segment").is_some() || args.get("segment_index").is_some() {
+            return Err(invalid("Use segment_id with a value such as S1 or D1"));
+        }
         self.sync_control_windows();
         let result = match command {
             "status" => Ok(json!({
@@ -255,12 +258,12 @@ impl DecryptionApp {
 
     fn describe_target(&self, target: &Value) -> Value {
         let mut result = target.clone();
-        if let Some(index) = target["segment"].as_u64() {
-            result["segment_id"] = json!(
-                self.session
-                    .project()
-                    .segment_id(index as usize)
-                    .to_string()
+        if let Some(fields) = result.as_object_mut()
+            && let Some(index) = fields.remove("segment").and_then(|value| value.as_u64())
+        {
+            fields.insert(
+                "segment_id".into(),
+                json!(self.session.project().segment_id(index as usize)),
             );
         }
         result
@@ -268,9 +271,6 @@ impl DecryptionApp {
 
     fn control_open_request(&mut self, ctx: &Context, mut args: Value) -> Result<Value> {
         if !args["segment_id"].is_null() {
-            if !args["segment"].is_null() {
-                return Err(invalid("Only one segment target can be supplied"));
-            }
             let id = string(&args, "segment_id")?.parse().map_err(invalid)?;
             args["segment"] = json!(self.session.resolve_segment(id).map_err(app_error)?);
         }

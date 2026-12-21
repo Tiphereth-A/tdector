@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tdector_core::enums::{CommentTarget, SortDirection, SortField, SortMode};
 use tdector_eval::{AppError, FormationRule, FormationType, TokenizationRule};
 
-use crate::{Command, Session, annotate_token};
+use crate::{Command, SegmentId, Session, annotate_token};
 
 pub type Result<T> = std::result::Result<T, ApiError>;
 
@@ -271,7 +271,7 @@ pub enum Query {
         pagination: Pagination,
     },
     SegmentShow {
-        segment_index: usize,
+        segment_id: SegmentId,
     },
     VocabList {
         pagination: Pagination,
@@ -284,7 +284,7 @@ pub enum Query {
         limit: usize,
     },
     CommentGet {
-        segment_index: usize,
+        segment_id: SegmentId,
         token_index: Option<usize>,
     },
     Lookup {
@@ -293,7 +293,7 @@ pub enum Query {
         pagination: Pagination,
     },
     SimilarSegments {
-        segment_index: usize,
+        segment_id: SegmentId,
         limit: usize,
     },
     SimilarTokens {
@@ -307,7 +307,7 @@ pub enum Query {
         selector: RuleSelector,
     },
     FormationChain {
-        segment_index: usize,
+        segment_id: SegmentId,
         token_index: usize,
     },
 }
@@ -336,8 +336,7 @@ pub struct ValidationResult {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
 pub struct SegmentRecord {
-    pub segment_index: usize,
-    pub segment_id: String,
+    pub segment_id: SegmentId,
     pub text: String,
     pub translation: String,
     pub token_count: usize,
@@ -347,7 +346,7 @@ pub struct SegmentRecord {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CommentTargetRecord {
-    Segment { segment_index: usize },
+    Segment { segment_id: SegmentId },
     BaseWord { word: String },
     FormattedWord { word: String },
 }
@@ -400,8 +399,7 @@ pub struct VocabularyRecord {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
 pub struct CommentResult {
-    pub segment_index: usize,
-    pub segment_id: String,
+    pub segment_id: SegmentId,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token_index: Option<usize>,
     pub target: CommentTargetRecord,
@@ -455,8 +453,7 @@ pub struct FormationStepRecord {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
 pub struct FormationChainResult {
-    pub segment_index: usize,
-    pub segment_id: String,
+    pub segment_id: SegmentId,
     pub token_index: usize,
     pub word: String,
     pub base_word: String,
@@ -517,8 +514,7 @@ fn segment_record(session: &Session, segment_index: usize) -> Result<SegmentReco
                 index: segment_index,
             })?;
     Ok(SegmentRecord {
-        segment_index,
-        segment_id: session.project().segment_id(segment_index).to_string(),
+        segment_id: session.project().segment_id(segment_index),
         text: segment.display_text(),
         translation: segment.translation.clone(),
         token_count: segment.tokens.len(),
@@ -595,7 +591,8 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 .collect::<Result<Vec<_>>>()?;
             Ok(QueryResponse::Segments(paginate(records, pagination)?))
         }
-        Query::SegmentShow { segment_index } => {
+        Query::SegmentShow { segment_id } => {
+            let segment_index = session.resolve_segment(segment_id)?;
             let record = segment_record(session, segment_index)?;
             let segment = &session.project().segments[segment_index];
             let tokens = segment
@@ -649,16 +646,16 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
             Ok(QueryResponse::VocabSearch(Items { items }))
         }
         Query::CommentGet {
-            segment_index,
+            segment_id,
             token_index,
         } => {
+            let segment_index = session.resolve_segment(segment_id)?;
             let result = if let Some(token_index) = token_index {
                 let (target, editable_comment) =
                     session.token_comment(segment_index, token_index)?;
                 let token = crate::get_token(session.project(), segment_index, token_index)?;
                 CommentResult {
-                    segment_index,
-                    segment_id: session.project().segment_id(segment_index).to_string(),
+                    segment_id,
                     token_index: Some(token_index),
                     target: target.into(),
                     editable_comment,
@@ -672,10 +669,9 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                     },
                 )?;
                 CommentResult {
-                    segment_index,
-                    segment_id: session.project().segment_id(segment_index).to_string(),
+                    segment_id,
                     token_index: None,
-                    target: CommentTargetRecord::Segment { segment_index },
+                    target: CommentTargetRecord::Segment { segment_id },
                     editable_comment: segment.comment.clone(),
                     display_comment: segment.comment.clone(),
                 }
@@ -713,10 +709,8 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 .collect::<Result<Vec<_>>>()?;
             Ok(QueryResponse::Segments(paginate(records, pagination)?))
         }
-        Query::SimilarSegments {
-            segment_index,
-            limit,
-        } => {
+        Query::SimilarSegments { segment_id, limit } => {
+            let segment_index = session.resolve_segment(segment_id)?;
             positive_limit(limit)?;
             let results = session.similar_segments(segment_index, limit)?;
             let items = results
@@ -768,9 +762,10 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
             }))
         }
         Query::FormationChain {
-            segment_index,
+            segment_id,
             token_index,
         } => {
+            let segment_index = session.resolve_segment(segment_id)?;
             let token = crate::get_token(session.project(), segment_index, token_index)?;
             let steps = session
                 .formation_chain(segment_index, token_index)?
@@ -784,8 +779,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 })
                 .collect();
             Ok(QueryResponse::FormationChain(FormationChainResult {
-                segment_index,
-                segment_id: session.project().segment_id(segment_index).to_string(),
+                segment_id,
                 token_index,
                 word: token.original.clone(),
                 base_word: token.base_word.as_ref().unwrap_or(&token.original).clone(),
@@ -804,11 +798,11 @@ pub enum Mutation {
         meaning: String,
     },
     SetTranslation {
-        segment_index: usize,
+        segment_id: SegmentId,
         translation: String,
     },
     SetComment {
-        segment_index: usize,
+        segment_id: SegmentId,
         #[serde(default)]
         token_index: Option<usize>,
         comment: String,
@@ -828,7 +822,7 @@ pub enum Mutation {
         rule_index: Option<usize>,
     },
     PopFormation {
-        segment_index: usize,
+        segment_id: SegmentId,
         token_index: usize,
     },
 }
@@ -860,17 +854,18 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
     let command = match request {
         Mutation::SetGloss { word, meaning } => Command::SetGloss { word, meaning },
         Mutation::SetTranslation {
-            segment_index,
+            segment_id,
             translation,
         } => Command::SetTranslation {
-            segment: segment_index,
+            segment: session.resolve_segment(segment_id)?,
             translation,
         },
         Mutation::SetComment {
-            segment_index,
+            segment_id,
             token_index,
             comment,
         } => {
+            let segment_index = session.resolve_segment(segment_id)?;
             if let Some(token_index) = token_index {
                 let (target, _) = session.token_comment(segment_index, token_index)?;
                 // Plain token words are included by the project exporter even without an explicit gloss entry. Formed token targets were validated when loaded or formed, so both targets persist.
@@ -911,14 +906,14 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
             }
         }
         Mutation::PopFormation {
-            segment_index,
+            segment_id,
             token_index,
         } => {
             receipt.scope = Some(
                 "all occurrences matching the selected surface, base, and formation chain".into(),
             );
             Command::RemoveFormationRule {
-                segment: segment_index,
+                segment: session.resolve_segment(segment_id)?,
                 token: token_index,
             }
         }
@@ -1084,20 +1079,18 @@ pub fn execute_batch(session: &mut Session, request: BatchRequest) -> Result<Bat
         // An earlier formation edit may have put another meaning at this
         // coordinate. The caller cannot inspect its receipt until the batch ends.
         if !invalidated.is_empty()
-            && let Mutation::SetTranslation { segment_index, .. }
-            | Mutation::SetComment { segment_index, .. }
-            | Mutation::PopFormation { segment_index, .. } = &command
+            && let Mutation::SetTranslation { segment_id, .. }
+            | Mutation::SetComment { segment_id, .. }
+            | Mutation::PopFormation { segment_id, .. } = &command
+            && invalidated.contains(&segment_id.to_string())
         {
-            let id = session.project().segment_id(*segment_index);
-            if invalidated.contains(&id.to_string()) {
-                return Err(batch_error(
-                    BatchStage::Command,
-                    Some(index),
-                    ApiError::InvalidInput(format!(
-                        "Row {id} moved earlier in this batch. Edit it before regrouping or use its updated ID in a separate command."
-                    )),
-                ));
-            }
+            return Err(batch_error(
+                BatchStage::Command,
+                Some(index),
+                ApiError::InvalidInput(format!(
+                    "Row {segment_id} moved earlier in this batch. Edit it before regrouping or use its updated ID in a separate command."
+                )),
+            ));
         }
         let receipt = apply_mutation(session, command)
             .map_err(|error| batch_error(BatchStage::Command, Some(index), error))?;

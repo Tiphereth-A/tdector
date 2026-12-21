@@ -294,7 +294,7 @@ fn identity(info: &Value) -> Value {
 
 fn edit_args(info: &Value, translation: &str, dry_run: bool) -> Value {
     let mut args = identity(info);
-    args["batch"] = json!({"schema_version": 1, "commands": [{"op": "set_translation", "segment_index": 0, "translation": translation}]});
+    args["batch"] = json!({"schema_version": 1, "commands": [{"op": "set_translation", "segment_id": "S1", "translation": translation}]});
     args["dry_run"] = json!(dry_run);
     args
 }
@@ -336,13 +336,13 @@ fn both_samples_are_readable_with_baseline_and_current_protocols() {
                 1
             );
             let mut args = identity(&info);
-            args["segment_index"] = json!(0);
+            args["segment_id"] = json!("S1");
             let detail = client.call("segment_get", args);
             assert_eq!(detail["ok"], true, "{detail}");
             assert!(detail["data"]["tokens"].is_array());
             if sample == "ginger" {
                 let mut args = identity(&info);
-                args["segment_index"] = json!(15);
+                args["segment_id"] = json!("D3");
                 let item = client.call("segment_get", args);
                 assert_eq!(item["data"]["segment_id"], "D3");
                 assert_eq!(
@@ -410,8 +410,10 @@ fn schemas_and_runtime_reject_invalid_arguments_without_protocol_success() {
         json!([]),
         json!([{"op": "unknown"}]),
         json!([{"op": "create_rule", "description": "not exposed", "type": "inflection", "script": "fn transform(word) { word }"}]),
+        json!([{"op": "set_translation", "segment_index": 0, "translation": "legacy"}]),
+        json!([{"op": "set_translation", "segment_id": "1", "translation": "ambiguous"}]),
         json!([{"op": "set_translation", "segment_index": -1, "translation": "bad index"}]),
-        json!([{"op": "set_translation", "segment_index": 0, "translation": "value", "unknown": true}]),
+        json!([{"op": "set_translation", "segment_id": "S1", "translation": "value", "unknown": true}]),
     ] {
         let mut invalid = edit_args(&info, "value", false);
         invalid["batch"]["commands"] = commands;
@@ -430,10 +432,19 @@ fn schemas_and_runtime_reject_invalid_arguments_without_protocol_success() {
         &client.call("project_info", json!({"unexpected": true})),
         "invalid_input",
     );
+    for mut args in [
+        json!({"segment_index": 0}),
+        json!({"segment_id": "S1", "segment_index": 1}),
+        json!({"segment_id": 1}),
+        json!({"segment_id": "1"}),
+    ] {
+        args["session_id"] = info["session"]["session_id"].clone();
+        assert_error(&client.call("segment_get", args), "invalid_input");
+    }
     assert_error(
         &client.call(
             "segment_get",
-            json!({"session_id": info["session"]["session_id"], "segment_index": 99}),
+            json!({"session_id": info["session"]["session_id"], "segment_id": "S99"}),
         ),
         "invalid_index",
     );
@@ -493,7 +504,7 @@ fn preview_failure_noop_and_queued_revision_conflicts_are_atomic() {
     args["batch"]["commands"]
         .as_array_mut()
         .expect("commands")
-        .push(json!({"op":"set_translation", "segment_index": 99, "translation":"bad"}));
+        .push(json!({"op":"set_translation", "segment_id": "S99", "translation":"bad"}));
     let failed = client.call("project_edit", args);
     assert_error(&failed, "invalid_index");
     assert_eq!(failed["error"]["command_index"], 1);
@@ -674,13 +685,13 @@ fn dictionary_lookup_distinguishes_display_ids_from_mcp_indices() {
     args["word"] = json!("cat");
     let usages = client.call("word_lookup", args.clone());
     assert_eq!(usages["data"]["total"], 4);
-    assert_eq!(usages["data"]["items"][0]["segment_id"], "1");
+    assert_eq!(usages["data"]["items"][0]["segment_id"], "S1");
     assert_eq!(usages["data"]["items"][3]["segment_id"], "D3");
     args["kind"] = json!("headword");
     let headwords = client.call("word_lookup", args);
     assert_eq!(headwords["data"]["total"], 2);
     let mut args = identity(&info);
-    args["segment_index"] = headwords["data"]["items"][1]["segment_index"].clone();
+    args["segment_id"] = headwords["data"]["items"][1]["segment_id"].clone();
     let detail = client.call("segment_get", args);
     assert_eq!(detail["data"]["segment_id"], "D2");
     assert_eq!(detail["data"]["translation"], "second");
@@ -707,7 +718,7 @@ fn query_and_export_tools_preserve_shared_api_semantics() {
     );
     args["kind"] = json!("headword");
     let headwords = client.call("word_lookup", args.clone());
-    assert_eq!(headwords["data"]["items"][0]["segment_index"], 0);
+    assert_eq!(headwords["data"]["items"][0]["segment_id"], "S1");
     args["word"] = json!("at");
     assert_eq!(client.call("word_lookup", args)["data"]["total"], 0);
     let mut args = identity(&info);
@@ -753,10 +764,10 @@ fn result_budget_rejects_large_reads_and_edits_before_commit() {
     let info = client.call("project_info", json!({}));
     assert_eq!(info["ok"], true, "{info}");
     let mut args = identity(&info);
-    args["segment_index"] = json!(0);
+    args["segment_id"] = json!("S1");
     assert_error(&client.call("segment_get", args), "result_too_large");
     let mut args = identity(&info);
-    args["batch"] = json!({"schema_version": 1, "commands": (0..100).map(|n| json!({"op": "set_comment", "segment_index": 0, "token_index": 0, "comment": format!("note {n}")})).collect::<Vec<_>>()});
+    args["batch"] = json!({"schema_version": 1, "commands": (0..100).map(|n| json!({"op": "set_comment", "segment_id": "S1", "token_index": 0, "comment": format!("note {n}")})).collect::<Vec<_>>()});
     let rejected = client.call("project_edit", args);
     assert_error(&rejected, "result_too_large");
     assert_eq!(rejected["session"], info["session"]);

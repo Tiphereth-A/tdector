@@ -889,6 +889,10 @@ fn apply_formation(
         base_word: Some(root.clone()),
         formation_rule_indices: chain,
     };
+    let keep_previous = project
+        .formatted_word_comments
+        .get(word)
+        .is_some_and(|comment| !comment.is_empty());
     let mut changed = false;
     for token in project
         .segments
@@ -896,6 +900,13 @@ fn apply_formation(
         .flat_map(|segment| &mut segment.tokens)
     {
         if token.original == word && *token != formed {
+            if keep_previous && !token.formation_rule_indices.is_empty() {
+                project
+                    .retained_formatted_words
+                    .entry(word.to_owned())
+                    .or_default()
+                    .insert(token.clone());
+            }
             token.clone_from(&formed);
             changed = true;
         }

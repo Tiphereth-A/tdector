@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use tdector_app::{Command, annotate_token};
+use tdector_app::{Command, SegmentId, TokenAnnotation, annotate_token};
 
 use eframe::egui;
 
@@ -27,25 +27,68 @@ fn render_word(
     color: egui::Color32,
 ) -> egui::Response {
     let (prefix, word, suffix) = segment.word_parts(index);
-    if prefix.is_empty() && suffix.is_empty() {
-        return render_token_label(ui, word, query, font, color);
+    let separator = |ui: &mut egui::Ui, text: &str| {
+        if !text.is_empty() {
+            ui.add(
+                egui::Label::new(egui::RichText::new(text).font(font.clone()).color(color))
+                    .extend(),
+            );
+        }
+    };
+    separator(ui, prefix);
+    let response = render_token_label(ui, word, query, font.clone(), color);
+    separator(ui, suffix);
+    response
+}
+
+/// Gloss fields have independent widths. Lay out the words below each group
+/// separately so neither wide glosses nor field margins break an explicit join.
+fn render_token_groups<'a>(
+    ui: &mut egui::Ui,
+    segment: &Segment,
+    project: &Project,
+    font: &egui::FontId,
+    highlight: impl Fn(&str) -> Option<&'a str>,
+    mut render_gloss: impl FnMut(&mut egui::Ui, usize, &TokenAnnotation, egui::Color32),
+) -> Option<UiAction> {
+    let color = if ui.visuals().dark_mode {
+        FONT_DARK
+    } else {
+        FONT_LIGHT
+    };
+    let annotations = segment
+        .tokens
+        .iter()
+        .map(|token| annotate_token(project, token))
+        .collect::<Vec<_>>();
+    let mut action = None;
+    for group in segment.word_groups() {
+        ui.vertical(|ui| {
+            ui.horizontal_top(|ui| {
+                for index in group.clone() {
+                    render_gloss(ui, index, &annotations[index], color);
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                for index in group {
+                    let annotation = &annotations[index];
+                    let text = &segment.tokens[index].original;
+                    let mut response =
+                        render_word(ui, segment, index, highlight(text), font.clone(), color);
+                    if !annotation.display_comment.is_empty() {
+                        response = response.on_hover_text(&annotation.display_comment);
+                    }
+                    if response.clicked() {
+                        action = Some(UiAction::Filter(Arc::from(text.as_str())));
+                    } else if response.secondary_clicked() {
+                        action = Some(UiAction::ShowWordMenu(Arc::from(text.as_str()), index));
+                    }
+                }
+            });
+        });
     }
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        let separator = |ui: &mut egui::Ui, text: &str| {
-            if !text.is_empty() {
-                ui.add(
-                    egui::Label::new(egui::RichText::new(text).font(font.clone()).color(color))
-                        .extend(),
-                );
-            }
-        };
-        separator(ui, prefix);
-        let response = render_token_label(ui, word, query, font.clone(), color);
-        separator(ui, suffix);
-        response
-    })
-    .inner
+    action
 }
 
 pub fn render_clickable_tokens(
@@ -55,73 +98,39 @@ pub fn render_clickable_tokens(
     highlight_token: Option<&str>,
     use_custom_font: bool,
 ) -> Option<UiAction> {
-    let mut clicked_action = None;
-
-    let font_family = if use_custom_font {
+    let family = if use_custom_font {
         egui::FontFamily::Name("SentenceFont".into())
     } else {
         egui::FontFamily::Proportional
     };
-
-    let text_color = if ui.visuals().dark_mode {
-        FONT_DARK
-    } else {
-        FONT_LIGHT
-    };
-
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = TOKEN_SPACING_X;
-        ui.spacing_mut().item_spacing.y = TOKEN_SPACING_Y;
-        for (word_idx, token) in segment.tokens.iter().enumerate() {
-            let text = &token.original;
-
-            let annotation = annotate_token(project, token);
-            let comment = &annotation.display_comment;
-            let gloss_owned = if annotation.formation_descriptions.is_empty() {
-                annotation.base_gloss.clone()
-            } else {
-                format!(
-                    "{} ({})",
-                    annotation.base_gloss,
-                    annotation.formation_descriptions.join(" + ")
-                )
-            };
-
-            ui.vertical(|ui| {
-                let gloss_richtext = egui::RichText::new(gloss_owned)
+        ui.spacing_mut().item_spacing = egui::vec2(TOKEN_SPACING_X, TOKEN_SPACING_Y);
+        render_token_groups(
+            ui,
+            segment,
+            project,
+            &egui::FontId::new(TOKEN_FONT_SIZE, family),
+            |text| highlight_token.filter(|word| *word == text),
+            |ui, _, annotation, color| {
+                let mut gloss = annotation.base_gloss.clone();
+                if !annotation.formation_descriptions.is_empty() {
+                    gloss.push_str(&format!(
+                        " ({})",
+                        annotation.formation_descriptions.join(" + ")
+                    ));
+                }
+                let label = egui::RichText::new(gloss)
                     .family(egui::FontFamily::Proportional)
                     .size(GLOSS_FONT_SIZE)
-                    .color(text_color);
-
-                let gloss_resp = ui.add(egui::Label::new(gloss_richtext).extend());
-
-                if !comment.is_empty() {
-                    gloss_resp.on_hover_text(comment);
+                    .color(color);
+                let response = ui.add(egui::Label::new(label).extend());
+                if !annotation.display_comment.is_empty() {
+                    response.on_hover_text(&annotation.display_comment);
                 }
-
-                let mut resp = render_word(
-                    ui,
-                    segment,
-                    word_idx,
-                    highlight_token.filter(|word| *word == text),
-                    egui::FontId::new(TOKEN_FONT_SIZE, font_family.clone()),
-                    text_color,
-                );
-
-                if !comment.is_empty() {
-                    resp = resp.on_hover_text(comment);
-                }
-
-                if resp.clicked() {
-                    clicked_action = Some(UiAction::Filter(Arc::from(text.as_str())));
-                } else if resp.secondary_clicked() {
-                    clicked_action =
-                        Some(UiAction::ShowWordMenu(Arc::from(text.as_str()), word_idx));
-                }
-            });
-        }
-    });
-    clicked_action
+            },
+        )
+    })
+    .inner
 }
 
 pub fn render_segment(
@@ -135,6 +144,7 @@ pub fn render_segment(
 ) -> UiAction {
     let mut action = UiAction::None;
     ui.group(|ui| {
+        let segment_id = project.segment_id(seg_num - 1);
         let title = egui::RichText::new(project.segment_label(seg_num - 1)).weak();
         let mut title_resp = ui.add(egui::Label::new(title).sense(egui::Sense::click()));
 
@@ -148,42 +158,44 @@ pub fn render_segment(
 
         crate::ui::managed::scroll_area(
             ui,
-            &format!("segment:{}", seg_num - 1),
+            &format!("segment:{segment_id}"),
             egui::ScrollArea::horizontal(),
         )
         .show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = SEGMENT_SPACING_X;
-                for word_idx in 0..segment.tokens.len() {
-                    let token_action = render_token_column(
-                        ui,
-                        segment,
-                        project,
-                        highlight,
-                        use_custom_font,
-                        word_idx,
-                        seg_num - 1,
-                        commands,
-                    );
-
-                    match token_action {
-                        UiAction::Filter(_) => action = token_action,
-                        UiAction::ShowSimilar(_) => action = token_action,
-                        UiAction::ShowDefinition(_) => action = token_action,
-                        UiAction::ShowReference(_) => action = token_action,
-                        UiAction::ShowSentenceMenu(_) => action = token_action,
-                        UiAction::ShowWordMenu(word, _) => {
-                            action = UiAction::ShowWordMenu(word, word_idx);
-                        }
-                        UiAction::None => {}
-                    }
+                let family = if use_custom_font {
+                    egui::FontFamily::Name("SentenceFont".into())
+                } else {
+                    egui::TextStyle::Body.resolve(ui.style()).family
+                };
+                let font = egui::FontId::new(TOKEN_FONT_SIZE, family);
+                if let Some(token_action) = render_token_groups(
+                    ui,
+                    segment,
+                    project,
+                    &font,
+                    |_| highlight,
+                    |ui, index, annotation, color| {
+                        render_gloss_box(
+                            ui,
+                            &segment.tokens[index].original,
+                            annotation,
+                            &font,
+                            color,
+                            &format!("segment:{segment_id}:token:{index}:gloss"),
+                            commands,
+                        );
+                    },
+                ) {
+                    action = token_action;
                 }
             });
         });
 
         ui.add_space(SEGMENT_VERTICAL_SPACING);
 
-        if let Some(translation) = render_translation_box(ui, segment, seg_num - 1) {
+        if let Some(translation) = render_translation_box(ui, segment, segment_id) {
             commands.push(Command::SetTranslation {
                 segment: seg_num - 1,
                 translation,
@@ -194,18 +206,15 @@ pub fn render_segment(
     action
 }
 
-fn render_token_column(
+fn render_gloss_box(
     ui: &mut egui::Ui,
-    segment: &Segment,
-    project: &Project,
-    highlight: Option<&str>,
-    use_custom_font: bool,
-    word_idx: usize,
-    segment_idx: usize,
+    word: &str,
+    annotation: &TokenAnnotation,
+    token_font_id: &egui::FontId,
+    text_color: egui::Color32,
+    control: &str,
     commands: &mut Vec<Command>,
-) -> UiAction {
-    let token = &segment.tokens[word_idx];
-    let annotation = annotate_token(project, token);
+) {
     let comment = &annotation.display_comment;
     let has_rule = annotation.is_derived;
     let gloss = if annotation.formation_descriptions.is_empty() {
@@ -219,22 +228,10 @@ fn render_token_column(
     };
 
     let default_font_id = egui::TextStyle::Body.resolve(ui.style());
-    let token_font_id = if use_custom_font {
-        egui::FontId {
-            size: TOKEN_FONT_SIZE,
-            family: egui::FontFamily::Name("SentenceFont".into()),
-        }
-    } else {
-        egui::FontId {
-            size: TOKEN_FONT_SIZE,
-            family: default_font_id.family.clone(),
-        }
-    };
-
     let original_width = ui
         .painter()
         .layout_no_wrap(
-            token.original.as_str().into(),
+            word.into(),
             token_font_id.clone(),
             egui::Color32::PLACEHOLDER,
         )
@@ -255,14 +252,6 @@ fn render_token_column(
     let line_height =
         ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().extra_text_line_spacing;
     let gloss_size = egui::vec2(width, line_height.max(ui.spacing().interact_size.y));
-
-    let text_color = if ui.visuals().dark_mode {
-        FONT_DARK
-    } else {
-        FONT_LIGHT
-    };
-
-    let mut action = UiAction::None;
 
     ui.allocate_ui_with_layout(
         egui::vec2(width + GLOSS_BOX_LAYOUT_EXTRA, 0.0),
@@ -297,10 +286,7 @@ fn render_token_column(
                         let edit_resp = ui.add_sized(
                             gloss_size,
                             egui::TextEdit::singleline(&mut current_gloss)
-                                .id(crate::ui::managed::control_id(
-                                    ui,
-                                    &format!("segment:{segment_idx}:token:{word_idx}:gloss"),
-                                ))
+                                .id(crate::ui::managed::control_id(ui, control))
                                 .text_color(text_color)
                                 .align(egui::Align2::LEFT_CENTER)
                                 .frame(egui::Frame::NONE),
@@ -318,28 +304,14 @@ fn render_token_column(
                         }
                     }
                 });
-
-            let mut label_resp =
-                render_word(ui, segment, word_idx, highlight, token_font_id, text_color);
-
-            if !comment.is_empty() {
-                label_resp = label_resp.on_hover_text(comment);
-            }
-
-            if label_resp.clicked() {
-                action = UiAction::Filter(Arc::from(token.original.as_str()));
-            } else if label_resp.secondary_clicked() {
-                action = UiAction::ShowWordMenu(Arc::from(token.original.as_str()), word_idx);
-            }
         },
     );
-    action
 }
 
 fn render_translation_box(
     ui: &mut egui::Ui,
     segment: &Segment,
-    segment_idx: usize,
+    segment_id: SegmentId,
 ) -> Option<String> {
     let mut translation = segment.translation.clone();
     let changed = egui::Frame::NONE
@@ -362,7 +334,7 @@ fn render_translation_box(
                 egui::TextEdit::multiline(&mut translation)
                     .id(crate::ui::managed::control_id(
                         ui,
-                        &format!("segment:{segment_idx}:translation"),
+                        &format!("segment:{segment_id}:translation"),
                     ))
                     .desired_width(f32::INFINITY)
                     .desired_rows(TRANSLATION_BOX_ROWS)
@@ -426,6 +398,50 @@ mod tests {
         assert_eq!(highlights, 2, "only the two lexical matches in references");
         assert_eq!(widths.len(), 2);
         assert_eq!(widths[0], widths[1]);
+    }
+
+    #[test]
+    fn joined_words_touch_in_editor_and_lookups_even_with_a_wide_gloss() {
+        let mut project = Project::default();
+        project
+            .vocabulary
+            .insert("12".into(), "a very wide annotation".into());
+        let segment = Segment {
+            tokens: ["12", "30", "ab", "cd", "end"]
+                .map(|word| Token {
+                    original: word.into(),
+                    ..Default::default()
+                })
+                .into(),
+            separators: [(0, ":".into()), (2, String::new())].into(),
+            ..Default::default()
+        };
+        for editor in [true, false] {
+            let mut output = egui::Context::default().run_ui(Default::default(), |ui| {
+                if editor {
+                    render_segment(ui, &segment, &project, 1, None, false, &mut Vec::new());
+                } else {
+                    render_clickable_tokens(ui, &segment, &project, None, false);
+                }
+            });
+            output.textures_delta.clear();
+            let mut words = Vec::new();
+            for shape in output.shapes {
+                if let egui::Shape::Text(text) = shape.shape
+                    && matches!(text.galley.text(), "12" | ":" | "30" | "ab" | "cd" | "end")
+                {
+                    words.push(text.galley.rect.translate(text.pos.to_vec2()));
+                }
+            }
+            assert_eq!(words.len(), 6);
+            let gap = |i: usize| words[i + 1].left() - words[i].right();
+            for i in [0, 1, 3] {
+                assert!(gap(i).abs() <= 1.0, "editor={editor} gap {i} in {words:?}");
+            }
+            for i in [2, 4] {
+                assert!(gap(i) > 1.0, "editor={editor} gap {i} in {words:?}");
+            }
+        }
     }
 
     #[test]

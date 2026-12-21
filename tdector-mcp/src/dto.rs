@@ -331,7 +331,7 @@ read_args!(SegmentsArgs {
     #[serde(default = "default_limit")]
     #[schemars(range(min = 1, max = 200))] pub limit: usize,
 });
-read_args!(SegmentArgs { pub segment_index: usize, });
+read_args!(SegmentArgs { pub segment_id: tdector_app::SegmentId, });
 read_args!(PageArgs {
     #[serde(default)] pub offset: usize,
     #[serde(default = "default_limit")]
@@ -396,11 +396,11 @@ pub enum Annotation {
         meaning: String,
     },
     SetTranslation {
-        segment_index: usize,
+        segment_id: tdector_app::SegmentId,
         translation: String,
     },
     SetComment {
-        segment_index: usize,
+        segment_id: tdector_app::SegmentId,
         #[serde(default)]
         token_index: Option<usize>,
         comment: String,
@@ -412,18 +412,18 @@ impl From<Annotation> for api::Mutation {
         match value {
             Annotation::SetGloss { word, meaning } => Self::SetGloss { word, meaning },
             Annotation::SetTranslation {
-                segment_index,
+                segment_id,
                 translation,
             } => Self::SetTranslation {
-                segment_index,
+                segment_id,
                 translation,
             },
             Annotation::SetComment {
-                segment_index,
+                segment_id,
                 token_index,
                 comment,
             } => Self::SetComment {
-                segment_index,
+                segment_id,
                 token_index,
                 comment,
             },

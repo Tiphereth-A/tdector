@@ -289,9 +289,9 @@ fn show_tokens(ui: &mut egui::Ui, line: &tdector_eval::TokenizedLine) {
     let font = egui::FontId::monospace(13.0);
     let has_separator = ui.fonts_mut(|fonts| fonts.has_glyph(&font, '\u{2423}'));
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = egui::vec2(2.0, 5.0);
+        ui.spacing_mut().item_spacing = egui::vec2(0.0, 5.0);
         for (i, token) in line.tokens.iter().enumerate() {
-            if i > 0 {
+            if i > 0 && !line.separators.contains_key(&(i - 1)) {
                 if has_separator {
                     ui.label(RichText::new("\u{2423}").font(font.clone()));
                 } else {

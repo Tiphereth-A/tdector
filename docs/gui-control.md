@@ -91,11 +91,11 @@ Without `--review`, the command applies the inputs immediately and reports the r
 
 The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. New Project, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
 
-For a popup that targets a row, pass the displayed ID without brackets after the popup kind. For example, `open segment-comment 1` opens the first sentence and `open word-menu D1 --token 0` opens the menu for the first dictionary keyword. Each dictionary meaning has its own ID. Token indices stay zero-based. Both the GUI command and its REPL reject the old `--segment` flag.
+For a popup that targets a row, pass the displayed ID without brackets after the popup kind. For example, `open segment-comment S1` opens the first sentence and `open word-menu D1 --token 0` opens the menu for the first dictionary keyword. Each dictionary meaning has its own ID. Token indices stay zero-based. Both the GUI command and its REPL reject the old `--segment` flag.
 
 For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
 
-Use the `segment_id` string from list and lookup results as the positional ID. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The `segment_index` field, window `target.segment` and project control IDs use the zero-based combined order of sentences followed by dictionary items.
+Use the `segment_id` string from list and lookup results as the positional ID. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The main window lists these IDs in `displayed_segments`. The JSON protocol requires `segment_id` for row targets and rejects numeric IDs, `segment` and `segment_index`.
 
 ## Handles, controls, and edits
 
@@ -107,7 +107,7 @@ Ordinary dialogs are singletons. Opening the same kind and target returns the ex
 
 Word-comment identity includes the full comment target: base-word and derived-word comments remain separate even when their spelling is identical. Inspection exposes this as `target.comment_target` with `kind` (`base_word` or `formatted_word`) and `word`. Transient word and segment context menus retarget on mouse right-click; changing the target invalidates the previous menu handle. Direct control `open` requests retain the singleton behavior above.
 
-`inspect` supplies control types, enum choices, read-only/disabled state, and commit behavior. Use those returned identifiers and choices rather than treating displayed labels or egui widget IDs as an API. Project fields use generation-qualified identifiers, for example `gN:segment:7:translation`; obtain `N` and the full identifier from the current inspection. The main `page` control is zero-based; the `jump` draft uses one-based page numbers and takes effect when the `jump` action is invoked.
+`inspect` supplies control types, enum choices, read-only/disabled state, and commit behavior. Use those returned identifiers and choices rather than treating displayed labels or egui widget IDs as an API. Project fields use generation-qualified identifiers, for example `gN:segment:S1:translation`; obtain `N` and the full identifier from the current inspection. The main `page` control is zero-based; the `jump` draft uses one-based page numbers and takes effect when the `jump` action is invoked.
 
 | Surface | Behavior |
 | --- | --- |
@@ -150,7 +150,7 @@ Inside the prompt:
 
 ```text
 windows
-open segment-comment 1
+open segment-comment S1
 set w-opaque-id comment --value "Check this translation"
 get w-opaque-id comment
 invoke w-opaque-id save

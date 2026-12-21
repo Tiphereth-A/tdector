@@ -111,7 +111,7 @@ fn separate_dictionary_groups_headwords_without_indexing_sentences_as_definition
     let labels: Vec<_> = (0..project.segments.len())
         .map(|index| project.segment_label(index))
         .collect();
-    assert_eq!(labels, ["[1]", "[2]", "[D1]", "[D2]", "[D3]", "[D4]"]);
+    assert_eq!(labels, ["[S1]", "[S2]", "[D1]", "[D2]", "[D3]", "[D4]"]);
     assert_eq!(project.segments[3].translation, "a companion");
     assert_eq!(
         reloaded.lookup_maps().0.expect("definitions")["cat"],
@@ -277,7 +277,11 @@ fn separators_round_trip_on_rows_without_changing_word_identity() {
     assert_eq!(usages["lela"], [0, 1, 2, 3]);
     assert!(!usages.contains_key("lela."));
     assert!(!usages.contains_key("."));
-    assert!(restored.export_typst().contains("align(center)[lela.]"));
+    assert!(
+        restored
+            .export_typst()
+            .contains(r#"align(center, "lela.")"#)
+    );
     assert_eq!(
         restored.save_snapshot().expect("save again").bytes,
         snapshot.bytes
@@ -499,7 +503,7 @@ fn dictionary_only_projects_start_at_d1_and_allow_empty_bodies() {
             .expect("first item"),
         0
     );
-    assert!(session.resolve_segment("1".parse().expect("ID")).is_err());
+    assert!(session.resolve_segment("S1".parse().expect("ID")).is_err());
     let largest = format!("D{}", usize::MAX).parse().expect("largest ID");
     assert!(session.resolve_segment(largest).is_err());
     assert!(session.similar_segments(0, 10).expect("query").is_empty());
@@ -1122,6 +1126,53 @@ fn distinct_rule_sequences_survive_when_only_one_chain_is_active() {
         })
         .expect("pop A's last step");
     assert_eq!(session.project().formatted_word_comments["stems"], "shared");
+}
+
+#[test]
+fn switching_commented_chains_after_replacement_keeps_both_restorable() {
+    let project = serde_json::json!({
+        "version": 3,
+        "formation": [
+            {"description":"Append","type":"inflection","command":r#"fn transform(word) { word + "x" }"#},
+            {"description":"Finish","type":"inflection","command":r#"fn transform(word) { "same" }"#}
+        ],
+        "vocabulary": {
+            "original":[{"word":"first","meaning":"one"},{"word":"second","meaning":"two"}],
+            "formatted":[{"word":[0,0,1],"comment":"shared"},{"word":[1,0,1],"comment":"shared"}]
+        },
+        "sentences":[{"words":[-1,-2],"meaning":""}],
+        "dictionary":[]
+    });
+    let mut session = Session::default();
+    session.load_json(&project.to_string()).expect("load");
+    session
+        .import_texts(
+            "same",
+            "same",
+            "Replacement",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("replace");
+
+    for root in ["first", "second", "first"] {
+        apply(&mut session, "same", &format!("{root}x"), 1);
+        let snapshot = session.save_snapshot().expect("save");
+        let saved: serde_json::Value = serde_json::from_slice(&snapshot.bytes).expect("JSON");
+        assert_eq!(
+            saved["vocabulary"]["formatted"],
+            project["vocabulary"]["formatted"]
+        );
+        session
+            .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+            .expect("reload");
+        assert_eq!(session.project().retained_formations("same").count(), 1);
+        for row in &session.project().segments {
+            let annotation = tdector_app::annotate_token(session.project(), &row.tokens[0]);
+            assert_eq!(annotation.base_word, root);
+            assert_eq!(annotation.editable_comment, "shared");
+            assert_eq!(annotation.formation_descriptions, ["Append", "Finish"]);
+        }
+    }
 }
 
 #[test]

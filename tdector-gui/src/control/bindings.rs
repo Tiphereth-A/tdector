@@ -135,9 +135,10 @@ impl DecryptionApp {
                     .skip(self.current_page * self.page_size)
                     .take(self.page_size)
                 {
-                    displayed.push(s);
+                    let segment_id = self.session.project().segment_id(s);
+                    displayed.push(segment_id);
                     let segment = &self.session.project().segments[s];
-                    let id = format!("g{generation}:segment:{s}:translation");
+                    let id = format!("g{generation}:segment:{segment_id}:translation");
                     controls.push(field(
                         id.clone(),
                         &id,
@@ -148,7 +149,7 @@ impl DecryptionApp {
                     ));
                     for (t, token) in segment.tokens.iter().enumerate() {
                         let a = tdector_app::annotate_token(self.session.project(), token);
-                        let id = format!("g{generation}:segment:{s}:token:{t}:gloss");
+                        let id = format!("g{generation}:segment:{segment_id}:token:{t}:gloss");
                         let gloss = if a.formation_descriptions.is_empty() {
                             a.base_gloss.clone()
                         } else {
@@ -170,7 +171,7 @@ impl DecryptionApp {
                 }
                 let records = displayed
                     .iter()
-                    .map(|&s| self.control_query(Query::SegmentShow { segment_index: s }))
+                    .map(|&segment_id| self.control_query(Query::SegmentShow { segment_id }))
                     .collect::<Result<Vec<_>>>()?;
                 results =
                     json!({"segments":records,"total_filtered":indices.len(),"total_pages":pages});
@@ -364,7 +365,7 @@ impl DecryptionApp {
             "formation-chain" => {
                 if let Some(d) = &self.formatting_chain_popup {
                     results = self.control_query(Query::FormationChain {
-                        segment_index: d.sentence_idx,
+                        segment_id: self.session.project().segment_id(d.sentence_idx),
                         token_index: d.word_idx,
                     })?;
                 }
@@ -414,7 +415,10 @@ impl DecryptionApp {
             }
             "similar-segments" => {
                 results = self.control_query(Query::SimilarSegments {
-                    segment_index: window.target["segment"].as_u64().unwrap_or(0) as usize,
+                    segment_id: self
+                        .session
+                        .project()
+                        .segment_id(window.target["segment"].as_u64().unwrap_or(0) as usize),
                     limit: crate::consts::domain::DEFAULT_SIMILARITY_RESULTS,
                 })?;
                 actions.push(action("pin", window.pinned.is_none()));
@@ -476,7 +480,7 @@ impl DecryptionApp {
                 ) && let Some(items) = results["items"].as_array()
                 {
                     for item in items {
-                        if let Some(s) = item["segment_index"].as_u64() {
+                        if let Some(s) = item["segment_id"].as_str() {
                             scroll_areas.push(json!({"id":format!("g{generation}:segment:{s}")}));
                         }
                     }
@@ -592,10 +596,14 @@ impl DecryptionApp {
                     if parts.first().copied() != Some(format!("g{generation}").as_str()) {
                         return Err(failure("unknown_control", "Project generation is stale", 3));
                     }
-                    let s = parts
+                    let segment_id = parts
                         .get(2)
-                        .and_then(|s| s.parse::<usize>().ok())
+                        .and_then(|s| s.parse().ok())
                         .ok_or_else(|| invalid("Invalid segment control"))?;
+                    let s = self
+                        .session
+                        .resolve_segment(segment_id)
+                        .map_err(app_error)?;
                     if parts.len() == 4 && parts[3] == "translation" {
                         self.control_apply(
                             ctx,

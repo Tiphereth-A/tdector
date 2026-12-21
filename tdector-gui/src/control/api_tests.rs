@@ -48,7 +48,7 @@ fn drafts_round_trip_unicode_and_multiline_without_dirtying_until_save() {
     let handle = open(
         &mut app,
         &ctx,
-        json!({"kind":"segment-comment","segment":0}),
+        json!({"kind":"segment-comment","segment_id":"S1"}),
     );
     let text = "猫 🐈\nsecond line\r\n";
     execute(
@@ -72,12 +72,16 @@ fn drafts_round_trip_unicode_and_multiline_without_dirtying_until_save() {
         &mut app,
         &ctx,
         "open",
-        json!({"kind":"segment-comment","segment":0}),
+        json!({"kind":"segment-comment","segment_id":"S1"}),
     );
     assert_eq!(reused["handle"], handle);
     assert_eq!(reused["reused"], true);
     let conflict = app
-        .control_execute(&ctx, "open", json!({"kind":"segment-comment","segment":1}))
+        .control_execute(
+            &ctx,
+            "open",
+            json!({"kind":"segment-comment","segment_id":"S2"}),
+        )
         .expect_err("occupied singleton");
     assert_eq!(conflict.code, "already_open");
     assert_eq!(conflict.details.expect("existing handle")["handle"], handle);
@@ -103,7 +107,7 @@ fn cancel_discards_draft_and_reopen_uses_new_handle() {
     let h = open(
         &mut app,
         &ctx,
-        json!({"kind":"word-comment","segment":0,"token":0}),
+        json!({"kind":"word-comment","segment_id":"S1","token":0}),
     );
     execute(
         &mut app,
@@ -120,7 +124,7 @@ fn cancel_discards_draft_and_reopen_uses_new_handle() {
     let next = open(
         &mut app,
         &ctx,
-        json!({"kind":"word-comment","segment":0,"token":0}),
+        json!({"kind":"word-comment","segment_id":"S1","token":0}),
     );
     assert_ne!(h, next);
     assert_eq!(
@@ -223,11 +227,11 @@ fn formation_fields_refresh_preview_and_disabled_actions_are_rejected() {
     );
     let main = app.control_windows.borrow().main_handle().to_owned();
     let generation = app.control_windows.borrow().generation;
-    assert_eq!(app.control_execute(&ctx,"set",json!({"handle":main,"control":format!("g{generation}:segment:0:token:1:gloss"),"value":"blocked"})).expect_err("derived gloss").code,"read_only_control");
+    assert_eq!(app.control_execute(&ctx,"set",json!({"handle":main,"control":format!("g{generation}:segment:S1:token:1:gloss"),"value":"blocked"})).expect_err("derived gloss").code,"read_only_control");
     let chain = open(
         &mut app,
         &ctx,
-        json!({"kind":"formation-chain","segment":0,"token":1}),
+        json!({"kind":"formation-chain","segment_id":"S1","token":1}),
     );
     assert_eq!(
         execute(&mut app, &ctx, "inspect", json!({"handle":chain}))["results"]["steps"][0]["description"],
@@ -239,7 +243,20 @@ fn formation_fields_refresh_preview_and_disabled_actions_are_rejected() {
 fn immediate_edits_noops_sort_modes_and_project_generation() {
     let (mut app, ctx, main) = app();
     let generation = app.control_windows.borrow().generation;
-    let id = format!("g{generation}:segment:0:translation");
+    let revision = app.session.revision();
+    for legacy in ["segment:0:translation", "segment:1:token:0:gloss"] {
+        let control = format!("g{generation}:{legacy}");
+        assert!(
+            app.control_execute(
+                &ctx,
+                "set",
+                json!({"handle":main,"control":control,"value":"wrong row"}),
+            )
+            .is_err()
+        );
+        assert_eq!(app.session.revision(), revision);
+    }
+    let id = format!("g{generation}:segment:S1:translation");
     execute(
         &mut app,
         &ctx,
@@ -387,13 +404,17 @@ fn invalid_geometry_controls_and_scope_are_rejected() {
         app.control_execute(
             &ctx,
             "scroll",
-            json!({"handle":main,"area":"g999:segment:0","x":0,"y":0})
+            json!({"handle":main,"area":"g999:segment:S1","x":0,"y":0})
         )
         .expect_err("stale")
         .code,
         "unknown_control"
     );
-    let h = open(&mut app, &ctx, json!({"kind":"segment-menu","segment":0}));
+    let h = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"segment-menu","segment_id":"S1"}),
+    );
     assert_eq!(
         app.control_execute(&ctx, "resize", json!({"handle":h,"width":300,"height":300}))
             .expect_err("not resizable")
@@ -440,8 +461,8 @@ fn definitions_and_references_have_independent_results_and_pins() {
         assert!(popup["geometry"].is_object());
         assert_eq!(popup["pinned"], pinned);
         assert_eq!(popup["results"]["total"], 2);
-        assert_eq!(popup["results"]["items"][0]["segment_index"], 1);
-        assert_eq!(popup["results"]["items"][1]["segment_index"], 2);
+        assert_eq!(popup["results"]["items"][0]["segment_id"], "D1");
+        assert_eq!(popup["results"]["items"][1]["segment_id"], "D2");
         let popup = execute(&mut app, &ctx, "inspect", json!({"handle":references}));
         assert!(popup["geometry"].is_object());
         assert_eq!(popup["pinned"], false);
@@ -469,11 +490,27 @@ fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
     assert_eq!(status["sentence_count"], 1);
     assert_eq!(status["dictionary_item_count"], 3);
     assert_eq!(status["segment_count"], 4);
-    for (id, segment, word) in [
-        ("1", 0, "runs"),
-        ("D1", 1, "animal"),
-        ("D2", 2, "pet"),
-        ("D3", 3, "sees"),
+    let main = execute(
+        &mut app,
+        &ctx,
+        "inspect",
+        json!({"handle":status["main_handle"]}),
+    );
+    assert_eq!(main["displayed_segments"], json!(["S1", "D1", "D2", "D3"]));
+    let generation = main["generation"].as_u64().expect("generation");
+    execute(
+        &mut app,
+        &ctx,
+        "set",
+        json!({"handle":main["handle"], "control":format!("g{generation}:segment:D2:translation"), "value":"pet"}),
+    );
+    assert_eq!(app.session.project().segments[2].translation, "pet");
+    assert!(app.session.project().segments[0].translation.is_empty());
+    for (id, word) in [
+        ("S1", "runs"),
+        ("D1", "animal"),
+        ("D2", "pet"),
+        ("D3", "sees"),
     ] {
         let handle = open(
             &mut app,
@@ -481,7 +518,7 @@ fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
             json!({"kind":"word-menu", "segment_id":id, "token":1}),
         );
         let popup = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
-        assert_eq!(popup["target"]["segment"], segment);
+        assert!(popup["target"].get("segment").is_none());
         assert_eq!(popup["target"]["segment_id"], id);
         assert_eq!(popup["target"]["word"], word);
         let windows = execute(&mut app, &ctx, "windows", json!({}));
@@ -496,6 +533,13 @@ fn open_resolves_displayed_segment_ids_before_selecting_a_token() {
     }
     for args in [
         json!({"kind":"segment-comment"}),
+        json!({"kind":"segment-comment","segment":0}),
+        json!({"kind":"segment-comment","segment_index":0}),
+        json!({"kind":"segment-comment","segment_id":"S1","segment_index":0}),
+        json!({"kind":"segment-comment","segment_id":1}),
+        json!({"kind":"segment-comment","segment_id":"1"}),
+        json!({"kind":"segment-comment","segment_id":"S0"}),
+        json!({"kind":"segment-comment","segment_id":"S2"}),
         json!({"kind":"segment-comment","segment_id":"0"}),
         json!({"kind":"segment-comment","segment_id":"D0"}),
         json!({"kind":"segment-comment","segment_id":"D1","segment":0}),
@@ -561,7 +605,7 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
     let removal = open(
         &mut app,
         &ctx,
-        json!({"kind":"remove-formation-rule","segment_id":"1","token":0}),
+        json!({"kind":"remove-formation-rule","segment_id":"S1","token":0}),
     );
     let result = execute(
         &mut app,
@@ -579,7 +623,7 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
             "stale_handle"
         );
     }
-    let stale_control = format!("g{generation}:segment:3:translation");
+    let stale_control = format!("g{generation}:segment:D3:translation");
     assert_eq!(
         app.control_execute(
             &ctx,
@@ -622,13 +666,13 @@ fn all_direct_popup_kinds_support_inspection() {
         json!({"kind":"definition","word":"cat"}),
         json!({"kind":"references","word":"cat"}),
         json!({"kind":"similar-tokens","word":"cat"}),
-        json!({"kind":"similar-segments","segment":0}),
-        json!({"kind":"word-menu","segment":0,"token":0}),
-        json!({"kind":"segment-menu","segment":0}),
-        json!({"kind":"formation-chain","segment":0,"token":0}),
+        json!({"kind":"similar-segments","segment_id":"S1"}),
+        json!({"kind":"word-menu","segment_id":"S1","token":0}),
+        json!({"kind":"segment-menu","segment_id":"S1"}),
+        json!({"kind":"formation-chain","segment_id":"S1","token":0}),
         json!({"kind":"word-formation","word":"cat"}),
-        json!({"kind":"word-comment","segment":0,"token":0}),
-        json!({"kind":"segment-comment","segment":0}),
+        json!({"kind":"word-comment","segment_id":"S1","token":0}),
+        json!({"kind":"segment-comment","segment_id":"S1"}),
         json!({"kind":"new-formation-rule"}),
     ] {
         let kind = args["kind"].clone();
@@ -707,7 +751,7 @@ fn atomic_save_conflicts_and_reload_acknowledge_the_exact_snapshot() {
         &mut app,
         &ctx,
         "set",
-        json!({"handle":main,"control":format!("g{generation}:segment:0:translation"),"value":"Saved 猫\nline"}),
+        json!({"handle":main,"control":format!("g{generation}:segment:S1:translation"),"value":"Saved 猫\nline"}),
     );
     execute(&mut app, &ctx, "save", json!({}));
     assert!(!app.session.is_dirty());
@@ -1247,7 +1291,7 @@ fn removal_confirmation_tracks_live_rule_and_disables_after_last_removal() {
     let handle = open(
         &mut app,
         &ctx,
-        json!({"kind":"remove-formation-rule","segment":0,"token":1}),
+        json!({"kind":"remove-formation-rule","segment_id":"S1","token":1}),
     );
     assert_eq!(
         execute(
@@ -1344,12 +1388,12 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
     let menu = open(
         &mut app,
         &ctx,
-        json!({"kind":"word-menu","segment":0,"token":1}),
+        json!({"kind":"word-menu","segment_id":"S1","token":1}),
     );
     let removal = open(
         &mut app,
         &ctx,
-        json!({"kind":"remove-formation-rule","segment":0,"token":1}),
+        json!({"kind":"remove-formation-rule","segment_id":"S1","token":1}),
     );
     execute(
         &mut app,
@@ -1360,7 +1404,7 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
     let inspected = execute(&mut app, &ctx, "inspect", json!({"handle":menu}));
     assert_eq!(
         inspected["target"],
-        json!({"word":"cat","segment":0,"segment_id":"1","token":1})
+        json!({"word":"cat","segment_id":"S1","token":1})
     );
     assert_eq!(app.word_menu_popup.as_ref().unwrap().0, "cat");
     let reference = execute(

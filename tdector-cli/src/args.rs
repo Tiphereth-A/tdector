@@ -10,8 +10,8 @@ use tdector_app::api::{FormationKind, LookupKind, Pagination, RuleSelector, Segm
 use crate::error::{Failure, Result};
 
 pub const SEGMENT_HELP: &str =
-    "One-based ID as displayed in the GUI, e.g. 1 for [1] or D1 for [D1]";
-const INDICES: &str = "Pass the displayed ID as a positional argument, e.g. 1 for [1] or D1 for [D1]. Token and rule indices are zero-based. Formation edits that regroup dictionary meanings report changed IDs in moved_segments. Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
+    "One-based sentence or dictionary ID, e.g. S1 for [S1] or D1 for [D1]";
+const INDICES: &str = "Pass a sentence ID (S1) or dictionary item ID (D1) as a positional argument. Bare numbers are rejected. Token and rule indices are zero-based. Formation edits that regroup dictionary meanings report changed IDs in moved_segments. Rule indices refer to the loaded snapshot and may change after saving. Headless commands never open dialogs.";
 
 #[derive(Debug, Parser)]
 #[command(name = "tdector", version, about, after_help = INDICES, propagate_version = true)]
@@ -600,12 +600,17 @@ mod tests {
             for invalid in [
                 &[][..],
                 &["0"],
+                &["1"],
+                &["24"],
+                &["S0"],
+                &["S"],
+                &["S+1"],
                 &["D0"],
                 &["D"],
                 &["-1"],
                 &["D+1"],
                 &["D1x"],
-                &["1", "D1"],
+                &["S1", "D1"],
                 &["--segment", "1"],
                 &["--segment", "D1"],
                 &["--segment=1"],
@@ -614,7 +619,7 @@ mod tests {
             ] {
                 assert!(parse(invalid).is_err(), "{command:?} {invalid:?}");
             }
-            for id in ["1", "D1", "24", "D24"] {
+            for id in ["S1", "D1", "S24", "D24"] {
                 parse(&[id]).expect("one valid segment ID");
             }
         }

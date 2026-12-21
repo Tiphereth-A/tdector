@@ -36,7 +36,7 @@ Call `project_info` first to get the opaque `session_id`, decimal-string `revisi
 
 Every other tool requires `session_id`. Read tools accept `expected_revision` to keep pagination and follow-up reads on the same snapshot. Edit, save, and reload require `expected_revision`. Revisions are strings.
 
-`project_info` reports `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts as one dictionary item. Use the zero-based `segment_index` from results for MCP reads and edits. Sentences come first, followed by dictionary items. The `segment_id` string matches the GUI and CLI. In a project with 13 sentences, `"D1"` has `segment_index` 13. Token index 0 in a dictionary item is the keyword.
+`project_info` reports `sentence_count`, `dictionary_item_count`, and their sum, `segment_count`. Each meaning counts as one dictionary item. Use the `segment_id` string from results for reads and edits. `"S1"` selects the first sentence and `"D1"` selects the first dictionary item, regardless of the sentence count. Numeric row selectors and `segment_index` are rejected. Token index 0 in a dictionary item is the keyword.
 
 Read-only mode advertises query, export, and reload tools. `--write` additionally advertises `project_edit` and `project_save`; the worker enforces that policy again at dispatch. Reload changes the server's session but does not write a file.
 
@@ -48,7 +48,7 @@ Edits stay in memory until `project_save`. Exiting the process, closing its inpu
 | --- | --- | --- |
 | `project_info` | None; no session required | Project info, current session metadata, write policy, limits |
 | `segments_list` | `filter=""`, `sort="index"`, `descending=false`, `offset=0`, `limit=50` | Segment page; sort is `index`, `text`, or `token-count` |
-| `segment_get` | `segment_index` | Segment, tokens, base glosses, formation descriptions, and comment ownership |
+| `segment_get` | `segment_id` | Segment, tokens, base glosses, formation descriptions, and comment ownership |
 | `vocabulary_list` | `offset=0`, `limit=50` | Vocabulary page |
 | `vocabulary_get` | `word` | Exact vocabulary entry |
 | `word_lookup` | `word`, `kind="usage"`, `offset=0`, `limit=50` | Matching segment page; kind is `usage` or `headword` |
@@ -79,8 +79,8 @@ After reading session metadata, submit `project_edit` with arguments such as:
     "schema_version": 1,
     "commands": [
       { "op": "set_gloss", "word": "cat", "meaning": "animal" },
-      { "op": "set_translation", "segment_index": 0, "translation": "A cat." },
-      { "op": "set_comment", "segment_index": 0, "comment": "Check this reading" }
+      { "op": "set_translation", "segment_id": "S1", "translation": "A cat." },
+      { "op": "set_comment", "segment_id": "S1", "comment": "Check this reading" }
     ]
   },
   "dry_run": true

@@ -83,11 +83,11 @@ Only the three unambiguous existing segment sort modes are exposed initially. `t
 
 ## Indices and selectors
 
-Every command that targets a row takes the one-based displayed ID as a positional argument. Omit the brackets. `segment show 1` selects the first sentence `[1]` and `segment show D1` selects the first dictionary item `[D1]` regardless of the sentence count. Each meaning under a keyword has a separate ID. `0` and `D0` are invalid. Token and rule indices are zero-based. In a dictionary item, `--token 0` selects the keyword.
+Every command that targets a row takes the displayed ID as a positional argument. Omit the brackets. `segment show S1` selects the first sentence `[S1]` and `segment show D1` selects the first dictionary item `[D1]`. Each meaning has its own ID. Token and rule indices are zero-based. In a dictionary item, `--token 0` selects the keyword.
 
-The CLI rejects the old `--segment` flag with exit code 2. Convert zero-based sentence indices to displayed IDs by adding one. For example, the old `comment set --segment 1` targeted the second sentence, now `comment set 2`. Scripts already using displayed IDs can drop the flag and keep the ID.
+The CLI rejects bare numbers, `S0`, `D0` and the old `--segment` flag with exit code 2. To migrate a zero-based sentence index, add one and prefix it with `S`. For example, the second sentence now uses `comment set S2`.
 
-Segment lists and details, lookup results, similar segments, comments, and formation chains include a `segment_id` string such as `"1"` or `"D1"`. Use it as the positional ID. The `segment_index` field remains the zero-based combined index used in batch JSON, with all sentences first and dictionary items following them.
+Reuse the `segment_id` string from lists, lookups, comments and formation chains in commands and batch JSON. Batch requests reject `segment_index` even if `segment_id` is also supplied.
 
 A rule selector is exactly one of:
 
@@ -134,7 +134,7 @@ For example, `[[0, "sj."], [0, "lela"], [1, "."]]` displays as `sj. lela.`. Look
 
 After `--replace-text`, you can restore a chain such as `play → replay → replaying` with `formation apply --word replaying --base replay --rule Progressive --in-place` even if only `replaying` occurs in the new text. The app can recover `replay` from its own retained derivation or from the earlier steps saved with `replaying`. The intermediate word gains no references. If the saved candidates disagree on the root or rule sequence, the command reports an ambiguous base and leaves the project unchanged.
 
-`formation pop 1 --token 1` identifies a surface/base/chain combination. It removes the last step on every matching occurrence, recomputes their surface text, and preserves preceding steps. It does not delete a stored rule. The help and operation receipt must state this scope. Do not expose `--single-occurrence` without a shared application operation supporting it.
+`formation pop S1 --token 1` identifies a surface/base/chain combination. It removes the last step on every matching occurrence, recomputes their surface text, and preserves preceding steps. It does not delete a stored rule. The help and operation receipt must state this scope. Do not expose `--single-occurrence` without a shared application operation supporting it.
 
 When a formation edit merges dictionary keywords, all meanings of the keyword become adjacent immediately. The receipt includes `moved_segments` only when IDs change. For example, `{"D2":"D3","D3":"D2"}` means the old `D2` is now `D3` and vice versa. Use the new IDs or list the rows again. Saving and reloading preserves that order.
 
@@ -198,7 +198,7 @@ tdector -p project.json batch edits.json --in-place --json
   "schema_version": 1,
   "commands": [
     { "op": "set_gloss", "word": "cat", "meaning": "animal" },
-    { "op": "set_translation", "segment_index": 0, "translation": "a cat" }
+    { "op": "set_translation", "segment_id": "S1", "translation": "a cat" }
   ]
 }
 ```
@@ -210,11 +210,11 @@ The version-1 command fields are:
 | `op` | Required fields | Optional fields |
 | --- | --- | --- |
 | `set_gloss` | `word`, `meaning` | none |
-| `set_translation` | `segment_index`, `translation` | none |
-| `set_comment` | `segment_index`, `comment` | `token_index` for a shared word comment |
+| `set_translation` | `segment_id`, `translation` | none |
+| `set_comment` | `segment_id`, `comment` | `token_index` for a shared word comment |
 | `create_rule` | `description`, `type`, `script` | none |
 | `apply_formation` | `word`, `base`, exactly one of `rule` or `rule_index` | none |
-| `pop_formation` | `segment_index`, `token_index` | none |
+| `pop_formation` | `segment_id`, `token_index` | none |
 
 `type` uses the same formation types as `rule add --type`. Text values are literal strings; use an empty string to clear text. Batch requests do not read additional files. Successful batch reports include `commands`, an ordered list of individual operation receipts, together with the overall save receipt. Batch errors put `stage` and optional `command_index` on the `error` object.
 
@@ -230,10 +230,10 @@ This guarantees a single file commit for a CLI batch, not rollback of script dia
 tdector new --sentences source.txt --dictionary dictionary.txt --name Example --tokenizer whitespace -o project.json
 tdector -p project.json info --json
 tdector -p project.json segment list --filter cat --limit 10
-tdector -p project.json segment show 1 --json
+tdector -p project.json segment show S1 --json
 tdector -p project.json vocab set cat --text animal --in-place
-tdector -p project.json segment translate 1 --text "a cat and a dog" --in-place
-tdector -p project.json comment set 1 --token 1 --text-file note.txt --in-place
+tdector -p project.json segment translate S1 --text "a cat and a dog" --in-place
+tdector -p project.json comment set S1 --token 1 --text-file note.txt --in-place
 tdector -p project.json rule add --description Plural --type inflection --script-file plural.rhai --in-place
 tdector -p project.json rule preview --rule Plural --word cat
 tdector -p project.json formation apply --rule Plural --word cats --base cat --dry-run --json

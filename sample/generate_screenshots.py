@@ -65,7 +65,7 @@ class Gui:
 
 def epigraph(client):
     project = SAMPLE / "epigraph.json"
-    segment = client.command("--project", project, "segment", "show", 8)
+    segment = client.command("--project", project, "segment", "show", "S8")
     god = next(token for token in segment["tokens"] if token["token_index"] == 1)
     plural = god["text"]
     rule = client.command("--project", project, "rule", "show", "--rule", "Plural Noun")["rule_index"]
@@ -73,12 +73,12 @@ def epigraph(client):
     client.set(main, **{"theme": "light", "sort": "index-asc", "page-size": 10, "page": 0})
     client.gui("wait")
     client.gui("scroll", main, "--area", "main", "--x", 0, "--y", 790)
-    similar = client.open("similar-segments", (350, 270, 330, 600), 7)
+    similar = client.open("similar-segments", (350, 270, 330, 600), "S7")
     references = client.open("references", (710, 10, 545, 570), "--word", plural)
     formation = client.open("word-formation", (710, 645, 260, 245),
-                            8, "--word", plural, "--token", 1)
+                            "S8", "--word", plural, "--token", 1)
     client.set(formation, **{"base-word": god["base_word"], "rule": rule})
-    chain = client.open("formation-chain", (995, 645, 260, 245), 8, "--token", 1)
+    chain = client.open("formation-chain", (995, 645, 260, 245), "S8", "--token", 1)
     for handle in (similar, references, formation, chain):
         client.gui("focus", handle)
 

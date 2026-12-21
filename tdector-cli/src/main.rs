@@ -172,20 +172,19 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                     pagination: page.pagination(),
                 },
             )?,
-            SegmentCommand::Show { segment } => {
-                let segment_index = session.resolve_segment(*segment)?;
-                query(&mut session, Query::SegmentShow { segment_index })?
-            }
-            SegmentCommand::Translate { segment, text, .. } => {
-                let segment_index = session.resolve_segment(*segment)?;
-                mutate(
-                    &mut session,
-                    Mutation::SetTranslation {
-                        segment_index,
-                        translation: read_text(text)?,
-                    },
-                )?
-            }
+            SegmentCommand::Show { segment } => query(
+                &mut session,
+                Query::SegmentShow {
+                    segment_id: *segment,
+                },
+            )?,
+            SegmentCommand::Translate { segment, text, .. } => mutate(
+                &mut session,
+                Mutation::SetTranslation {
+                    segment_id: *segment,
+                    translation: read_text(text)?,
+                },
+            )?,
         },
         Command::Vocab(command) => match command {
             VocabCommand::List { page } => query(
@@ -213,27 +212,21 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
             )?,
         },
         Command::Comment(command) => match command {
-            CommentCommand::Get { target } => {
-                let segment_index = session.resolve_segment(target.segment)?;
-                query(
-                    &mut session,
-                    Query::CommentGet {
-                        segment_index,
-                        token_index: target.token,
-                    },
-                )?
-            }
-            CommentCommand::Set { target, text, .. } => {
-                let segment_index = session.resolve_segment(target.segment)?;
-                mutate(
-                    &mut session,
-                    Mutation::SetComment {
-                        segment_index,
-                        token_index: target.token,
-                        comment: read_text(text)?,
-                    },
-                )?
-            }
+            CommentCommand::Get { target } => query(
+                &mut session,
+                Query::CommentGet {
+                    segment_id: target.segment,
+                    token_index: target.token,
+                },
+            )?,
+            CommentCommand::Set { target, text, .. } => mutate(
+                &mut session,
+                Mutation::SetComment {
+                    segment_id: target.segment,
+                    token_index: target.token,
+                    comment: read_text(text)?,
+                },
+            )?,
         },
         Command::Lookup { word, kind, page } => query(
             &mut session,
@@ -244,16 +237,13 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
             },
         )?,
         Command::Similar(command) => match command {
-            SimilarCommand::Segments { segment, limit } => {
-                let segment_index = session.resolve_segment(*segment)?;
-                query(
-                    &mut session,
-                    Query::SimilarSegments {
-                        segment_index,
-                        limit: *limit,
-                    },
-                )?
-            }
+            SimilarCommand::Segments { segment, limit } => query(
+                &mut session,
+                Query::SimilarSegments {
+                    segment_id: *segment,
+                    limit: *limit,
+                },
+            )?,
             SimilarCommand::Tokens { word, limit } => query(
                 &mut session,
                 Query::SimilarTokens {
@@ -313,26 +303,20 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                     rule_index: selector.rule_index,
                 },
             )?,
-            FormationCommand::Chain { target } => {
-                let segment_index = session.resolve_segment(target.segment)?;
-                query(
-                    &mut session,
-                    Query::FormationChain {
-                        segment_index,
-                        token_index: target.token,
-                    },
-                )?
-            }
-            FormationCommand::Pop { target, .. } => {
-                let segment_index = session.resolve_segment(target.segment)?;
-                mutate(
-                    &mut session,
-                    Mutation::PopFormation {
-                        segment_index,
-                        token_index: target.token,
-                    },
-                )?
-            }
+            FormationCommand::Chain { target } => query(
+                &mut session,
+                Query::FormationChain {
+                    segment_id: target.segment,
+                    token_index: target.token,
+                },
+            )?,
+            FormationCommand::Pop { target, .. } => mutate(
+                &mut session,
+                Mutation::PopFormation {
+                    segment_id: target.segment,
+                    token_index: target.token,
+                },
+            )?,
         },
         Command::Tokenize(TokenizeCommand::Preview { line, tokenizer }) => {
             value(api::preview_tokenization(&tokenization(tokenizer)?, line)?)?

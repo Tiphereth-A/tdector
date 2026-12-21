@@ -45,6 +45,20 @@ pub struct Segment {
 }
 
 impl Segment {
+    /// Keep words connected by explicit separators in the same display group.
+    /// Only the boundaries between groups receive the renderer's default gap.
+    pub fn word_groups(&self) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
+        let mut start = 0;
+        (0..self.tokens.len()).filter_map(move |i| {
+            if i + 1 < self.tokens.len() && self.separators.contains_key(&i) {
+                return None;
+            }
+            let group = start..i + 1;
+            start = group.end;
+            Some(group)
+        })
+    }
+
     /// Return the prefix, lexical word and suffix for one display column.
     pub fn word_parts(&self, index: usize) -> (&str, &str, &str) {
         let prefix = if index == 0 {
@@ -110,6 +124,7 @@ pub struct Project {
     pub formation_rules: Vec<FormationRule>,
 }
 
+/// The same row ID is used in the editor and on every external interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SegmentId {
     Sentence(NonZeroUsize),
@@ -120,27 +135,55 @@ impl FromStr for SegmentId {
     type Err = &'static str;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        const INVALID: &str = "Use a positive sentence number (1) or dictionary item ID (D1)";
-        let dictionary = value.strip_prefix('D');
-        let digits = dictionary.unwrap_or(value);
-        if !digits.bytes().all(|digit| digit.is_ascii_digit()) {
+        const INVALID: &str = "Use a sentence ID such as S1 or a dictionary item ID such as D1";
+        let (prefix, digits) = value.split_at_checked(1).ok_or(INVALID)?;
+        if digits.starts_with('0') || !digits.bytes().all(|digit| digit.is_ascii_digit()) {
             return Err(INVALID);
         }
         let number = digits.parse().map_err(|_| INVALID)?;
-        Ok(if dictionary.is_some() {
-            Self::Dictionary(number)
-        } else {
-            Self::Sentence(number)
-        })
+        match prefix {
+            "S" => Ok(Self::Sentence(number)),
+            "D" => Ok(Self::Dictionary(number)),
+            _ => Err(INVALID),
+        }
     }
 }
 
 impl fmt::Display for SegmentId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Sentence(number) => write!(formatter, "{number}"),
+            Self::Sentence(number) => write!(formatter, "S{number}"),
             Self::Dictionary(number) => write!(formatter, "D{number}"),
         }
+    }
+}
+
+impl Serialize for SegmentId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for SegmentId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(feature = "schema")]
+impl schemars::JsonSchema for SegmentId {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "SegmentId".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "pattern": "^[SD][1-9][0-9]*$",
+            "description": "One-based sentence ID (S1) or dictionary item ID (D1)."
+        })
     }
 }
 

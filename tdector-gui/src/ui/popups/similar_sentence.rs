@@ -97,7 +97,7 @@ impl DecryptionApp {
 
                             crate::ui::managed::scroll_area(
                                 ui,
-                                &format!("segment:{idx}"),
+                                &format!("segment:{}", self.session.project().segment_id(*idx)),
                                 egui::ScrollArea::horizontal(),
                             )
                             .max_width(ui.available_width())

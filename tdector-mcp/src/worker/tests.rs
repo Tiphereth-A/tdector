@@ -58,7 +58,7 @@ fn edit(id: &str, revision: &str, translation: &str) -> Operation {
         batch: AnnotationBatch {
             schema_version: 1,
             commands: vec![Annotation::SetTranslation {
-                segment_index: 0,
+                segment_id: "S1".parse().expect("segment ID"),
                 translation: translation.into(),
             }],
         },
@@ -440,8 +440,13 @@ async fn dropped_save_reply_still_finishes_commit_bookkeeping() {
     loaded
         .load_json(std::str::from_utf8(&bytes).expect("saved UTF-8"))
         .expect("load saved project");
-    let detail = api::query(&mut loaded, api::Query::SegmentShow { segment_index: 0 })
-        .expect("saved translation query");
+    let detail = api::query(
+        &mut loaded,
+        api::Query::SegmentShow {
+            segment_id: "S1".parse().expect("segment ID"),
+        },
+    )
+    .expect("saved translation query");
     let value = serde_json::to_value(detail).expect("serialize detail");
     assert_eq!(value["translation"], "saved despite dropped reply");
 }

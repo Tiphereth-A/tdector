@@ -75,7 +75,7 @@ fn mouse_menu_retargets(kind: &str) {
     assert_ne!(original, replacement);
     let target =
         execute(&mut app, &ctx, "inspect", json!({"handle":replacement}))["target"].clone();
-    assert_eq!(target["segment"], 1);
+    assert_eq!(target["segment_id"], "S2");
     if kind == "word-menu" {
         assert_eq!(target["token"], 0);
         assert_eq!(target["word"], "dog");
@@ -132,9 +132,17 @@ fn mouse_segment_menu_same_target_keeps_handle_and_moves_to_latest_click() {
 fn direct_menu_open_retains_singleton_conflicts_and_same_target_reuse() {
     for kind in ["word-menu", "segment-menu"] {
         let (mut app, ctx, _) = app();
-        let original = open(&mut app, &ctx, json!({"kind":kind,"segment":0,"token":0}));
+        let original = open(
+            &mut app,
+            &ctx,
+            json!({"kind":kind,"segment_id":"S1","token":0}),
+        );
         let error = app
-            .control_execute(&ctx, "open", json!({"kind":kind,"segment":1,"token":0}))
+            .control_execute(
+                &ctx,
+                "open",
+                json!({"kind":kind,"segment_id":"S2","token":0}),
+            )
             .unwrap_err();
         assert_eq!(error.code, "already_open");
         assert_eq!(error.details.unwrap()["handle"], original);
@@ -143,7 +151,7 @@ fn direct_menu_open_retains_singleton_conflicts_and_same_target_reuse() {
             &mut app,
             &ctx,
             "open",
-            json!({"kind":kind,"segment":0,"token":0}),
+            json!({"kind":kind,"segment_id":"S1","token":0}),
         );
         assert_eq!(reused["handle"], original);
         assert_eq!(reused["reused"], true);

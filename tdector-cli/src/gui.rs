@@ -633,8 +633,10 @@ mod tests {
         };
         for invalid in [
             &["0"][..],
+            &["1"],
+            &["S0"],
             &["D0"],
-            &["1", "D1"],
+            &["S1", "D1"],
             &["--segment", "1"],
             &["--segment", "D1"],
             &["--segment=1"],
@@ -652,7 +654,7 @@ mod tests {
                 .exit_code,
             2
         );
-        for id in ["1", "D1", "D123"] {
+        for id in ["S1", "D1", "S123", "D123"] {
             let Command::Gui(options) = parse(&[id]).expect("parse").command else {
                 panic!("gui command");
             };
