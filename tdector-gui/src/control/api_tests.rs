@@ -9,7 +9,10 @@ mod mouse_menu_tests;
 
 fn app() -> (DecryptionApp, Context, String) {
     let ctx = Context::default();
-    let mut app = DecryptionApp::default();
+    let mut app = DecryptionApp {
+        docks: None,
+        ..DecryptionApp::default()
+    };
     assert!(app.import_text(
         "cat cats\ndog cat",
         "Fixture",

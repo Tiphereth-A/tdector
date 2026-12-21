@@ -28,7 +28,7 @@ impl DecryptionApp {
                 })
                 .unwrap_or((None, None));
 
-            self.popup_area("word-menu", cursor_pos).show(ctx, |ui| {
+            let menu = self.popup_area("word-menu", cursor_pos).show(ctx, |ui| {
                 egui::Frame::menu(ui.style()).show(ui, |ui| {
                     ui.set_min_width(180.0);
 
@@ -74,6 +74,7 @@ impl DecryptionApp {
                                 selected_rule: existing_rule_idx,
                                 related_words: Vec::new(),
                                 rule_search_text: String::new(),
+                                edited: false,
                             });
                         }
                         should_close = true;
@@ -129,7 +130,10 @@ impl DecryptionApp {
                 });
             });
 
-            if should_close {
+            if should_close
+                || ctx.input(|i| i.key_pressed(egui::Key::Escape))
+                || (ctx.input(|i| i.pointer.primary_clicked()) && menu.response.clicked_elsewhere())
+            {
                 self.word_menu_popup = None;
             }
         }

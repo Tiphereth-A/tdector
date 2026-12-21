@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use eframe::egui;
 
 use crate::enums::{AppAction, CommentTarget, FormationType, PinnedPopup, SortMode};
+use crate::ui::popups::docks::Docks;
 use crate::ui::states::import::ImportDialog;
 use crate::ui::{DefinitionPopup, ReferencePopup};
 use tdector_app::{SaveToken, Session};
@@ -45,6 +46,8 @@ pub struct WordFormationDialog {
     pub related_words: Vec<String>,
     /// Search text to filter available rules
     pub rule_search_text: String,
+    /// Keep an in-progress edit when another word is selected.
+    pub edited: bool,
 }
 
 /// Dialog for viewing the word formation (formatting) chain
@@ -128,6 +131,8 @@ pub struct DecryptionApp {
     /// Pending confirmation dialog with question and action to confirm
     pub(crate) confirmation: Option<(String, AppAction)>,
 
+    /// The native control host uses individual windows for its geometry API.
+    pub(crate) docks: Option<Docks>,
     pub(crate) definition_popup: Option<DefinitionPopup>,
     pub(crate) reference_popup: Option<ReferencePopup>,
     /// Currently open similarity search popup
@@ -207,6 +212,7 @@ impl Default for DecryptionApp {
             sort_mode: SortMode::DEFAULT,
             error_message: None,
             confirmation: None,
+            docks: Some(Docks::default()),
             definition_popup: None,
             reference_popup: None,
             similar_popup: None,
