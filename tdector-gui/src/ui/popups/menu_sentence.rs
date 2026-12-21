@@ -12,7 +12,7 @@ impl DecryptionApp {
         if let Some((sentence_idx, cursor_pos)) = self.sentence_menu_popup.as_ref().cloned() {
             let mut should_close = false;
 
-            self.popup_area("segment-menu", cursor_pos).show(ctx, |ui| {
+            let menu = self.popup_area("segment-menu", cursor_pos).show(ctx, |ui| {
                 egui::Frame::menu(ui.style()).show(ui, |ui| {
                     ui.set_min_width(200.0);
 
@@ -54,7 +54,10 @@ impl DecryptionApp {
                 });
             });
 
-            if should_close {
+            if should_close
+                || ctx.input(|i| i.key_pressed(egui::Key::Escape))
+                || (ctx.input(|i| i.pointer.primary_clicked()) && menu.response.clicked_elsewhere())
+            {
                 self.sentence_menu_popup = None;
             }
         }

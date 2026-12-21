@@ -12,6 +12,33 @@ pub fn render_menu_bar(
     on_load_font: impl FnOnce(),
     on_add_word_formation_rule: impl FnOnce(),
 ) {
+    render_menu_bar_with_layout(
+        ui,
+        project_loaded,
+        on_import,
+        on_open,
+        on_save,
+        on_export,
+        on_quit,
+        on_load_font,
+        on_add_word_formation_rule,
+        |_| {},
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_menu_bar_with_layout(
+    ui: &mut egui::Ui,
+    project_loaded: bool,
+    on_import: impl FnOnce(),
+    on_open: impl FnOnce(),
+    on_save: impl FnOnce(),
+    on_export: impl FnOnce(),
+    on_quit: impl FnOnce(),
+    on_load_font: impl FnOnce(),
+    on_add_word_formation_rule: impl FnOnce(),
+    layout_controls: impl FnOnce(&mut egui::Ui),
+) {
     let cmd = if cfg!(target_os = "macos") {
         "Cmd"
     } else {
@@ -88,6 +115,7 @@ pub fn render_menu_bar(
                 }
             });
             crate::ui::managed::focus_response(ui, "theme", &theme_response.response);
+            layout_controls(ui);
         });
     });
 }

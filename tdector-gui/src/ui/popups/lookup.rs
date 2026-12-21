@@ -1,43 +1,8 @@
 use eframe::egui;
 
-use crate::consts::ui::POPUP_WIDTH;
 use crate::enums::{PopupRequest, UiAction};
-use crate::ui::managed::{ManagedWindow, scroll_area};
+use crate::ui::managed::scroll_area;
 use crate::ui::states::DecryptionApp;
-
-pub(super) enum PopupAction {
-    Keep,
-    Pin,
-    Close,
-}
-
-pub(super) fn show_lookup_window(
-    mut window: ManagedWindow<'_>,
-    ctx: &egui::Context,
-    pinned: Option<u64>,
-    content: impl FnOnce(&mut egui::Ui),
-) -> PopupAction {
-    if let Some(id) = pinned {
-        window = window.id(egui::Id::unique(id));
-    }
-    let mut open = true;
-    let mut action = PopupAction::Keep;
-    window
-        .open(&mut open)
-        .default_width(POPUP_WIDTH)
-        .show(ctx, |ui| {
-            if pinned.is_none() {
-                if ui.button("📌 Pin").clicked() {
-                    action = PopupAction::Pin;
-                }
-                ui.separator();
-            }
-            scroll_area(ui, "content", egui::ScrollArea::vertical())
-                .auto_shrink([false, false])
-                .show(ui, content);
-        });
-    if open { action } else { PopupAction::Close }
-}
 
 impl DecryptionApp {
     pub(super) fn render_lookup_row(

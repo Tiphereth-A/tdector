@@ -29,16 +29,12 @@ A tool for assisted text decryption and translation, with desktop, browser, head
   - Build vocabulary connections between related forms
 - **Context Menus**: Right-click on words or segments to access quick actions:
   - Add/edit definitions and references
-  - View similar segments (desktop only)
+  - View similar segments
   - Apply word formation rules
   - Add comments and annotations
 
 ### UI Features
-- **Multiple Popup Types**:
-  - **Show Definition** lists only matching dictionary headwords. **Show References** lists every matching sentence and dictionary item, including matches inside definitions.
-  - Similarity popups showing related segments
-  - Pinned popups for persistent reference
-  - Comment annotations for both words and segments
+- **Tabbed tool panes** keep the segment editor visible while you look up words, compare passages, and edit annotations.
 - **Custom Font Support**: Load custom fonts for special scripts and writing systems.
 - **Pagination**: Navigate through large projects with customizable page size.
 - **Real-Time Updates**: All changes update caches incrementally for responsive performance.

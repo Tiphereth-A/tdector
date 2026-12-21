@@ -1,0 +1,405 @@
+use super::*;
+use eframe::App;
+use egui::{Event, Pos2, Rect, pos2, vec2};
+
+struct Workspace {
+    app: DecryptionApp,
+    ctx: egui::Context,
+    width: f32,
+}
+
+impl Workspace {
+    fn new() -> Self {
+        let mut app = DecryptionApp::default();
+        app.session
+            .import_texts(
+                "cat sat\ndog cat",
+                "cat animal",
+                "Fixture",
+                &tdector_eval::TokenizationRule::default_whitespace(),
+            )
+            .expect("project");
+        Self {
+            app,
+            ctx: egui::Context::default(),
+            width: 1024.0,
+        }
+    }
+
+    fn open(&mut self, request: PopupRequest) {
+        self.app.handle_popup_request(request, &self.ctx);
+    }
+
+    fn pane(&self, side: Side) -> &Pane {
+        &self.app.docks.as_ref().expect("workspace").panes[side as usize]
+    }
+
+    fn frame(&mut self, events: Vec<Event>) -> egui::FullOutput {
+        let mut output = self.ctx.run_ui(
+            egui::RawInput {
+                events,
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(self.width, 768.0))),
+                ..Default::default()
+            },
+            |ui| self.app.ui(ui, &mut eframe::Frame::_new_kittest()),
+        );
+        output.textures_delta.clear();
+        output
+    }
+
+    fn position(&mut self, label: &str) -> Pos2 {
+        self.frame(vec![]);
+        let output = self.frame(vec![]);
+        output
+            .shapes
+            .iter()
+            .find_map(|shape| {
+                if let egui::Shape::Text(text) = &shape.shape
+                    && text.galley.text().trim() == label
+                {
+                    let bounds = text.visual_bounding_rect();
+                    if shape.clip_rect.contains(bounds.center()) {
+                        return Some(bounds.center());
+                    }
+                }
+                None
+            })
+            .unwrap_or_else(|| panic!("missing visible label {label}"))
+    }
+
+    fn pointer(&mut self, pos: Pos2, pressed: bool) {
+        self.frame(vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+    }
+
+    fn press(&mut self, pos: Pos2, button: egui::PointerButton) {
+        for pressed in [true, false] {
+            self.frame(vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    pressed,
+                    button,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]);
+        }
+    }
+
+    fn right_click(&mut self, label: &str) {
+        let pos = self.position(label);
+        self.press(pos, egui::PointerButton::Secondary);
+    }
+
+    fn toolbar_icon(&mut self, side: Side) -> Pos2 {
+        self.frame(vec![]);
+        let output = self.frame(vec![]);
+        let mut icons = Vec::new();
+        for shape in output.shapes {
+            match shape.shape {
+                egui::Shape::Rect(r)
+                    if r.rect.top() < 24.0 && r.rect.size() == vec2(15.0, 12.0) =>
+                {
+                    icons.push(r.rect.center());
+                }
+                egui::Shape::Text(t) if t.pos.y < 24.0 => {
+                    assert!(!Side::ALL.iter().any(|s| s.name() == t.galley.text().trim()));
+                }
+                _ => {}
+            }
+        }
+        icons.sort_by(|a, b| a.x.total_cmp(&b.x));
+        assert_eq!(icons.len(), 3);
+        icons[side as usize]
+    }
+
+    fn arrow(&mut self, side: Side) -> Pos2 {
+        self.frame(vec![]);
+        let output = self.frame(vec![]);
+        output
+            .shapes
+            .iter()
+            .find_map(|s| {
+                let egui::Shape::Path(path) = &s.shape else {
+                    return None;
+                };
+                let [a, tip, b] = path.points.as_slice() else {
+                    return None;
+                };
+                let axis = *tip - a.lerp(*b, 0.5);
+                let center = *tip - axis * 0.5;
+                if (axis.length() - 4.0).abs() > 0.01 {
+                    return None;
+                }
+                let outward = match side {
+                    Side::Left if center.x < STRIP && axis.y == 0.0 => -axis.x,
+                    Side::Right if center.x > self.width - STRIP && axis.y == 0.0 => axis.x,
+                    Side::Bottom if center.x > self.width - STRIP && axis.x == 0.0 => axis.y,
+                    _ => return None,
+                };
+                assert_eq!(outward > 0.0, self.pane(side).visible);
+                Some(center)
+            })
+            .unwrap_or_else(|| panic!("missing arrow for {side:?}"))
+    }
+
+    fn click(&mut self, label: &str) {
+        let pos = self.position(label);
+        self.pointer(pos, true);
+        self.pointer(pos, false);
+    }
+}
+
+#[test]
+fn panes_stay_put_across_repaints() {
+    let mut w = Workspace::new();
+    w.open(PopupRequest::Definition("cat".into()));
+    w.open(PopupRequest::Reference("cat".into()));
+    w.open(PopupRequest::FormattingChain(0, 0));
+    let before = [
+        w.position("Chain"),
+        w.position("Definition: cat"),
+        w.position("References"),
+    ];
+    for _ in 0..15 {
+        w.frame(vec![]);
+    }
+    let after = [
+        w.position("Chain"),
+        w.position("Definition: cat"),
+        w.position("References"),
+    ];
+    assert_eq!(before, after);
+}
+
+#[test]
+fn tools_surround_the_editor_and_reuse_their_tab() {
+    let mut w = Workspace::new();
+    w.open(PopupRequest::Definition("cat".into()));
+    w.open(PopupRequest::SimilarTokens("cat".into()));
+    w.open(PopupRequest::Reference("cat".into()));
+    w.open(PopupRequest::FormattingChain(0, 0));
+    w.open(PopupRequest::Definition("dog".into()));
+    assert_eq!(
+        w.pane(Side::Left).tabs,
+        [Tool::Definition, Tool::SimilarTokens]
+    );
+    assert_eq!(w.pane(Side::Left).active, Some(Tool::Definition));
+    assert!(w.position("Definition: dog").x < 270.0);
+    assert!(w.position("References").y > 490.0);
+    assert!(w.position("Chain").x > 675.0);
+    assert!(w.frame(vec![]).shapes.iter().any(|s| {
+        matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == "[S1]" &&
+            (265.0..690.0).contains(&t.pos.x) && t.pos.y < 200.0)
+    }));
+    w.click("Similar tokens");
+    assert_eq!(w.pane(Side::Left).active, Some(Tool::SimilarTokens));
+    w.width = 600.0;
+    w.frame(vec![]);
+    assert!(!w.pane(Side::Right).visible);
+    assert_eq!(w.pane(Side::Right).active, Some(Tool::FormationChain));
+    assert!(w.position("Chain").x > w.width - STRIP);
+    w.click("Chain");
+    w.frame(vec![]);
+    assert!(w.pane(Side::Right).visible);
+    assert!(!w.pane(Side::Left).visible);
+}
+
+#[test]
+fn pins_can_move_and_close_independently_of_the_next_lookup() {
+    let mut w = Workspace::new();
+    w.open(PopupRequest::Definition("cat".into()));
+    w.click("📌 Pin");
+    let id = w.app.pinned_popups[0].id();
+    w.open(PopupRequest::Definition("dog".into()));
+    assert_eq!(
+        w.pane(Side::Left).tabs,
+        [Tool::Pinned(id), Tool::Definition]
+    );
+    let start = w.position("📌 Def. cat");
+    let end = w.toolbar_icon(Side::Right);
+    w.pointer(start, true);
+    w.frame(vec![Event::PointerMoved(start + vec2(15.0, 8.0))]);
+    w.frame(vec![Event::PointerMoved(end)]);
+    w.pointer(end, false);
+    assert_eq!(w.pane(Side::Right).active, Some(Tool::Pinned(id)));
+    assert_eq!(w.pane(Side::Left).tabs, [Tool::Definition]);
+    let left = w.toolbar_icon(Side::Left);
+    w.press(left, egui::PointerButton::Primary);
+    assert!(!w.pane(Side::Left).visible);
+    let pin = w.position("📌 Def. cat");
+    w.press(pin, egui::PointerButton::Middle);
+    assert!(w.app.pinned_popups.is_empty());
+    assert!(!w.pane(Side::Right).visible);
+    assert_eq!(
+        w.app.definition_popup.as_ref().expect("next result").word,
+        "dog"
+    );
+    w.open(PopupRequest::Definition("cat".into()));
+    assert!(w.pane(Side::Left).visible);
+    w.app.clear_popups();
+    assert!(
+        Side::ALL
+            .into_iter()
+            .all(|side| w.pane(side).tabs.is_empty() && !w.pane(side).visible)
+    );
+}
+
+#[test]
+fn a_hidden_comment_survives_another_tool_and_saves_to_its_segment() {
+    let mut w = Workspace::new();
+    w.open(PopupRequest::SentenceMenu(0, pos2(110.0, 130.0)));
+    w.click("Update Comments");
+    w.app
+        .update_sentence_comment_popup
+        .as_mut()
+        .expect("comment")
+        .comment = "Draft".into();
+    w.open(PopupRequest::FormattingChain(0, 0));
+    let arrow = w.arrow(Side::Right);
+    w.press(arrow, egui::PointerButton::Primary);
+    assert!(!w.pane(Side::Right).visible);
+    w.open(PopupRequest::SentenceMenu(1, pos2(110.0, 130.0)));
+    w.click("Update Comments");
+    assert_eq!(w.pane(Side::Right).conflict, Some(Tool::SegmentComment));
+    assert_eq!(
+        w.app
+            .update_sentence_comment_popup
+            .as_ref()
+            .expect("draft")
+            .segment_idx,
+        0
+    );
+    w.open(PopupRequest::SentenceMenu(0, pos2(110.0, 130.0)));
+    w.click("Update Comments");
+    assert_eq!(w.pane(Side::Right).conflict, None);
+    assert_eq!(w.pane(Side::Right).active, Some(Tool::SegmentComment));
+    assert!(w.app.session.project().segments[0].comment.is_empty());
+    w.click("Save");
+    assert_eq!(w.app.session.project().segments[0].comment, "Draft");
+    assert_eq!(w.pane(Side::Right).active, Some(Tool::FormationChain));
+}
+
+#[test]
+fn a_word_menu_opens_a_resizable_pane_and_tabs_can_move_by_menu() {
+    let mut w = Workspace::new();
+    w.right_click("cat");
+    w.click("Show Definition");
+    assert!(w.app.word_menu_popup.is_none());
+    assert_eq!(w.pane(Side::Left).active, Some(Tool::Definition));
+    let before = w.position("[S1]");
+    let edge = pos2(267.0, 240.0);
+    let end = edge + vec2(60.0, 0.0);
+    w.pointer(edge, true);
+    w.frame(vec![Event::PointerMoved(end)]);
+    w.pointer(end, false);
+    let after = w.position("[S1]");
+    assert!(
+        after.x - before.x > 50.0,
+        "before={before:?} after={after:?}"
+    );
+    let collapse = w.arrow(Side::Left);
+    w.press(collapse, egui::PointerButton::Primary);
+    assert!(w.position("[S1]").x < 80.0);
+    let restore = w.arrow(Side::Left);
+    w.press(restore, egui::PointerButton::Primary);
+    assert_eq!(w.position("[S1]"), after);
+    w.right_click("Definition");
+    w.click("Move to Bottom");
+    assert_eq!(w.pane(Side::Bottom).active, Some(Tool::Definition));
+    assert!(!w.pane(Side::Left).visible);
+    w.open(PopupRequest::Definition("dog".into()));
+    assert!(w.position("Definition: dog").y > 480.0);
+}
+
+#[test]
+fn identical_spellings_use_the_selected_tokens_formation() {
+    let mut w = Workspace::new();
+    w.app
+        .session
+        .load_json(
+            r#"{
+        "version": 2, "project_name": "Same spelling",
+        "formation": [{"description": "Identity", "type": "inflection",
+                       "command": "fn transform(word) { word }"}],
+        "vocabulary": {
+            "original": [{"word": "cat", "meaning": "animal"}],
+            "formatted": [{"word": [0, 0]}]
+        },
+        "sentences": [{"words": [0, -1], "meaning": ""}]
+    }"#,
+        )
+        .expect("base and derived word");
+    for (token, expected) in [(0, None), (1, Some(0))] {
+        w.open(PopupRequest::WordMenu(
+            "cat".into(),
+            0,
+            token,
+            pos2(120.0, 100.0),
+        ));
+        w.click("Set Word Formation Rule");
+        assert_eq!(w.pane(Side::Right).tabs, [Tool::WordFormation]);
+        assert_eq!(
+            w.app
+                .word_formation_popup
+                .as_ref()
+                .expect("rule")
+                .selected_rule,
+            expected
+        );
+    }
+}
+
+#[test]
+fn collapsed_panes_keep_their_titles_and_restore_from_the_edge() {
+    let mut w = Workspace::new();
+    w.open(PopupRequest::Definition("cat".into()));
+    w.open(PopupRequest::Reference("cat".into()));
+    w.open(PopupRequest::FormattingChain(0, 0));
+    for (side, title) in [
+        (Side::Left, "Definition"),
+        (Side::Right, "Chain"),
+        (Side::Bottom, "References"),
+    ] {
+        let arrow = w.arrow(side);
+        w.press(arrow, egui::PointerButton::Primary);
+        assert!(!w.pane(side).visible);
+        let tab = w.position(title);
+        match side {
+            Side::Left => assert!(tab.x < STRIP),
+            Side::Right => assert!(tab.x > w.width - STRIP),
+            Side::Bottom => assert!(tab.y > 700.0),
+        }
+        let _inward = w.arrow(side);
+        w.click(title);
+        assert!(w.pane(side).visible);
+    }
+}
+
+#[test]
+fn closing_an_inactive_tab_never_selects_it_or_expands_its_pane() {
+    let mut w = Workspace::new();
+    w.open(PopupRequest::Reference("cat".into()));
+    w.open(PopupRequest::Similar(0));
+    let arrow = w.arrow(Side::Bottom);
+    w.press(arrow, egui::PointerButton::Primary);
+    let x = w.position("×");
+    let first = w.position("References");
+    let second = w.position("Similar segments");
+    assert!(first.x < x.x && x.x < second.x);
+    w.press(x, egui::PointerButton::Primary);
+    assert!(w.app.reference_popup.is_none());
+    assert!(w.app.similar_popup.is_some());
+    assert_eq!(w.pane(Side::Bottom).active, Some(Tool::SimilarSegments));
+    assert!(!w.pane(Side::Bottom).visible);
+    w.click("×");
+    assert!(w.pane(Side::Bottom).tabs.is_empty());
+    assert!(w.app.similar_popup.is_none());
+}

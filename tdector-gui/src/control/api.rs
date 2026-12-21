@@ -482,6 +482,7 @@ impl DecryptionApp {
                         preview: String::new(),
                         related_words: Vec::new(),
                         rule_search_text: String::new(),
+                        edited: false,
                     });
                     self.control_refresh_previews();
                 }

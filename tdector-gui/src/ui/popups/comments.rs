@@ -1,6 +1,5 @@
 use eframe::egui;
 
-use crate::ui::popup_utils::create_popup_title;
 use crate::ui::states::state::DecryptionApp;
 
 impl DecryptionApp {
@@ -42,87 +41,67 @@ impl DecryptionApp {
         }
     }
 
-    pub(super) fn render_update_comment_popup(&mut self, ctx: &egui::Context) {
+    pub(super) fn render_word_comment(&mut self, ui: &mut egui::Ui) {
         if let Some(mut dialog) = self.update_comment_popup.take() {
-            let mut open = true;
-            let title = create_popup_title(
-                "Update Comment: ",
-                &dialog.word,
-                self.custom_font_name.is_some(),
+            let ctx = ui.ctx().clone();
+            let mut should_close = false;
+            ui.label("Comment:");
+            ui.add(
+                egui::TextEdit::multiline(&mut dialog.comment)
+                    .id(crate::ui::managed::control_id(ui, "comment")),
             );
 
-            let mut should_close = false;
-            self.popup_window("word-comment", None, title)
-                .id(egui::Id::unique("update_comment_popup"))
-                .open(&mut open)
-                .default_width(350.0)
-                .show(ctx, |ui| {
-                    ui.label("Comment:");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut dialog.comment)
-                            .id(crate::ui::managed::control_id(ui, "comment")),
+            ui.separator();
+
+            ui.horizontal(|ui| {
+                if ui.button("Save").clicked() {
+                    should_close = self.apply_command(
+                        tdector_app::Command::SetWordComment {
+                            target: dialog.target.clone(),
+                            comment: dialog.comment.clone(),
+                        },
+                        &ctx,
                     );
+                }
+                if ui.button("Cancel").clicked() {
+                    should_close = true;
+                }
+            });
 
-                    ui.separator();
-
-                    ui.horizontal(|ui| {
-                        if ui.button("Save").clicked() {
-                            should_close = self.apply_command(
-                                tdector_app::Command::SetWordComment {
-                                    target: dialog.target.clone(),
-                                    comment: dialog.comment.clone(),
-                                },
-                                ctx,
-                            );
-                        }
-                        if ui.button("Cancel").clicked() {
-                            should_close = true;
-                        }
-                    });
-                });
-
-            if open && !should_close {
+            if !should_close {
                 self.update_comment_popup = Some(dialog);
             }
         }
     }
 
-    pub(super) fn render_update_sentence_comment_popup(&mut self, ctx: &egui::Context) {
+    pub(super) fn render_segment_comment(&mut self, ui: &mut egui::Ui) {
         if let Some(mut dialog) = self.update_sentence_comment_popup.take() {
-            let mut open = true;
-
+            let ctx = ui.ctx().clone();
             let mut should_close = false;
-            let label = self.session.project().segment_label(dialog.segment_idx);
-            self.popup_window("segment-comment", None, format!("Edit Comment for {label}"))
-                .id(egui::Id::unique("update_sentence_comment_popup"))
-                .open(&mut open)
-                .default_width(400.0)
-                .show(ctx, |ui| {
-                    ui.label("Comment:");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut dialog.comment)
-                            .id(crate::ui::managed::control_id(ui, "comment")),
+            ui.label("Comment:");
+            ui.add(
+                egui::TextEdit::multiline(&mut dialog.comment)
+                    .id(crate::ui::managed::control_id(ui, "comment")),
+            );
+
+            ui.separator();
+
+            ui.horizontal(|ui| {
+                if ui.button("Save").clicked() {
+                    should_close = self.apply_command(
+                        tdector_app::Command::SetSegmentComment {
+                            segment: dialog.segment_idx,
+                            comment: dialog.comment.clone(),
+                        },
+                        &ctx,
                     );
+                }
+                if ui.button("Cancel").clicked() {
+                    should_close = true;
+                }
+            });
 
-                    ui.separator();
-
-                    ui.horizontal(|ui| {
-                        if ui.button("Save").clicked() {
-                            should_close = self.apply_command(
-                                tdector_app::Command::SetSegmentComment {
-                                    segment: dialog.segment_idx,
-                                    comment: dialog.comment.clone(),
-                                },
-                                ctx,
-                            );
-                        }
-                        if ui.button("Cancel").clicked() {
-                            should_close = true;
-                        }
-                    });
-                });
-
-            if open && !should_close {
+            if !should_close {
                 self.update_sentence_comment_popup = Some(dialog);
             }
         }
