@@ -17,32 +17,8 @@ use crate::enums::UiAction;
 use crate::ui::highlight::render_token_label;
 use tdector_core::libs::{Project, Segment};
 
-/// Only the word participates in search highlighting and word-menu clicks.
-fn render_word(
-    ui: &mut egui::Ui,
-    segment: &Segment,
-    index: usize,
-    query: Option<&str>,
-    font: egui::FontId,
-    color: egui::Color32,
-) -> egui::Response {
-    let (prefix, word, suffix) = segment.word_parts(index);
-    let separator = |ui: &mut egui::Ui, text: &str| {
-        if !text.is_empty() {
-            ui.add(
-                egui::Label::new(egui::RichText::new(text).font(font.clone()).color(color))
-                    .extend(),
-            );
-        }
-    };
-    separator(ui, prefix);
-    let response = render_token_label(ui, word, query, font.clone(), color);
-    separator(ui, suffix);
-    response
-}
-
-/// Gloss fields have independent widths. Lay out the words below each group
-/// separately so neither wide glosses nor field margins break an explicit join.
+/// Keep compact runs such as "12:30" together. Spaced boundaries and outer
+/// punctuation get their own space beside the full width of the glosses.
 fn render_token_groups<'a>(
     ui: &mut egui::Ui,
     segment: &Segment,
@@ -61,21 +37,40 @@ fn render_token_groups<'a>(
         .iter()
         .map(|token| annotate_token(project, token))
         .collect::<Vec<_>>();
+    let spacing = ui.spacing().item_spacing.x;
+    let mut prefix = (!segment.leading_separator.is_empty()).then(|| {
+        ui.painter()
+            .layout_no_wrap(segment.leading_separator.clone(), font.clone(), color)
+    });
     let mut action = None;
-    for group in segment.word_groups() {
+    let mut start = 0;
+    for end in 1..=segment.tokens.len() {
+        let boundary = segment.separators.get(&(end - 1));
+        if end < segment.tokens.len() && boundary.is_some_and(|s| !s.contains(char::is_whitespace))
+        {
+            continue;
+        }
+        let group = start..end;
         ui.vertical(|ui| {
-            ui.horizontal_top(|ui| {
+            let glosses = ui.horizontal_top(|ui| {
+                if let Some(prefix) = &prefix {
+                    ui.add_space(prefix.size().x + spacing);
+                }
                 for index in group.clone() {
                     render_gloss(ui, index, &annotations[index], color);
                 }
             });
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
+                if let Some(prefix) = prefix.take() {
+                    ui.add(egui::Label::new(prefix).extend());
+                    ui.add_space(spacing);
+                }
                 for index in group {
                     let annotation = &annotations[index];
                     let text = &segment.tokens[index].original;
                     let mut response =
-                        render_word(ui, segment, index, highlight(text), font.clone(), color);
+                        render_token_label(ui, text, highlight(text), font.clone(), color);
                     if !annotation.display_comment.is_empty() {
                         response = response.on_hover_text(&annotation.display_comment);
                     }
@@ -84,9 +79,27 @@ fn render_token_groups<'a>(
                     } else if response.secondary_clicked() {
                         action = Some(UiAction::ShowWordMenu(Arc::from(text.as_str()), index));
                     }
+                    if let Some(separator) = segment.separators.get(&index)
+                        && !separator.is_empty()
+                    {
+                        if index + 1 == end {
+                            let remaining =
+                                glosses.response.rect.right() - ui.next_widget_position().x;
+                            ui.add_space(remaining.max(0.0) + spacing);
+                        }
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(separator)
+                                    .font(font.clone())
+                                    .color(color),
+                            )
+                            .extend(),
+                        );
+                    }
                 }
             });
         });
+        start = end;
     }
     action
 }
@@ -352,6 +365,75 @@ mod tests {
     use super::*;
     use crate::consts::colors::{HIGHLIGHT_BG, HIGHLIGHT_FG};
     use tdector_core::libs::Token;
+
+    #[test]
+    fn separators_sit_outside_their_gloss_columns() {
+        let mut project = Project::default();
+        let words = ["oktev", "bhh", "ee", "qhh"];
+        for word in words {
+            project
+                .vocabulary
+                .insert(word.into(), format!("long gloss for {word}"));
+        }
+        let segment = Segment {
+            tokens: words
+                .map(|word| Token {
+                    original: word.into(),
+                    ..Default::default()
+                })
+                .into(),
+            leading_separator: "— ".into(),
+            separators: [(0, " (".into()), (3, ")".into())].into(),
+            ..Default::default()
+        };
+        for editor in [true, false] {
+            let mut output = egui::Context::default().run_ui(Default::default(), |ui| {
+                if editor {
+                    render_segment(ui, &segment, &project, 1, None, false, &mut Vec::new());
+                } else {
+                    render_clickable_tokens(ui, &segment, &project, None, false);
+                }
+            });
+            output.textures_delta.clear();
+            let mut glosses = Vec::new();
+            let mut labels = std::collections::BTreeMap::new();
+            for shape in output.shapes {
+                match shape.shape {
+                    egui::Shape::Rect(rect) if editor && rect.stroke.color == GLOSSBOX => {
+                        glosses.push(rect.rect);
+                    }
+                    egui::Shape::Text(text) => {
+                        let bounds = text.galley.rect.translate(text.pos.to_vec2());
+                        let label = text.galley.text().trim();
+                        if !editor && label.starts_with("long gloss") {
+                            glosses.push(bounds);
+                        } else if words.contains(&label) || matches!(label, "—" | "(" | ")") {
+                            labels.insert(label.to_owned(), bounds);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            assert_eq!(glosses.len(), 4);
+            assert_eq!(labels.len(), 7);
+            for (gloss, word) in glosses.iter().zip(words) {
+                assert!(
+                    (gloss.left() - labels[word].left()).abs() <= 1.0,
+                    "editor={editor} {word} {gloss:?} vs {:?}",
+                    labels[word]
+                );
+            }
+            assert!(labels["—"].right() < glosses[0].left());
+            assert!(labels["("].left() > glosses[0].right());
+            assert!(labels["("].right() < glosses[1].left());
+            assert!(labels[")"].left() > glosses[3].right());
+            assert!(
+                labels
+                    .values()
+                    .all(|label| label.y_range() == labels["oktev"].y_range())
+            );
+        }
+    }
 
     #[test]
     fn separator_is_visible_without_widening_or_adding_a_gloss_box() {
