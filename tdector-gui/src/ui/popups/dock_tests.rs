@@ -31,7 +31,7 @@ impl Workspace {
     }
 
     fn pane(&self, side: Side) -> &Pane {
-        &self.app.docks.as_ref().expect("workspace").panes[side as usize]
+        &self.app.docks.panes[side as usize]
     }
 
     fn frame(&mut self, events: Vec<Event>) -> egui::FullOutput {
@@ -104,9 +104,7 @@ impl Workspace {
         let mut icons = Vec::new();
         for shape in output.shapes {
             match shape.shape {
-                egui::Shape::Rect(r)
-                    if r.rect.top() < 24.0 && r.rect.size() == vec2(15.0, 12.0) =>
-                {
+                egui::Shape::Rect(r) if r.rect.top() < 24.0 && r.rect.size() == PANE_ICON_SIZE => {
                     icons.push(r.rect.center());
                 }
                 egui::Shape::Text(t) if t.pos.y < 24.0 => {
@@ -155,6 +153,96 @@ impl Workspace {
         self.pointer(pos, true);
         self.pointer(pos, false);
     }
+}
+
+#[test]
+fn toolbar_icons_outline_hidden_panes_and_fill_only_the_open_edge() {
+    for visuals in [egui::Visuals::light(), egui::Visuals::dark()] {
+        let mut w = Workspace::new();
+        w.ctx.set_visuals(visuals);
+        for side in Side::ALL {
+            let center = w.toolbar_icon(side);
+            let outward = match side {
+                Side::Left => -egui::Vec2::X,
+                Side::Bottom => egui::Vec2::Y,
+                Side::Right => egui::Vec2::X,
+            };
+            for expanded in [false, true] {
+                w.frame(vec![Event::PointerGone]);
+                let output = w.frame(vec![]);
+                let filled = |point| {
+                    output.shapes.iter().any(|shape| {
+                        matches!(&shape.shape, egui::Shape::Rect(r)
+                            if r.rect.width() < 32.0 && r.rect.contains(point)
+                                && r.fill != egui::Color32::TRANSPARENT)
+                    })
+                };
+                assert!(!filled(center), "unexpected button background for {side:?}");
+                assert_eq!(filled(center + outward * 4.0), expanded);
+                assert!(
+                    output.shapes.iter().any(|shape| {
+                        matches!(&shape.shape, egui::Shape::LineSegment { points, .. }
+                        if points[0].lerp(points[1], 0.5).distance(center + outward * 2.0) < 0.5)
+                    }),
+                    "missing divider for {side:?}"
+                );
+                w.press(center, egui::PointerButton::Primary);
+            }
+        }
+    }
+}
+
+#[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+#[test]
+fn control_commands_open_and_focus_docked_tabs() {
+    use serde_json::json;
+
+    let mut w = Workspace::new();
+    for args in [
+        json!({"kind":"definition", "word":"cat", "pinned":true}),
+        json!({"kind":"similar-tokens", "word":"cat"}),
+        json!({"kind":"references", "word":"cat", "pinned":true}),
+        json!({"kind":"new-formation-rule"}),
+    ] {
+        w.app
+            .control_execute(&w.ctx, "open", args)
+            .expect("open tab");
+    }
+    let docks = &w.app.docks;
+    let left = &docks.panes[Side::Left as usize];
+    assert!(matches!(
+        left.tabs.as_slice(),
+        [Tool::Pinned(_), Tool::SimilarTokens]
+    ));
+    assert_eq!(left.active, Some(Tool::SimilarTokens));
+    assert!(matches!(
+        docks.panes[Side::Bottom as usize].active,
+        Some(Tool::Pinned(_))
+    ));
+    assert_eq!(
+        docks.panes[Side::Right as usize].active,
+        Some(Tool::NewRule)
+    );
+    let pin = left.tabs[0];
+    let handle = w
+        .app
+        .control_windows
+        .borrow()
+        .windows
+        .iter()
+        .find(|window| window.tool() == Some(pin))
+        .expect("pinned definition")
+        .handle
+        .clone();
+    w.app
+        .control_execute(&w.ctx, "focus", json!({"handle": handle}))
+        .expect("focus pinned tab");
+    assert_eq!(w.pane(Side::Left).active, Some(pin));
+    w.app
+        .control_execute(&w.ctx, "close", json!({"handle": handle}))
+        .expect("close pinned tab");
+    assert_eq!(w.pane(Side::Left).tabs, [Tool::SimilarTokens]);
+    assert_eq!(w.pane(Side::Left).active, Some(Tool::SimilarTokens));
 }
 
 #[test]
@@ -319,8 +407,7 @@ fn a_word_menu_opens_a_resizable_pane_and_tabs_can_move_by_menu() {
     assert!(w.position("Definition: dog").y > 480.0);
 }
 
-#[test]
-fn identical_spellings_use_the_selected_tokens_formation() {
+fn workspace_with_formation() -> Workspace {
     let mut w = Workspace::new();
     w.app
         .session
@@ -337,6 +424,42 @@ fn identical_spellings_use_the_selected_tokens_formation() {
     }"#,
         )
         .expect("base and derived word");
+    w
+}
+
+#[test]
+fn removing_a_rule_keeps_the_chain_tab_and_opens_a_separate_confirmation() {
+    let mut w = workspace_with_formation();
+    w.open(PopupRequest::FormattingChain(0, 1));
+    w.open(PopupRequest::WordMenu(
+        "cat".into(),
+        0,
+        1,
+        pos2(120.0, 100.0),
+    ));
+    w.click("Remove Formation Rule");
+    assert!(w.app.remove_formation_rule_popup.is_some());
+    assert_eq!(w.pane(Side::Right).tabs, [Tool::FormationChain]);
+    assert_eq!(w.pane(Side::Right).active, Some(Tool::FormationChain));
+    let remove = w.position("Remove");
+    assert_ne!(
+        w.ctx
+            .layer_id_at(remove)
+            .expect("confirmation window")
+            .order,
+        egui::Order::Background
+    );
+    w.click("Cancel");
+    assert!(w.app.remove_formation_rule_popup.is_none());
+    assert_eq!(
+        w.app.session.project().segments[0].tokens[1].formation_rule_indices,
+        [0]
+    );
+}
+
+#[test]
+fn identical_spellings_use_the_selected_tokens_formation() {
+    let mut w = workspace_with_formation();
     for (token, expected) in [(0, None), (1, Some(0))] {
         w.open(PopupRequest::WordMenu(
             "cat".into(),

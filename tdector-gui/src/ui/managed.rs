@@ -1,7 +1,10 @@
 //! Shared UI builders. Control requests are consumed only by the widget they address.
-#[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-use crate::control::lifecycle::{WindowGeometry, WindowRegistry};
 use crate::ui::states::state::DecryptionApp;
+#[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+use crate::{
+    control::lifecycle::{WindowGeometry, WindowRegistry},
+    ui::popups::coordinator::Tool,
+};
 use eframe::egui;
 #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
 use std::{cell::RefCell, rc::Rc};
@@ -30,64 +33,107 @@ impl DecryptionApp {
 
     pub(crate) fn main_control_scope(&self) -> ScopeGuard {
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+        {
+            let mut registry = self.control_windows.borrow_mut();
+            // Background tabs and collapsed panes have no visible body this frame.
+            for window in &mut registry.windows {
+                if window.tool().is_some() {
+                    window.geometry = None;
+                }
+            }
+            SCOPES.with(|s| {
+                s.borrow_mut().push(Scope {
+                    registry: self.control_windows.clone(),
+                    handle: registry.main_handle().into(),
+                })
+            });
+        }
+        ScopeGuard
+    }
+    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+    pub(crate) fn take_pane_size(&self, tool: Tool) -> Option<[f32; 2]> {
+        self.control_windows
+            .borrow_mut()
+            .windows
+            .iter_mut()
+            .find(|window| window.tool() == Some(tool))?
+            .requested_size
+            .take()
+    }
+
+    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+    pub(crate) fn tool_control_scope(
+        &self,
+        tool: Tool,
+        outer: egui::Rect,
+        content: egui::Rect,
+    ) -> Option<ScopeGuard> {
+        let mut registry = self.control_windows.borrow_mut();
+        let window = registry
+            .windows
+            .iter_mut()
+            .find(|window| window.tool() == Some(tool))?;
+        window.geometry = Some(WindowGeometry {
+            position: outer.min.into(),
+            size: content.size().into(),
+            outer_position: outer.min.into(),
+            outer_size: outer.size().into(),
+            units: "viewport-egui-points".into(),
+        });
         SCOPES.with(|s| {
             s.borrow_mut().push(Scope {
                 registry: self.control_windows.clone(),
-                handle: self.control_windows.borrow().main_handle().into(),
+                handle: window.handle.clone(),
             })
         });
-        ScopeGuard
+        Some(ScopeGuard)
     }
-    pub(crate) fn popup_window<'a>(
+
+    pub(crate) fn centered_dialog<'a>(
         &self,
         kind: &str,
-        pin: Option<u64>,
         title: impl Into<egui::WidgetText>,
-    ) -> ManagedWindow<'a> {
-        let inner = egui::Window::new(title);
+    ) -> ManagedDialog<'a> {
+        let inner = egui::Window::new(title)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .collapsible(false)
+            .movable(false);
+        self.manage_dialog(kind, inner)
+    }
+
+    pub(crate) fn manage_dialog<'a>(
+        &self,
+        kind: &str,
+        inner: egui::Window<'a>,
+    ) -> ManagedDialog<'a> {
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
         {
             let registry = self.control_windows.borrow();
             let window = registry
-                .find(kind, pin)
+                .find(kind, None)
                 .expect("popup registered before rendering");
-            ManagedWindow {
+            ManagedDialog {
                 inner: inner.id(window.egui_id()),
                 scope: Scope {
                     registry: self.control_windows.clone(),
                     handle: window.handle.clone(),
                 },
-                explicit_position: window.explicit_position,
             }
         }
         #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
         {
-            let _ = (kind, pin);
-            ManagedWindow { inner }
+            let _ = kind;
+            ManagedDialog { inner }
         }
     }
 }
 
-pub(crate) struct ManagedWindow<'a> {
+pub(crate) struct ManagedDialog<'a> {
     inner: egui::Window<'a>,
     #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
     scope: Scope,
-    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-    explicit_position: bool,
 }
-impl<'a> ManagedWindow<'a> {
-    #[allow(unused_mut)]
-    pub fn id(mut self, id: egui::Id) -> Self {
-        #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
-        {
-            self.inner = self.inner.id(id);
-        }
-        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        {
-            let _ = id;
-        }
-        self
-    }
+impl<'a> ManagedDialog<'a> {
     pub fn open(mut self, open: &'a mut bool) -> Self {
         self.inner = self.inner.open(open);
         self
@@ -100,20 +146,8 @@ impl<'a> ManagedWindow<'a> {
         self.inner = self.inner.default_height(height);
         self
     }
-    pub fn collapsible(mut self, value: bool) -> Self {
-        self.inner = self.inner.collapsible(value);
-        self
-    }
     pub fn resizable(mut self, value: bool) -> Self {
         self.inner = self.inner.resizable(value);
-        self
-    }
-    pub fn anchor(mut self, anchor: egui::Align2, offset: [f32; 2]) -> Self {
-        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        if self.explicit_position {
-            return self;
-        }
-        self.inner = self.inner.anchor(anchor, offset);
         self
     }
     #[allow(unused_mut)]
@@ -125,36 +159,16 @@ impl<'a> ManagedWindow<'a> {
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
         {
             let mut registry = self.scope.registry.borrow_mut();
-            if let Some(window) = registry.lookup_mut(&self.scope.handle) {
-                if let Some(pos) = window.requested_position.take() {
-                    self.inner = self
-                        .inner
-                        .current_pos(pos)
-                        .drag_area(egui::WindowDrag::Anywhere);
-                }
-                if let Some(geometry) = &window.geometry
-                    && let Some(size) = window.requested_size.take()
-                {
-                    // Window sizes include title/frame chrome in egui 0.36. The protocol uses content size.
-                    let outer = [
-                        size[0] + geometry.outer_size[0] - geometry.size[0],
-                        size[1] + geometry.outer_size[1] - geometry.size[1],
-                    ];
-                    // A one-pass constraint updates egui's resize state. Later frames and manual resizing remain free.
-                    self.inner = self.inner.fixed_size(outer);
-                }
-                if window.focus.as_deref().is_some_and(|name| !name.is_empty()) {
-                    let mut state =
-                        egui::collapsing_header::CollapsingState::load_with_default_open(
-                            ctx,
-                            window.egui_id().with("collapsing"),
-                            true,
-                        );
-                    state.set_open(true);
-                    state.store(ctx);
-                } else if window.focus.as_deref() == Some("") {
-                    window.focus = None;
-                }
+            if let Some(window) = registry.lookup_mut(&self.scope.handle)
+                && let Some(geometry) = &window.geometry
+                && let Some(size) = window.requested_size.take()
+            {
+                // egui includes the dialog frame in its size. The protocol uses content size.
+                let outer = [
+                    size[0] + geometry.outer_size[0] - geometry.size[0],
+                    size[1] + geometry.outer_size[1] - geometry.size[1],
+                ];
+                self.inner = self.inner.fixed_size(outer);
             }
         }
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
@@ -238,19 +252,15 @@ impl DecryptionApp {
     pub(crate) fn popup_area(&self, kind: &str, position: egui::Pos2) -> ManagedArea {
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
         {
-            let mut registry = self.control_windows.borrow_mut();
+            let registry = self.control_windows.borrow();
             let window = registry
-                .find_mut(kind, None)
+                .find(kind, None)
                 .expect("menu registered before rendering");
-            let mut inner = egui::Area::new(window.egui_id())
-                .order(egui::Order::Foreground)
-                .movable(true)
-                .default_pos(position);
-            if let Some(position) = window.requested_position.take() {
-                inner = inner.current_pos(position);
-            }
             ManagedArea {
-                inner,
+                inner: egui::Area::new(window.egui_id())
+                    .order(egui::Order::Foreground)
+                    .movable(false)
+                    .fixed_pos(position),
                 scope: Scope {
                     registry: self.control_windows.clone(),
                     handle: window.handle.clone(),
@@ -295,9 +305,6 @@ impl ManagedArea {
                 outer_size: rect.size().into(),
                 units: "viewport-egui-points".into(),
             });
-            if window.focus.as_deref() == Some("") {
-                window.focus = None;
-            }
         }
         response
     }
@@ -320,7 +327,7 @@ pub(crate) fn focus_response(ui: &egui::Ui, name: &str, response: &egui::Respons
 #[cfg(all(test, feature = "gui-control", not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use crate::ui::states::state::UpdateSentenceCommentDialog;
+    use serde_json::json;
     fn render(app: &mut DecryptionApp, ctx: &egui::Context) {
         render_events(app, ctx, vec![]);
     }
@@ -334,97 +341,58 @@ mod tests {
             ..Default::default()
         };
         let mut output = ctx.run_ui(input, |ui| {
-            app.sync_control_windows();
-            let _scope = app.main_control_scope();
-            app.render_error_dialog(ui.ctx());
-            app.render_popups(ui.ctx(), &None, &None, &mut None);
-            app.render_pinned_popups(ui.ctx(), &None, &None, &mut None);
-            app.sync_control_windows();
+            eframe::App::ui(app, ui, &mut eframe::Frame::_new_kittest());
         });
         output.textures_delta.clear();
     }
-    #[test]
-    fn centered_dialog_can_move_and_does_not_snap_back() {
+    fn workspace() -> (DecryptionApp, egui::Context) {
         let mut app = DecryptionApp::default();
-        let ctx = egui::Context::default();
+        app.session
+            .import_texts(
+                "cat sat",
+                "cat animal",
+                "Fixture",
+                &tdector_eval::TokenizationRule::default_whitespace(),
+            )
+            .expect("import test project");
+        (app, egui::Context::default())
+    }
+
+    fn open(app: &mut DecryptionApp, ctx: &egui::Context, args: serde_json::Value) -> String {
+        app.control_execute(ctx, "open", args).expect("open tab")["handle"]
+            .as_str()
+            .expect("tab handle")
+            .to_string()
+    }
+
+    fn geometry(app: &DecryptionApp, handle: &str) -> Option<WindowGeometry> {
+        app.control_windows
+            .borrow()
+            .lookup(handle)
+            .expect("registered tab")
+            .geometry
+            .clone()
+    }
+
+    #[test]
+    fn internal_views_cannot_be_positioned_as_windows() {
+        let (mut app, ctx) = workspace();
+        let tool = open(&mut app, &ctx, json!({"kind":"references","word":"cat"}));
         app.error_message = Some("Example error".into());
         render(&mut app, &ctx);
-        let handle = app
+        let dialog = app
             .control_windows
             .borrow()
             .find("error", None)
-            .unwrap()
+            .expect("error dialog")
             .handle
             .clone();
-        app.control_geometry(
-            &ctx,
-            "move",
-            &serde_json::json!({"handle":handle,"x":100,"y":120}),
-        )
-        .unwrap();
-        render(&mut app, &ctx);
-        render(&mut app, &ctx);
-        let registry = app.control_windows.borrow();
-        let window = registry.lookup(&handle).unwrap();
-        let position = window.geometry.as_ref().unwrap().position;
-        assert!(
-            (position[0] - 100.0).abs() < 2.0 && (position[1] - 120.0).abs() < 2.0,
-            "{position:?}"
-        );
-        assert!(window.requested_position.is_none());
-    }
-    #[test]
-    fn resize_is_retained_after_one_pass_constraint_and_drafts_keep_handles() {
-        let mut app = DecryptionApp::default();
-        let ctx = egui::Context::default();
-        app.reference_popup = Some(crate::ui::ReferencePopup {
-            word: "example".into(),
-        });
-        app.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {
-            segment_idx: 0,
-            comment: "Draft".into(),
-        });
-        app.sync_control_windows();
-        let handle = app
-            .control_windows
-            .borrow()
-            .find("references", None)
-            .unwrap()
-            .handle
-            .clone();
-        let draft = app
-            .control_windows
-            .borrow()
-            .find("segment-comment", None)
-            .unwrap()
-            .handle
-            .clone();
-        render(&mut app, &ctx);
-        app.control_geometry(
-            &ctx,
-            "resize",
-            &serde_json::json!({"handle":handle,"width":420,"height":310}),
-        )
-        .unwrap();
-        render(&mut app, &ctx);
-        let initial = app
-            .control_windows
-            .borrow()
-            .lookup(&handle)
-            .unwrap()
-            .geometry
-            .clone()
-            .unwrap();
-        render(&mut app, &ctx);
-        let registry = app.control_windows.borrow();
-        let after = registry.lookup(&handle).unwrap().geometry.as_ref().unwrap();
-        assert_eq!(initial.size, after.size);
-        assert!(
-            (after.size[0] - 420.0).abs() < 1.0 && (after.size[1] - 310.0).abs() < 1.0,
-            "{after:?}"
-        );
-        assert!(registry.lookup(&handle).unwrap().requested_size.is_none());
-        assert!(registry.lookup(&draft).is_some());
+        for handle in [tool, dialog] {
+            let error = app
+                .control_geometry(&ctx, "move", &json!({"handle":handle,"x":100,"y":120}))
+                .expect_err("internal coordinates are fixed");
+            assert_eq!(error.code, "unsupported_operation");
+        }
     }
 
     fn drag(app: &mut DecryptionApp, ctx: &egui::Context, start: egui::Pos2, delta: egui::Vec2) {
@@ -449,122 +417,58 @@ mod tests {
         render(app, ctx);
     }
     #[test]
-    fn programmatic_move_and_resize_release_control_for_later_mouse_drags() {
-        let mut app = DecryptionApp::default();
-        let ctx = egui::Context::default();
-        app.reference_popup = Some(crate::ui::ReferencePopup {
-            word: "example".into(),
-        });
+    fn resizing_a_pane_uses_its_axis_and_releases_the_divider() {
+        let (mut app, ctx) = workspace();
+        let reference = open(&mut app, &ctx, json!({"kind":"references","word":"cat"}));
+        let definition = open(&mut app, &ctx, json!({"kind":"definition","word":"cat"}));
         render(&mut app, &ctx);
-        let handle = app
-            .control_windows
-            .borrow()
-            .find("references", None)
-            .unwrap()
-            .handle
-            .clone();
-        app.control_geometry(
-            &ctx,
-            "move",
-            &serde_json::json!({"handle":handle,"x":100,"y":120}),
-        )
-        .unwrap();
-        app.control_geometry(
-            &ctx,
-            "resize",
-            &serde_json::json!({"handle":handle,"width":420,"height":310}),
-        )
-        .unwrap();
+        for handle in [&reference, &definition] {
+            app.control_geometry(
+                &ctx,
+                "resize",
+                &json!({"handle":handle,"width":365,"height":310}),
+            )
+            .expect("resize pane");
+        }
         render(&mut app, &ctx);
         render(&mut app, &ctx);
-        let before = app
-            .control_windows
-            .borrow()
-            .lookup(&handle)
-            .unwrap()
-            .geometry
-            .clone()
-            .unwrap();
-        let start = egui::pos2(before.position[0] + 80.0, before.position[1] + 15.0);
-        drag(&mut app, &ctx, start, egui::vec2(70.0, 50.0));
-        let moved = app
-            .control_windows
-            .borrow()
-            .lookup(&handle)
-            .unwrap()
-            .geometry
-            .clone()
-            .unwrap();
+        let bottom = geometry(&app, &reference).expect("bottom pane");
+        let left = geometry(&app, &definition).expect("left pane");
+        assert!((bottom.outer_size[1] - 310.0).abs() < 2.0, "{bottom:?}");
+        assert!(bottom.outer_size[0] > 1100.0);
+        assert!((left.outer_size[0] - 365.0).abs() < 2.0, "{left:?}");
+        let start = egui::pos2(600.0, bottom.outer_position[1]);
+        drag(&mut app, &ctx, start, egui::vec2(0.0, -50.0));
+        let after = geometry(&app, &reference).expect("resized bottom pane");
         assert!(
-            moved.position[0] > before.position[0] + 20.0
-                && moved.position[1] > before.position[1] + 10.0,
-            "before={before:?} moved={moved:?}"
-        );
-        let start = egui::pos2(
-            moved.position[0] + moved.outer_size[0] - 1.0,
-            moved.position[1] + moved.outer_size[1] - 1.0,
-        );
-        drag(&mut app, &ctx, start, egui::vec2(50.0, 40.0));
-        let resized = app
-            .control_windows
-            .borrow()
-            .lookup(&handle)
-            .unwrap()
-            .geometry
-            .clone()
-            .unwrap();
-        assert!(
-            resized.size[0] > moved.size[0] + 20.0 && resized.size[1] > moved.size[1] + 10.0,
-            "before={moved:?} resized={resized:?}"
+            after.outer_size[1] > bottom.outer_size[1] + 20.0,
+            "{after:?}"
         );
     }
+
     #[test]
-    fn focusing_a_field_expands_a_collapsed_window() {
-        let mut app = DecryptionApp::default();
-        let ctx = egui::Context::default();
-        app.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {
-            segment_idx: 0,
-            comment: "Draft".into(),
-        });
-        render(&mut app, &ctx);
-        render(&mut app, &ctx);
-        let window = app
-            .control_windows
-            .borrow()
-            .find("segment-comment", None)
-            .unwrap()
-            .clone();
-        let collapse_id = window.egui_id().with("collapsing");
-        let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(
+    fn focus_selects_a_background_draft_and_keeps_its_handle() {
+        let (mut app, ctx) = workspace();
+        let draft = open(
+            &mut app,
             &ctx,
-            collapse_id,
-            true,
+            json!({"kind":"segment-comment","segment_id":"S1"}),
         );
-        state.set_open(false);
-        state.store(&ctx);
+        let rule = open(&mut app, &ctx, json!({"kind":"new-formation-rule"}));
         render(&mut app, &ctx);
-        assert!(
-            !egui::collapsing_header::CollapsingState::load(&ctx, collapse_id)
-                .unwrap()
-                .is_open()
-        );
-        app.control_geometry(
-            &ctx,
-            "focus",
-            &serde_json::json!({"handle":window.handle,"control":"comment"}),
-        )
-        .unwrap();
+        assert!(geometry(&app, &draft).is_none());
+        assert!(geometry(&app, &rule).is_some());
+        app.control_geometry(&ctx, "focus", &json!({"handle":draft,"control":"comment"}))
+            .expect("focus comment");
         render(&mut app, &ctx);
         render(&mut app, &ctx);
-        assert!(
-            egui::collapsing_header::CollapsingState::load(&ctx, collapse_id)
-                .unwrap()
-                .is_open()
-        );
+        assert!(geometry(&app, &draft).is_some());
+        assert!(geometry(&app, &rule).is_none());
         let registry = app.control_windows.borrow();
+        let window = registry.lookup(&draft).expect("original draft");
         let id = window.egui_id().with(registry.generation).with("comment");
         assert_eq!(ctx.memory(|m| m.focused()), Some(id));
-        assert!(registry.lookup(&window.handle).unwrap().focus.is_none());
+        assert!(window.focus.is_none());
     }
     #[test]
     fn focus_raises_the_actual_foreground_menu_layer() {
@@ -610,30 +514,13 @@ mod tests {
     }
     #[test]
     fn focus_and_scroll_are_consumed_once() {
-        let mut app = DecryptionApp::default();
-        let ctx = egui::Context::default();
-        app.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {
-            segment_idx: 0,
-            comment: "Draft".into(),
-        });
-        app.reference_popup = Some(crate::ui::ReferencePopup {
-            word: "example".into(),
-        });
-        app.sync_control_windows();
-        let comment = app
-            .control_windows
-            .borrow()
-            .find("segment-comment", None)
-            .unwrap()
-            .handle
-            .clone();
-        let reference = app
-            .control_windows
-            .borrow()
-            .find("references", None)
-            .unwrap()
-            .handle
-            .clone();
+        let (mut app, ctx) = workspace();
+        let comment = open(
+            &mut app,
+            &ctx,
+            json!({"kind":"segment-comment","segment_id":"S1"}),
+        );
+        let reference = open(&mut app, &ctx, json!({"kind":"references","word":"cat"}));
         app.control_geometry(
             &ctx,
             "focus",

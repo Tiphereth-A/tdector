@@ -2,8 +2,6 @@ pub(crate) mod comments;
 pub(crate) mod coordinator;
 pub(crate) mod definition;
 pub(crate) mod docks;
-#[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-mod floating;
 pub(crate) mod formatting_chain;
 pub(crate) mod import;
 mod lookup;

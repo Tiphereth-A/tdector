@@ -138,7 +138,7 @@ $main = $started.data.main_handle
 & $tdector gui set $main filter --value 'k.'
 & $tdector gui set $main sort --value length-asc
 $opened = & $tdector gui open references --word subteta --pinned --json | ConvertFrom-Json
-& $tdector gui move $opened.data.handle --x 850 --y 120
+& $tdector gui resize $opened.data.handle --width 1024 --height 280
 & $tdector gui inspect $opened.data.handle --json
 & $tdector gui repl
 ```

@@ -131,8 +131,7 @@ pub struct DecryptionApp {
     /// Pending confirmation dialog with question and action to confirm
     pub(crate) confirmation: Option<(String, AppAction)>,
 
-    /// The native control host uses individual windows for its geometry API.
-    pub(crate) docks: Option<Docks>,
+    pub(crate) docks: Docks,
     pub(crate) definition_popup: Option<DefinitionPopup>,
     pub(crate) reference_popup: Option<ReferencePopup>,
     /// Currently open similarity search popup
@@ -212,7 +211,7 @@ impl Default for DecryptionApp {
             sort_mode: SortMode::DEFAULT,
             error_message: None,
             confirmation: None,
-            docks: Some(Docks::default()),
+            docks: Docks::default(),
             definition_popup: None,
             reference_popup: None,
             similar_popup: None,

@@ -13,10 +13,7 @@ impl DecryptionApp {
     pub(crate) fn new_controlled(cc: &eframe::CreationContext<'_>) -> Self {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         Self::initialize_fonts(&cc.egui_ctx);
-        let mut app = Self {
-            docks: None,
-            ..Self::default()
-        };
+        let mut app = Self::default();
         app.control_data.native_position = cc
             .window_handle()
             .ok()
@@ -48,7 +45,7 @@ impl eframe::App for DecryptionApp {
         let ctx = ui.ctx().clone();
         self.process_pending_file_operations(&ctx);
         self.sync_control_windows();
-        let _control_scope = self.docks.is_none().then(|| self.main_control_scope());
+        let _control_scope = self.main_control_scope();
 
         let mut do_import = false;
         let mut do_open = false;
@@ -77,11 +74,7 @@ impl eframe::App for DecryptionApp {
             || do_quit = true,
             || do_load_font = true,
             || do_add_word_formation_rule = true,
-            |ui| {
-                if let Some(docks) = &mut self.docks {
-                    docks.toolbar(ui);
-                }
-            },
+            |ui| self.docks.toolbar(ui),
         );
 
         if !self.session.project().segments.is_empty() {
@@ -152,14 +145,13 @@ impl eframe::App for DecryptionApp {
 
         let mut popup_request = None;
 
-        if let Some(mut docks) = self.docks.take() {
-            docks.show(ui, self, &mut popup_request);
-            self.docks = Some(docks);
-            // Applying a rule in a pane can move dictionary rows.
-            if self.filter_dirty {
-                self.recalculate_filtered_indices();
-                self.filter_dirty = false;
-            }
+        let mut docks = std::mem::take(&mut self.docks);
+        docks.show(ui, self, &mut popup_request);
+        self.docks = docks;
+        // Applying a rule in a pane can move dictionary rows.
+        if self.filter_dirty {
+            self.recalculate_filtered_indices();
+            self.filter_dirty = false;
         }
         self.render_central_panel(ui, &mut popup_request);
 
@@ -167,26 +159,7 @@ impl eframe::App for DecryptionApp {
             self.handle_popup_request(req, &ctx);
         }
 
-        if self.docks.is_some() {
-            self.render_transient_popups(&ctx, &mut popup_request);
-        } else {
-            #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-            {
-                let text_revision = self.session.text_revision();
-                let (mut headword_lookup, mut usage_lookup) = self.session.lookup_maps();
-                self.render_popups(&ctx, &headword_lookup, &usage_lookup, &mut popup_request);
-                if self.session.text_revision() != text_revision {
-                    popup_request = None;
-                    (headword_lookup, usage_lookup) = self.session.lookup_maps();
-                }
-                self.render_pinned_popups(
-                    &ctx,
-                    &headword_lookup,
-                    &usage_lookup,
-                    &mut popup_request,
-                );
-            }
-        }
+        self.render_transient_popups(&ctx, &mut popup_request);
 
         if let Some(req) = popup_request {
             self.handle_popup_request(req, &ctx);

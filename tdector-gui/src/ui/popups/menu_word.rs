@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::enums::PopupRequest;
-use crate::ui::states::state::{DecryptionApp, RemoveFormationRuleDialog, WordFormationDialog};
+use crate::ui::states::state::{DecryptionApp, RemoveFormationRuleDialog};
 
 impl DecryptionApp {
     pub(super) fn render_word_menu_popup(
@@ -60,23 +60,7 @@ impl DecryptionApp {
                         .add(egui::Button::new("Set Word Formation Rule").frame(false))
                         .clicked()
                     {
-                        if !self.open_from_mouse(
-                            ui.ctx(),
-                            "word-formation",
-                            Some(&word),
-                            Some(sentence_idx),
-                            Some(word_idx),
-                        ) {
-                            self.word_formation_popup = Some(WordFormationDialog {
-                                selected_word: word.clone(),
-                                base_word: existing_base_word.clone().unwrap_or_default(),
-                                preview: String::new(),
-                                selected_rule: existing_rule_idx,
-                                related_words: Vec::new(),
-                                rule_search_text: String::new(),
-                                edited: false,
-                            });
-                        }
+                        self.open_word_formation(ui.ctx(), &word, sentence_idx, word_idx);
                         should_close = true;
                     }
 
@@ -91,23 +75,13 @@ impl DecryptionApp {
                             .get(rule_idx)
                             .cloned()
                     {
-                        if !self.open_from_mouse(
-                            ui.ctx(),
-                            "remove-formation-rule",
-                            Some(&word),
-                            Some(sentence_idx),
-                            Some(word_idx),
-                        ) {
-                            self.remove_formation_rule_popup = Some(RemoveFormationRuleDialog {
-                                sentence_idx,
-                                word_idx,
-                                formatted_word: word.clone(),
-                                base_word: existing_base_word
-                                    .clone()
-                                    .unwrap_or_else(|| word.clone()),
-                                rule_description: rule.description.clone(),
-                            });
-                        }
+                        self.remove_formation_rule_popup = Some(RemoveFormationRuleDialog {
+                            sentence_idx,
+                            word_idx,
+                            formatted_word: word.clone(),
+                            base_word: existing_base_word.clone().unwrap_or_else(|| word.clone()),
+                            rule_description: rule.description.clone(),
+                        });
                         should_close = true;
                     }
 

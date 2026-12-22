@@ -665,13 +665,18 @@ impl DecryptionApp {
                     .as_mut()
                     .ok_or_else(|| invalid("Closed draft"))?;
                 match name {
-                    "base-word" => d.base_word = text()?,
+                    "base-word" => {
+                        let base = text()?;
+                        d.edited |= d.base_word != base;
+                        d.base_word = base;
+                    }
                     "rule-search" => d.rule_search_text = text()?,
                     "rule" => {
                         let i = integer()?;
                         if i >= rule_count {
                             return Err(invalid("Formation rule index does not exist"));
                         }
+                        d.edited |= d.selected_rule != Some(i);
                         d.selected_rule = Some(i);
                     }
                     _ => return Err(invalid("Unknown draft control")),
@@ -920,36 +925,9 @@ impl DecryptionApp {
                 self.apply_import(ctx).map_err(app_error)?;
             }
             "definition" | "references" | "similar-segments" => {
-                let id = self.next_popup_id;
-                self.next_popup_id += 1;
-                match kind {
-                    "definition" => {
-                        let popup = self
-                            .definition_popup
-                            .take()
-                            .ok_or_else(|| invalid("Closed definition window"))?;
-                        self.pinned_popups.push(PinnedPopup::Definition(popup, id));
-                    }
-                    "references" => {
-                        let popup = self
-                            .reference_popup
-                            .take()
-                            .ok_or_else(|| invalid("Closed references window"))?;
-                        self.pinned_popups.push(PinnedPopup::Reference(popup, id));
-                    }
-                    _ => {
-                        let (s, scores) = self
-                            .similar_popup
-                            .take()
-                            .ok_or_else(|| invalid("Closed similarity window"))?;
-                        self.pinned_popups.push(PinnedPopup::Similar(
-                            s,
-                            scores,
-                            id,
-                            format!("📌 Similar to {}", self.session.project().segment_label(s)),
-                        ));
-                    }
-                }
+                let tool = Tool::from_kind(kind).ok_or_else(|| invalid("Unknown tool"))?;
+                let pinned = self.pin_tool(tool).ok_or_else(|| invalid("Closed tool"))?;
+                self.docks.pin(tool, pinned);
                 self.sync_control_windows();
                 return Ok(json!({"handle":handle,"pinned":true}));
             }
@@ -961,6 +939,9 @@ impl DecryptionApp {
                 return Ok(opened);
             }
             _ => return Err(invalid("Unsupported action")),
+        }
+        if let Some(tool) = Tool::from_kind(kind) {
+            self.docks.remove(tool);
         }
         self.sync_control_windows();
         let mut result =
