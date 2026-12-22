@@ -205,3 +205,40 @@ fn invalid_formation_coordinates_do_not_reuse_or_overwrite_an_existing_draft() {
         assert!(!app.session.is_dirty());
     }
 }
+
+#[test]
+fn a_search_only_draft_survives_mouse_reopening_and_keeps_its_handle() {
+    let (mut app, ctx) = duplicate_surface_app();
+    let handle = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"word-formation","word":"cat","segment_id":"S1","token":1}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "set",
+        json!({"handle":handle,"control":"rule-search","value":"Identity"}),
+    );
+    app.open_word_formation(&ctx, "cat", 0, 1);
+    assert_eq!(
+        execute(
+            &mut app,
+            &ctx,
+            "get",
+            json!({"handle":handle,"control":"rule-search"})
+        )["value"],
+        "Identity"
+    );
+    app.open_word_formation(&ctx, "dog", 0, 2);
+    assert_eq!(
+        execute(
+            &mut app,
+            &ctx,
+            "get",
+            json!({"handle":handle,"control":"rule-search"})
+        )["value"],
+        "Identity"
+    );
+    assert!(!app.session.is_dirty());
+}

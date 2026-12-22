@@ -9,7 +9,7 @@ const TOOL_GROUPS: &[&[Tool]] = &[
 ];
 
 impl Tool {
-    pub(super) fn target_hint(self) -> Option<&'static str> {
+    pub(crate) fn target_hint(self) -> Option<&'static str> {
         match self {
             Self::SimilarSegments | Self::SegmentComment => {
                 Some("Click a segment ID in the editor.")
@@ -44,14 +44,14 @@ fn checkmark(checked: bool) -> egui::Atom<'static> {
 impl DecryptionApp {
     /// A pin replaces its original tab and still counts towards the same View entry.
     fn has_tool_tab(&self, tool: Tool) -> bool {
-        self.docks.location(tool).is_some()
+        self.docks.has_tab(tool)
             || self.pinned_popups.iter().any(|pin| {
                 let kind = match pin {
                     PinnedPopup::Definition(..) => Tool::Definition,
                     PinnedPopup::Reference(..) => Tool::References,
                     PinnedPopup::Similar(..) => Tool::SimilarSegments,
                 };
-                kind == tool && self.docks.location(Tool::Pinned(pin.id())).is_some()
+                kind == tool && self.docks.has_tab(Tool::Pinned(pin.id()))
             })
     }
 

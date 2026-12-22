@@ -25,25 +25,26 @@ impl DecryptionApp {
             } else {
                 egui::FontFamily::Proportional
             };
-            if let Some((word, base_word)) = &token_info {
-                ui.horizontal(|ui| {
-                    ui.label("Word: ");
-                    ui.label(egui::RichText::new(word).family(font_family.clone()));
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Base: ");
-                    ui.label(egui::RichText::new(base_word).family(font_family.clone()));
-                });
-                ui.separator();
-            }
-            match &chain {
-                Ok(steps) if steps.is_empty() => {
-                    ui.label("No formation rules applied to this word.");
-                }
-                Ok(steps) => {
-                    crate::ui::managed::scroll_area(ui, "content", egui::ScrollArea::vertical())
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
+            crate::ui::managed::scroll_area(ui, "content", egui::ScrollArea::vertical())
+                .min_scrolled_height(0.0)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    if let Some((word, base_word)) = &token_info {
+                        ui.horizontal(|ui| {
+                            ui.label("Word: ");
+                            ui.label(egui::RichText::new(word).family(font_family.clone()));
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Base: ");
+                            ui.label(egui::RichText::new(base_word).family(font_family.clone()));
+                        });
+                        ui.separator();
+                    }
+                    match &chain {
+                        Ok(steps) if steps.is_empty() => {
+                            ui.label("No formation rules applied to this word.");
+                        }
+                        Ok(steps) => {
                             for (index, step) in steps.iter().enumerate() {
                                 ui.group(|ui| {
                                     let type_prefix = match step.rule_type {
@@ -66,12 +67,12 @@ impl DecryptionApp {
                                     });
                                 });
                             }
-                        });
-                }
-                Err(error) => {
-                    ui.colored_label(egui::Color32::LIGHT_RED, error.to_string());
-                }
-            }
+                        }
+                        Err(error) => {
+                            ui.colored_label(egui::Color32::LIGHT_RED, error.to_string());
+                        }
+                    }
+                });
         }
     }
 }

@@ -51,17 +51,6 @@ impl DecryptionApp {
         ScopeGuard
     }
     #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-    pub(crate) fn take_pane_size(&self, tool: Tool) -> Option<[f32; 2]> {
-        self.control_windows
-            .borrow_mut()
-            .windows
-            .iter_mut()
-            .find(|window| window.tool() == Some(tool))?
-            .requested_size
-            .take()
-    }
-
-    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
     pub(crate) fn tool_control_scope(
         &self,
         tool: Tool,

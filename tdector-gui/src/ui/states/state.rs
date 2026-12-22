@@ -77,12 +77,66 @@ pub struct RemoveFormationRuleDialog {
 /// Dialog for editing comments on words
 #[derive(Debug, Clone)]
 pub struct UpdateCommentDialog {
+    // Follow this occurrence through formation edits and dictionary reordering.
+    pub(crate) segment_idx: usize,
+    token_idx: usize,
+    original_comment: String,
     /// The word being commented on
     pub word: String,
     /// The comment text
     pub comment: String,
     /// Whether this is a base word or formatted word comment
     pub target: CommentTarget,
+}
+
+impl UpdateCommentDialog {
+    pub(crate) fn for_token(
+        session: &Session,
+        segment_idx: usize,
+        token_idx: usize,
+    ) -> tdector_app::Result<Self> {
+        let (target, comment) = session.token_comment(segment_idx, token_idx)?;
+        let word = session.project().segments[segment_idx].tokens[token_idx]
+            .original
+            .clone();
+        Ok(Self {
+            segment_idx,
+            token_idx,
+            word,
+            target,
+            original_comment: comment.clone(),
+            comment,
+        })
+    }
+
+    pub(crate) fn edited(&self) -> bool {
+        self.comment != self.original_comment
+    }
+
+    pub(crate) fn refresh_owner(&mut self, session: &Session) -> tdector_app::Result<()> {
+        let mut current = Self::for_token(session, self.segment_idx, self.token_idx)?;
+        if self.edited() {
+            current.comment = std::mem::take(&mut self.comment);
+        }
+        *self = current;
+        Ok(())
+    }
+
+    pub(crate) fn save_command(
+        &self,
+        session: &Session,
+    ) -> tdector_app::Result<tdector_app::Command> {
+        let (target, _) = session.token_comment(self.segment_idx, self.token_idx)?;
+        if target != self.target {
+            return Err(tdector_app::Error::InvalidInput(
+                "The word's comment owner changed. Reopen the comment before saving.".into(),
+            ));
+        }
+        Ok(tdector_app::Command::SetWordComment {
+            target,
+            comment: self.comment.clone(),
+        })
+    }
 }
 
 /// Dialog for editing segment-level comments

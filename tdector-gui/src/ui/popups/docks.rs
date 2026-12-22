@@ -176,6 +176,8 @@ struct Pane {
     visible: bool,
     reveal_tab: bool,
     conflict: Option<Tool>,
+    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+    requested_size: Option<[f32; 2]>,
 }
 
 impl Pane {
@@ -193,11 +195,10 @@ impl Pane {
         self.reveal_tab = true;
     }
 
-    fn pin(&mut self, tool: Tool, pinned: Tool) {
+    fn replace_with_pin(&mut self, tool: Tool, pinned: Tool) {
         if let Some(tab) = self.tabs.iter_mut().find(|tab| **tab == tool) {
             *tab = pinned;
         }
-        self.select(pinned);
     }
 
     fn remove(&mut self, tool: Tool) {
@@ -214,6 +215,10 @@ impl Pane {
         }
         if self.tabs.is_empty() {
             self.visible = false;
+            #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+            {
+                self.requested_size = None;
+            }
         }
     }
 }
@@ -235,6 +240,10 @@ impl Docks {
         self.activate_tab(tool, None);
     }
 
+    pub(crate) fn has_tab(&self, tool: Tool) -> bool {
+        self.location(tool).is_some()
+    }
+
     pub(crate) fn activate_tab(&mut self, tool: Tool, pin: Option<u64>) {
         let tab = pin.map_or(tool, Tool::Pinned);
         let side = self.location(tab).unwrap_or_else(|| tool.default_side());
@@ -251,7 +260,15 @@ impl Docks {
     #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
     pub(crate) fn pin(&mut self, tool: Tool, pinned: Tool) {
         if let Some(side) = self.location(tool) {
-            self.panes[side as usize].pin(tool, pinned);
+            self.panes[side as usize].replace_with_pin(tool, pinned);
+            self.select(side, pinned);
+        }
+    }
+
+    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+    pub(crate) fn request_resize(&mut self, tool: Tool, size: [f32; 2]) {
+        if let Some(side) = self.location(tool) {
+            self.panes[side as usize].requested_size = Some(size);
         }
     }
 
@@ -360,7 +377,7 @@ impl Docks {
                 let max = max.max(1.0);
                 let range = min.min(max)..=max;
                 #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-                if let Some(size) = pane.active.and_then(|tool| app.take_pane_size(tool)) {
+                if let Some(size) = pane.requested_size.take() {
                     let requested = if side == Side::Bottom {
                         size[1]
                     } else {
@@ -619,6 +636,8 @@ impl Pane {
             ui.weak(side.hint());
             return;
         };
+        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+        let _scope = app.tool_control_scope(tool, strip.union(body), ui.max_rect());
         let Some(title) = app.tool_title(tool) else {
             if let Some(hint) = tool.target_hint() {
                 ui.weak(hint);
@@ -645,12 +664,11 @@ impl Pane {
         }
         ui.add_space(4.0);
         if pin && let Some(pinned) = app.pin_tool(tool) {
-            self.pin(tool, pinned);
+            self.replace_with_pin(tool, pinned);
+            self.select(pinned);
             ui.ctx().request_repaint();
             return;
         }
-        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        let _scope = app.tool_control_scope(tool, strip.union(body), ui.max_rect());
         let revision = app.session.text_revision();
         let (definitions, usages) = match tool {
             Tool::Definition | Tool::References | Tool::Pinned(_) => app.session.lookup_maps(),

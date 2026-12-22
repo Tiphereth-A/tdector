@@ -41,23 +41,31 @@ pub(crate) struct WindowInstance {
     pub scroll: BTreeMap<String, [f32; 2]>,
 }
 impl Tool {
+    const KINDS: [(&'static str, Self); 9] = [
+        ("definition", Self::Definition),
+        ("references", Self::References),
+        ("similar-segments", Self::SimilarSegments),
+        ("similar-tokens", Self::SimilarTokens),
+        ("formation-chain", Self::FormationChain),
+        ("word-formation", Self::WordFormation),
+        ("new-formation-rule", Self::NewRule),
+        ("word-comment", Self::WordComment),
+        ("segment-comment", Self::SegmentComment),
+    ];
+
     pub(crate) fn from_kind(kind: &str) -> Option<Self> {
-        Some(match kind {
-            "definition" => Self::Definition,
-            "references" => Self::References,
-            "similar-segments" => Self::SimilarSegments,
-            "similar-tokens" => Self::SimilarTokens,
-            "formation-chain" => Self::FormationChain,
-            "word-formation" => Self::WordFormation,
-            "new-formation-rule" => Self::NewRule,
-            "word-comment" => Self::WordComment,
-            "segment-comment" => Self::SegmentComment,
-            _ => return None,
-        })
+        Self::KINDS
+            .into_iter()
+            .find_map(|(name, tool)| (name == kind).then_some(tool))
     }
 }
 
 impl WindowInstance {
+    pub(super) fn waiting_for_target(&self) -> bool {
+        self.target.as_object().is_some_and(|obj| obj.is_empty())
+            && self.tool().is_some_and(|tool| tool.target_hint().is_some())
+    }
+
     pub(crate) fn tool(&self) -> Option<Tool> {
         self.pinned
             .map(Tool::Pinned)
@@ -273,6 +281,15 @@ impl DecryptionApp {
                 true,
             ));
         }
+        // View can open a tab before there is a word or segment to inspect.
+        for (kind, tool) in Tool::KINDS {
+            if tool.target_hint().is_some()
+                && self.docks.has_tab(tool)
+                && !live.iter().any(|(name, _, _, _)| *name == kind)
+            {
+                live.push((kind, json!({}), None, true));
+            }
+        }
         if self.pending_import.is_some() {
             live.push(("import-options", json!({}), None, true));
         }
@@ -361,6 +378,7 @@ impl DecryptionApp {
             };
             Ok([number(a)?, number(b)?])
         };
+        let mut pane_resize = None;
         match command {
             "move" => {
                 let pos = pair("x", "y")?;
@@ -392,8 +410,11 @@ impl DecryptionApp {
                 }
                 if window.kind == "main" {
                     ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size.into()));
-                } else {
+                } else if let Some(tool) = window.tool() {
                     window.activate_tab(&mut self.docks);
+                    self.docks.request_resize(tool, size);
+                    pane_resize = Some(size);
+                } else {
                     window.requested_size = Some(size);
                 }
             }
@@ -434,7 +455,7 @@ impl DecryptionApp {
         }
         ctx.request_repaint();
         Ok(
-            json!({"handle":handle,"geometry":window.geometry,"requested_position":null,"requested_size":window.requested_size,"render_observed":false}),
+            json!({"handle":handle,"geometry":window.geometry,"requested_position":null,"requested_size":pane_resize.or(window.requested_size),"render_observed":false}),
         )
     }
 }

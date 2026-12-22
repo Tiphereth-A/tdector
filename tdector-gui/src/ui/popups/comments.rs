@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use crate::ui::states::state::DecryptionApp;
+use crate::ui::states::state::{DecryptionApp, UpdateCommentDialog};
 
 impl DecryptionApp {
     pub(super) fn render_update_comment_menu_item(
@@ -27,19 +27,15 @@ impl DecryptionApp {
         segment: usize,
         token: usize,
     ) {
-        let (target, comment) = match self.session.token_comment(segment, token) {
-            Ok(comment) => comment,
+        let draft = match UpdateCommentDialog::for_token(&self.session, segment, token) {
+            Ok(draft) => draft,
             Err(error) => {
                 self.error_message = Some(error.to_string());
                 return;
             }
         };
         if !self.open_from_mouse(ctx, "word-comment", Some(word), Some(segment), Some(token)) {
-            self.update_comment_popup = Some(crate::ui::states::state::UpdateCommentDialog {
-                word: word.to_string(),
-                comment,
-                target,
-            });
+            self.update_comment_popup = Some(draft);
         }
     }
 
@@ -57,13 +53,10 @@ impl DecryptionApp {
 
             ui.horizontal(|ui| {
                 if ui.button("Save").clicked() {
-                    should_close = self.apply_command(
-                        tdector_app::Command::SetWordComment {
-                            target: dialog.target.clone(),
-                            comment: dialog.comment.clone(),
-                        },
-                        &ctx,
-                    );
+                    match dialog.save_command(&self.session) {
+                        Ok(command) => should_close = self.apply_command(command, &ctx),
+                        Err(error) => self.error_message = Some(error.to_string()),
+                    }
                 }
                 if ui.button("Cancel").clicked() {
                     should_close = true;

@@ -649,3 +649,240 @@ fn closing_an_inactive_tab_never_selects_it_or_expands_its_pane() {
     assert!(w.pane(Side::Bottom).tabs.is_empty());
     assert!(w.app.similar_popup.is_none());
 }
+
+#[test]
+fn reopening_an_untouched_comment_after_formation_saves_to_the_displayed_token() {
+    use crate::enums::{CommentTarget, FormationType};
+    use tdector_app::Command;
+    let mut w = Workspace::new();
+    w.app
+        .session
+        .import_texts(
+            "cat cats",
+            "",
+            "Plural",
+            &tdector_eval::TokenizationRule::default_whitespace(),
+        )
+        .expect("project");
+    for command in [
+        Command::SetGloss {
+            word: "cat".into(),
+            meaning: "animal".into(),
+        },
+        Command::CreateFormationRule {
+            description: "Plural".into(),
+            rule_type: FormationType::Inflection,
+            command: r#"fn transform(word) { word + "s" }"#.into(),
+        },
+        Command::SetWordComment {
+            target: CommentTarget::BaseWord("cats".into()),
+            comment: "plural".into(),
+        },
+    ] {
+        assert!(w.app.apply_command(command, &w.ctx));
+    }
+    w.right_click("cats");
+    w.click("Update Comment");
+    w.app
+        .execute_gui_command(
+            Command::ApplyFormationRule {
+                word: "cats".into(),
+                base_word: "cat".into(),
+                rule: 0,
+            },
+            &w.ctx,
+        )
+        .expect("apply plural");
+    w.right_click("cats");
+    w.click("Update Comment");
+    let draft = w.app.update_comment_popup.as_mut().expect("comment");
+    assert!(!draft.edited());
+    assert_eq!(draft.target, CommentTarget::FormattedWord("cats".into()));
+    draft.comment = "changed".into();
+    w.click("Save");
+    assert_eq!(
+        w.app
+            .session
+            .token_comment(0, 1)
+            .expect("displayed token")
+            .1,
+        "changed"
+    );
+    assert!(
+        !w.app
+            .session
+            .project()
+            .vocabulary_comments
+            .contains_key("cats")
+    );
+}
+
+#[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+mod control_regressions {
+    use super::*;
+    use serde_json::{Value, json};
+
+    impl Workspace {
+        fn control(&mut self, command: &str, args: Value) -> Value {
+            self.app
+                .control_execute(&self.ctx, command, args)
+                .unwrap_or_else(|err| panic!("{command}: {}", err.message))
+        }
+
+        fn outer_size(&mut self, handle: &Value, axis: usize) -> f64 {
+            self.frame(vec![]);
+            self.control("inspect", json!({"handle":handle}))["geometry"]["outer_size"][axis]
+                .as_f64()
+                .expect("visible pane")
+        }
+    }
+
+    #[test]
+    fn pinning_a_background_definition_gives_the_left_side_priority() {
+        let mut w = Workspace::new();
+        w.width = 600.0;
+        let first = w.control("open", json!({"kind":"definition","word":"cat"}));
+        w.frame(vec![]);
+        w.control("open", json!({"kind":"new-formation-rule"}));
+        w.frame(vec![]);
+        assert!(!w.pane(Side::Left).visible);
+        let pinned = w.control(
+            "open",
+            json!({"kind":"definition","word":"cat","pinned":true}),
+        );
+        assert_eq!(pinned["handle"], first["handle"]);
+        w.frame(vec![]);
+        assert!(w.pane(Side::Left).visible);
+        assert!(matches!(w.pane(Side::Left).active, Some(Tool::Pinned(_))));
+        assert!(!w.pane(Side::Right).visible);
+    }
+
+    #[test]
+    fn a_pending_resize_belongs_to_the_pane_across_focus_changes() {
+        let mut w = Workspace::new();
+        let definition = w.control("open", json!({"kind":"definition","word":"cat"}));
+        let tokens = w.control("open", json!({"kind":"similar-tokens","word":"cat"}));
+        w.frame(vec![]);
+        let request = w.control(
+            "resize",
+            json!({"handle":definition["handle"],"width":396,"height":500}),
+        );
+        assert_eq!(request["requested_size"][0], 396.0);
+        w.control("focus", json!({"handle":tokens["handle"]}));
+        assert!((w.outer_size(&tokens["handle"], 0) - 396.0).abs() < 2.0);
+        w.control(
+            "resize",
+            json!({"handle":tokens["handle"],"width":305,"height":500}),
+        );
+        w.frame(vec![]);
+        w.control("focus", json!({"handle":definition["handle"]}));
+        assert!((w.outer_size(&definition["handle"], 0) - 305.0).abs() < 2.0);
+    }
+
+    #[test]
+    fn the_last_chain_result_scrolls_into_a_minimum_height_bottom_pane() {
+        let mut w = workspace_with_formation();
+        let chain = w.control(
+            "open",
+            json!({"kind":"formation-chain","segment_id":"S1","token":1}),
+        );
+        w.app.docks.move_tab(Tool::FormationChain, Side::Bottom);
+        let handle = &chain["handle"];
+        w.control("resize", json!({"handle":handle,"width":900,"height":128}));
+        assert!((w.outer_size(handle, 1) - 128.0).abs() < 2.0);
+        w.control(
+            "scroll",
+            json!({"handle":handle,"area":"content","x":0,"y":1000}),
+        );
+        // Let egui settle the overscroll from requesting past the end.
+        for _ in 0..60 {
+            w.frame(vec![]);
+        }
+        let output = w.frame(vec![]);
+        let visible_text = |label: &str| {
+            output
+                .shapes
+                .iter()
+                .find_map(|s| {
+                    let egui::Shape::Text(t) = &s.shape else {
+                        return None;
+                    };
+                    let rect = t.visual_bounding_rect();
+                    (t.galley.text().trim() == label
+                        && s.clip_rect.contains_rect(rect)
+                        && rect.top() > 640.0)
+                        .then_some(rect)
+                })
+                .unwrap_or_else(|| panic!("{label} should be fully visible in the bottom pane"))
+        };
+        let result = visible_text("Result:");
+        let word = visible_text("cat");
+        assert!((result.center().y - word.center().y).abs() < 4.0);
+    }
+
+    #[test]
+    fn waiting_tabs_advertise_only_available_actions_and_can_be_managed() {
+        let mut w = Workspace::new();
+        for (label, kind) in [
+            ("Definition", "definition"),
+            ("References", "references"),
+            ("Similar tokens", "similar-tokens"),
+            ("Similar segments", "similar-segments"),
+            ("Formatting chain", "formation-chain"),
+            ("Apply formation rule", "word-formation"),
+            ("Word comment", "word-comment"),
+            ("Segment comment", "segment-comment"),
+        ] {
+            w.click("View");
+            w.click(label);
+            w.frame(vec![]);
+            let list = w.control("windows", json!({}));
+            let entry = &list["windows"][1];
+            assert_eq!(entry["kind"], kind);
+            assert_eq!(entry["target"], json!({}));
+            let handle = &entry["handle"];
+            let info = w.control("inspect", json!({"handle":handle}));
+            assert!(info["results"].is_null());
+            assert_eq!(info["actions"].as_array().expect("actions").len(), 1);
+            assert_eq!(info["actions"][0]["id"], "close");
+            assert_eq!(info["controls"], json!([]));
+            assert_eq!(info["scroll_areas"], json!([]));
+            w.control("focus", json!({"handle":handle}));
+            w.control("resize", json!({"handle":handle,"width":320,"height":244}));
+            let bottom = matches!(kind, "references" | "similar-segments");
+            let size = w.outer_size(handle, usize::from(bottom));
+            assert!(
+                (size - if bottom { 244.0 } else { 320.0 }).abs() < 2.0,
+                "{kind}: {size}"
+            );
+            w.control("close", json!({"handle":handle}));
+            assert!(Side::ALL.iter().all(|s| w.pane(*s).tabs.is_empty()));
+            assert_eq!(
+                w.control("windows", json!({}))["windows"]
+                    .as_array()
+                    .expect("windows")
+                    .len(),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn opening_a_target_populates_a_waiting_tab_and_retires_the_empty_handle() {
+        let mut w = Workspace::new();
+        w.click("View");
+        w.click("Definition");
+        let list = w.control("windows", json!({}));
+        let empty = &list["windows"][1]["handle"];
+        let populated = w.control("open", json!({"kind":"definition","word":"cat"}));
+        assert_ne!(&populated["handle"], empty);
+        assert_eq!(w.pane(Side::Left).tabs, [Tool::Definition]);
+        assert_eq!(
+            w.app
+                .control_execute(&w.ctx, "inspect", json!({"handle":empty}))
+                .expect_err("target changed")
+                .code,
+            "stale_handle"
+        );
+    }
+}

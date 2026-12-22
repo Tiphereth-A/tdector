@@ -70,7 +70,10 @@ impl DecryptionApp {
             };
             controls.push(field(id, name, kind, value, commit, choices));
         };
+        // Waiting tabs have geometry and a close action, but no query, form or scroll area.
+        let waiting = window.waiting_for_target();
         match window.kind.as_str() {
+            _ if waiting => {}
             "main" => {
                 add(
                     "filter",
@@ -460,6 +463,7 @@ impl DecryptionApp {
         actions.push(action("close", true));
         let mut scroll_areas = Vec::new();
         match window.kind.as_str() {
+            _ if waiting => {}
             "import-options" => {
                 for area in ["sentences", "dictionary", "script", "preview"] {
                     scroll_areas.push(json!({"id":area}));
@@ -806,17 +810,13 @@ impl DecryptionApp {
                 };
             }
             "word-comment" => {
-                let d = self
+                let command = self
                     .update_comment_popup
-                    .clone()
-                    .ok_or_else(|| invalid("Closed draft"))?;
-                outcome = self.control_apply(
-                    ctx,
-                    Command::SetWordComment {
-                        target: d.target,
-                        comment: d.comment,
-                    },
-                )?;
+                    .as_ref()
+                    .ok_or_else(|| invalid("Closed draft"))?
+                    .save_command(&self.session)
+                    .map_err(app_error)?;
+                outcome = self.control_apply(ctx, command)?;
                 self.update_comment_popup = None;
             }
             "segment-comment" => {
