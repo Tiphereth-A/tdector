@@ -97,6 +97,8 @@ For a popup that targets a row, pass the displayed ID without brackets after the
 
 For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
 
+Invoking `remove` on `remove-formation-rule` clears the formation chain and keeps the word's spelling and comment. This affects every occurrence with the same spelling, base and rules, including dictionary keywords. For example, removing the plural rule from `cats` leaves `cats` as a standalone word. The headless `formation pop` command would change it to `cat`.
+
 Use the `segment_id` string from list and lookup results as the positional ID. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The main window lists these IDs in `displayed_segments`. The JSON protocol requires `segment_id` for row targets and rejects numeric IDs, `segment` and `segment_index`.
 
 ## Handles, controls, and edits

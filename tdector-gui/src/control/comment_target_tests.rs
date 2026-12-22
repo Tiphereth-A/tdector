@@ -10,7 +10,7 @@ fn same_spelling_comments() -> (DecryptionApp, Context) {
         &TokenizationRule::default_whitespace(),
         &ctx,
     ));
-    // Apply identity to both original cats, then derive and remove a plural on
+    // Apply identity to both original cats, then derive and pop a plural on
     // the other tokens. This creates a valid mixed project through production
     // commands: token 0 is identity-derived cat, token 1 is original cat.
     for command in [
@@ -34,7 +34,7 @@ fn same_spelling_comments() -> (DecryptionApp, Context) {
             base_word: "cat".into(),
             rule: 1,
         },
-        Command::RemoveFormationRule {
+        Command::PopFormationRule {
             segment: 0,
             token: 1,
         },

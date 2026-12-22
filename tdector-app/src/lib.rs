@@ -90,7 +90,13 @@ pub enum Command {
         base_word: String,
         rule: usize,
     },
+    /// Detach matching occurrences from their formation without changing the text.
     RemoveFormationRule {
+        segment: usize,
+        token: usize,
+    },
+    /// Replace matching occurrences with the result of the preceding formation steps.
+    PopFormationRule {
         segment: usize,
         token: usize,
     },
@@ -446,7 +452,7 @@ impl Session {
     /// Adapters that keep row coordinates use the returned moves to update
     /// their targets before another edit can address the new row order.
     pub fn execute_with_row_moves(&mut self, command: Command) -> Result<CommandOutcome> {
-        let text_changed = matches!(&command, Command::RemoveFormationRule { .. });
+        let mut text_changed = false;
         let mut moved_segments = BTreeMap::new();
         let changed = match command {
             Command::SetGloss { word, meaning } => {
@@ -545,14 +551,26 @@ impl Session {
                 }
                 changed
             }
-            Command::RemoveFormationRule { segment, token } => {
-                let mut candidate = self.project.clone();
-                let changed = remove_formation(&mut candidate, segment, token)?;
-                if changed {
-                    moved_segments = candidate.group_dictionary_items();
-                    self.project = candidate;
-                }
-                changed
+            Command::RemoveFormationRule { segment, token }
+            | Command::PopFormationRule { segment, token } => {
+                let selected = get_token(&self.project, segment, token)?.clone();
+                let Some((_, prefix)) = selected.formation_rule_indices.split_last() else {
+                    return Ok(CommandOutcome::default());
+                };
+                let replacement = if matches!(command, Command::PopFormationRule { .. }) {
+                    preceding_form(&self.project, &selected, prefix)?
+                } else {
+                    // A saved derivation regenerates its spelling from the entire chain.
+                    // Store the word itself so reopening cannot change its spelling.
+                    Token {
+                        original: selected.original.clone(),
+                        ..Token::default()
+                    }
+                };
+                text_changed = replacement.original != selected.original;
+                replace_formation(&mut self.project, &selected, replacement);
+                moved_segments = self.project.group_dictionary_items();
+                true
             }
         };
         if changed {
@@ -931,40 +949,43 @@ fn apply_formation(
     Ok(true)
 }
 
-fn remove_formation(project: &mut Project, segment: usize, index: usize) -> Result<bool> {
-    let selected = get_token(project, segment, index)?.clone();
-    let (root, full_chain) = formation_source(&selected);
-    let Some((_, chain)) = full_chain.split_last() else {
-        return Ok(false);
-    };
+fn preceding_form(project: &Project, selected: &Token, chain: &[usize]) -> Result<Token> {
+    let (root, _) = formation_source(selected);
     let surface = formation_result(project, root, chain)?;
     if surface.trim().is_empty()
         && project.segments[project.sentence_count()..]
             .iter()
-            .any(|row| row.tokens.first() == Some(&selected))
+            .any(|row| row.tokens.first() == Some(selected))
     {
         return Err(Error::InvalidInput(
             "Removing this formation would leave a blank dictionary keyword".into(),
         ));
     }
-    let previous = Token {
-        original: surface.clone(),
+    Ok(Token {
+        original: surface,
         base_word: (!chain.is_empty()).then(|| root.to_owned()),
         formation_rule_indices: chain.to_vec(),
-    };
+    })
+}
+
+fn replace_formation(project: &mut Project, selected: &Token, replacement: Token) {
     for token in project
         .segments
         .iter_mut()
         .flat_map(|segment| &mut segment.tokens)
     {
-        if *token == selected {
-            token.clone_from(&previous);
+        if token == selected {
+            token.clone_from(&replacement);
         }
     }
-    if chain.is_empty() {
-        project.vocabulary.entry(root.to_owned()).or_default();
+    let is_plain = replacement.formation_rule_indices.is_empty();
+    if is_plain {
+        project
+            .vocabulary
+            .entry(replacement.original.clone())
+            .or_default();
     } else {
-        project.mark_formation_active(&previous);
+        project.mark_formation_active(&replacement);
     }
     if let Some(comment) = project
         .formatted_word_comments
@@ -977,13 +998,20 @@ fn remove_formation(project: &mut Project, segment: usize, index: usize) -> Resu
         if !old_form_remains {
             project.formatted_word_comments.remove(&selected.original);
         }
-        if chain.is_empty() {
-            merge_comment(&mut project.vocabulary_comments, surface, comment);
+        if is_plain {
+            merge_comment(
+                &mut project.vocabulary_comments,
+                replacement.original,
+                comment,
+            );
         } else {
-            merge_comment(&mut project.formatted_word_comments, surface, comment);
+            merge_comment(
+                &mut project.formatted_word_comments,
+                replacement.original,
+                comment,
+            );
         }
     }
-    Ok(true)
 }
 
 fn merge_comment(map: &mut HashMap<String, String>, word: String, comment: String) {

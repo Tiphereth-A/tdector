@@ -749,7 +749,7 @@ mod tests {
         assert_eq!(pinned_scores, &displayed_scores);
 
         assert!(app.apply_command(
-            Command::RemoveFormationRule {
+            Command::PopFormationRule {
                 segment: 0,
                 token: 0
             },
