@@ -384,7 +384,7 @@ impl DecryptionApp {
                 && let Some(existing) = windows
                     .windows
                     .iter()
-                    .find(|w| w.kind == kind && w.pinned.is_none())
+                    .find(|w| w.kind == kind && w.pinned.is_none() && !w.waiting_for_target())
             {
                 return Err(already_open(&existing.handle));
             }
@@ -453,12 +453,9 @@ impl DecryptionApp {
                 }
                 "word-comment" => {
                     let (s, t) = self.token_coordinates(args)?;
-                    let (target, comment) = self.session.token_comment(s, t).map_err(app_error)?;
-                    self.update_comment_popup = Some(UpdateCommentDialog {
-                        word,
-                        comment,
-                        target,
-                    });
+                    self.update_comment_popup = Some(
+                        UpdateCommentDialog::for_token(&self.session, s, t).map_err(app_error)?,
+                    );
                 }
                 "segment-comment" => {
                     self.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {

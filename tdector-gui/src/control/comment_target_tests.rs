@@ -231,12 +231,8 @@ fn registry_reconciliation_replaces_identity_when_comment_ownership_changes() {
     );
     // Model replacement of the typed GUI draft independently of control_open.
     // Registry reconciliation must use its actual ownership, not just its title.
-    let (target, comment) = app.session.token_comment(1, 0).expect("derived comment");
-    app.update_comment_popup = Some(UpdateCommentDialog {
-        word: "cat".into(),
-        target,
-        comment,
-    });
+    app.update_comment_popup =
+        Some(UpdateCommentDialog::for_token(&app.session, 1, 0).expect("derived comment"));
     app.sync_control_windows();
     let derived = app
         .control_windows
@@ -288,4 +284,92 @@ fn registry_reconciliation_replaces_identity_when_comment_ownership_changes() {
         app.session.project().formatted_word_comments["cat"],
         "registry-selected derived"
     );
+}
+
+#[test]
+fn an_open_word_comment_follows_formation_changes_and_rejects_the_old_owner() {
+    for edited in [false, true] {
+        let (mut app, ctx, _) = app();
+        for command in [
+            Command::SetWordComment {
+                target: CommentTarget::BaseWord("cats".into()),
+                comment: "original".into(),
+            },
+            Command::CreateFormationRule {
+                description: "Plural".into(),
+                rule_type: tdector_eval::FormationType::Inflection,
+                command: r#"fn transform(word) { word + "s" }"#.into(),
+            },
+        ] {
+            assert!(app.apply_command(command, &ctx));
+        }
+        let args = json!({"kind":"word-comment","segment_id":"S1","token":1});
+        let base = open(&mut app, &ctx, args.clone());
+        if edited {
+            execute(
+                &mut app,
+                &ctx,
+                "set",
+                json!({"handle":base,"control":"comment","value":"draft"}),
+            );
+        }
+        let before = app.update_comment_popup.clone().expect("original target");
+        assert!(app.apply_command(
+            Command::ApplyFormationRule {
+                word: "cats".into(),
+                base_word: "cat".into(),
+                rule: 0,
+            },
+            &ctx
+        ));
+        assert!(before.save_command(&app.session).is_err());
+        assert_eq!(
+            app.control_execute(&ctx, "inspect", json!({"handle":base}))
+                .expect_err("obsolete target")
+                .code,
+            "stale_handle"
+        );
+        let derived = open(&mut app, &ctx, args.clone());
+        assert_eq!(
+            comment_value(&mut app, &ctx, &derived),
+            if edited { "draft" } else { "original" }
+        );
+        execute(
+            &mut app,
+            &ctx,
+            "set",
+            json!({"handle":derived,"control":"comment","value":"revised"}),
+        );
+        execute(
+            &mut app,
+            &ctx,
+            "invoke",
+            json!({"handle":derived,"action":"save"}),
+        );
+        assert_eq!(
+            app.session.project().formatted_word_comments["cats"],
+            "revised"
+        );
+        assert!(
+            !app.session
+                .project()
+                .vocabulary_comments
+                .contains_key("cats")
+        );
+
+        open(&mut app, &ctx, args.clone());
+        assert!(app.apply_command(
+            Command::RemoveFormationRule {
+                segment: 0,
+                token: 1
+            },
+            &ctx
+        ));
+        let restored = open(&mut app, &ctx, args);
+        assert_eq!(comment_value(&mut app, &ctx, &restored), "revised");
+        assert_eq!(
+            execute(&mut app, &ctx, "inspect", json!({"handle":restored}))["target"]["comment_target"],
+            json!({"kind":"base_word","word":"cat"})
+        );
+    }
 }

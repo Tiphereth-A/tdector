@@ -53,6 +53,10 @@ impl DecryptionApp {
         ctx: &egui::Context,
     ) -> tdector_app::Result<tdector_app::CommandOutcome> {
         let text_revision = self.session.text_revision();
+        let formation_edit = matches!(
+            command,
+            Command::ApplyFormationRule { .. } | Command::RemoveFormationRule { .. }
+        );
         match self.session.execute_with_row_moves(command) {
             Ok(outcome) => {
                 if outcome.changed {
@@ -60,6 +64,12 @@ impl DecryptionApp {
                     self.update_title(ctx);
                     if !outcome.moved_segments.is_empty() {
                         self.remap_segment_targets(&outcome.moved_segments, ctx);
+                    }
+                    if formation_edit
+                        && let Some(draft) = &mut self.update_comment_popup
+                        && let Err(error) = draft.refresh_owner(&self.session)
+                    {
+                        self.error_message = Some(error.to_string());
                     }
                     if text_revision != self.session.text_revision() {
                         self.refresh_similarity_views();
@@ -101,6 +111,9 @@ impl DecryptionApp {
             self.remove_formation_rule_popup
                 .as_mut()
                 .map(|d| &mut d.sentence_idx),
+            self.update_comment_popup
+                .as_mut()
+                .map(|d| &mut d.segment_idx),
             self.update_sentence_comment_popup
                 .as_mut()
                 .map(|d| &mut d.segment_idx),
@@ -934,22 +947,14 @@ impl DecryptionApp {
         let project = self.session.project();
         let (tool, reuse, edited) = match kind {
             "word-comment" => {
-                use crate::enums::CommentTarget;
-                let (same, changed) = self.update_comment_popup.as_ref().map_or((false, false), |d| {
-                        let requested = segment.zip(token)
-                            .and_then(|(s, t)| self.session.token_comment(s, t).ok());
-                        let (same, saved) = match &d.target {
-                            CommentTarget::BaseWord(key) => (
-                                matches!(requested, Some((CommentTarget::BaseWord(ref w), _)) if w == key),
-                                project.vocabulary_comments.get(key),
-                            ),
-                            CommentTarget::FormattedWord(key) => (
-                                matches!(requested, Some((CommentTarget::FormattedWord(ref w), _)) if w == key),
-                                project.formatted_word_comments.get(key),
-                            ),
-                        };
-                        (same, d.comment != saved.map_or("", String::as_str))
-                    });
+                let draft = self.update_comment_popup.as_ref();
+                let same = draft.is_some_and(|d| {
+                    segment
+                        .zip(token)
+                        .and_then(|(s, t)| self.session.token_comment(s, t).ok())
+                        .is_some_and(|(target, _)| target == d.target)
+                });
+                let changed = draft.is_some_and(|d| d.edited());
                 (Tool::WordComment, same, changed)
             }
             "segment-comment" => {
@@ -969,10 +974,11 @@ impl DecryptionApp {
                 // Identical spellings can have different formation chains.
                 // Seed a clean form from the clicked token every time.
                 let draft = self.word_formation_popup.as_ref();
+                let edited = draft.is_some_and(|d| d.edited || !d.rule_search_text.is_empty());
                 (
                     Tool::WordFormation,
-                    draft.is_some_and(|d| d.edited && Some(d.selected_word.as_str()) == word),
-                    draft.is_some_and(|d| d.edited),
+                    edited && draft.is_some_and(|d| Some(d.selected_word.as_str()) == word),
+                    edited,
                 )
             }
             "new-formation-rule" => (
