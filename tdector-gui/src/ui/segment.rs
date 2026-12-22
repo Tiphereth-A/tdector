@@ -26,7 +26,7 @@ fn render_token_groups<'a>(
     font: &egui::FontId,
     highlight: impl Fn(&str) -> Option<&'a str>,
     mut render_gloss: impl FnMut(&mut egui::Ui, usize, &TokenAnnotation, egui::Color32),
-) -> Option<UiAction> {
+) -> Option<EditorClick> {
     let color = if ui.visuals().dark_mode {
         FONT_DARK
     } else {
@@ -75,9 +75,9 @@ fn render_token_groups<'a>(
                         response = response.on_hover_text(&annotation.display_comment);
                     }
                     if response.clicked() {
-                        action = Some(UiAction::Filter(Arc::from(text.as_str())));
+                        action = Some(EditorClick::Word(index));
                     } else if response.secondary_clicked() {
-                        action = Some(UiAction::ShowWordMenu(Arc::from(text.as_str()), index));
+                        action = Some(EditorClick::WordMenu(index));
                     }
                     if let Some(separator) = segment.separators.get(&index)
                         && !separator.is_empty()
@@ -144,6 +144,28 @@ pub fn render_clickable_tokens(
         )
     })
     .inner
+    .map(|click| click.action(segment))
+}
+
+/// Keep the exact token position until a tool has had a chance to use it.
+#[derive(Clone, Copy)]
+pub(super) enum EditorClick {
+    Word(usize),
+    Segment,
+    WordMenu(usize),
+    SegmentMenu(usize),
+}
+
+impl EditorClick {
+    pub(super) fn action(self, segment: &Segment) -> UiAction {
+        let word = |index: usize| Arc::from(segment.tokens[index].original.as_str());
+        match self {
+            Self::Word(index) => UiAction::Filter(word(index)),
+            Self::Segment => UiAction::None,
+            Self::WordMenu(index) => UiAction::ShowWordMenu(word(index), index),
+            Self::SegmentMenu(index) => UiAction::ShowSentenceMenu(index),
+        }
+    }
 }
 
 pub fn render_segment(
@@ -155,7 +177,28 @@ pub fn render_segment(
     use_custom_font: bool,
     commands: &mut Vec<Command>,
 ) -> UiAction {
-    let mut action = UiAction::None;
+    render_editor_segment(
+        ui,
+        segment,
+        project,
+        seg_num,
+        highlight,
+        use_custom_font,
+        commands,
+    )
+    .map_or(UiAction::None, |click| click.action(segment))
+}
+
+pub(super) fn render_editor_segment(
+    ui: &mut egui::Ui,
+    segment: &Segment,
+    project: &Project,
+    seg_num: usize,
+    highlight: Option<&str>,
+    use_custom_font: bool,
+    commands: &mut Vec<Command>,
+) -> Option<EditorClick> {
+    let mut clicked = None;
     ui.group(|ui| {
         let segment_id = project.segment_id(seg_num - 1);
         let title = egui::RichText::new(project.segment_label(seg_num - 1)).weak();
@@ -165,8 +208,10 @@ pub fn render_segment(
             title_resp = title_resp.on_hover_text(&segment.comment);
         }
 
-        if title_resp.secondary_clicked() {
-            action = UiAction::ShowSentenceMenu(seg_num - 1);
+        if title_resp.clicked() {
+            clicked = Some(EditorClick::Segment);
+        } else if title_resp.secondary_clicked() {
+            clicked = Some(EditorClick::SegmentMenu(seg_num - 1));
         }
 
         crate::ui::managed::scroll_area(
@@ -183,7 +228,7 @@ pub fn render_segment(
                     egui::TextStyle::Body.resolve(ui.style()).family
                 };
                 let font = egui::FontId::new(TOKEN_FONT_SIZE, family);
-                if let Some(token_action) = render_token_groups(
+                if let Some(click) = render_token_groups(
                     ui,
                     segment,
                     project,
@@ -201,7 +246,7 @@ pub fn render_segment(
                         );
                     },
                 ) {
-                    action = token_action;
+                    clicked = Some(click);
                 }
             });
         });
@@ -216,7 +261,7 @@ pub fn render_segment(
         }
     });
 
-    action
+    clicked
 }
 
 fn render_gloss_box(

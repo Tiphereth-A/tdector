@@ -15,29 +15,31 @@ impl DecryptionApp {
             .add(egui::Button::new("Update Comment").frame(false))
             .clicked()
         {
-            let (target, current_comment) = match self.session.token_comment(sentence_idx, word_idx)
-            {
-                Ok(comment) => comment,
-                Err(error) => {
-                    self.error_message = Some(error.to_string());
-                    *should_close = true;
-                    return;
-                }
-            };
-            if !self.open_from_mouse(
-                ui.ctx(),
-                "word-comment",
-                Some(word),
-                Some(sentence_idx),
-                Some(word_idx),
-            ) {
-                self.update_comment_popup = Some(crate::ui::states::state::UpdateCommentDialog {
-                    word: word.to_string(),
-                    comment: current_comment,
-                    target,
-                });
-            }
+            self.open_word_comment(ui.ctx(), word, sentence_idx, word_idx);
             *should_close = true;
+        }
+    }
+
+    pub(super) fn open_word_comment(
+        &mut self,
+        ctx: &egui::Context,
+        word: &str,
+        segment: usize,
+        token: usize,
+    ) {
+        let (target, comment) = match self.session.token_comment(segment, token) {
+            Ok(comment) => comment,
+            Err(error) => {
+                self.error_message = Some(error.to_string());
+                return;
+            }
+        };
+        if !self.open_from_mouse(ctx, "word-comment", Some(word), Some(segment), Some(token)) {
+            self.update_comment_popup = Some(crate::ui::states::state::UpdateCommentDialog {
+                word: word.to_string(),
+                comment,
+                target,
+            });
         }
     }
 

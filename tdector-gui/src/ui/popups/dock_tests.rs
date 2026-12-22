@@ -153,6 +153,129 @@ impl Workspace {
         self.pointer(pos, true);
         self.pointer(pos, false);
     }
+
+    fn view_checked(&mut self, label: &str) -> bool {
+        let row = self.position(label);
+        self.frame(vec![]).shapes.iter().any(|shape| {
+            let egui::Shape::Path(path) = &shape.shape else {
+                return false;
+            };
+            let [left, low, right] = path.points.as_slice() else {
+                return false;
+            };
+            left.x < low.x
+                && low.x < right.x
+                && right.x < row.x
+                && right.y < left.y
+                && left.y < low.y
+                && (left.y - row.y).abs() < 4.0
+        })
+    }
+}
+
+#[test]
+fn view_opens_every_tool_and_uses_the_next_matching_editor_click_once() {
+    for (label, tool, target) in [
+        ("Definition", Tool::Definition, "sat"),
+        ("Similar tokens", Tool::SimilarTokens, "sat"),
+        ("References", Tool::References, "sat"),
+        ("Similar segments", Tool::SimilarSegments, "[S2]"),
+        ("Formatting chain", Tool::FormationChain, "sat"),
+        ("Apply formation rule", Tool::WordFormation, "sat"),
+        ("New formation rule", Tool::NewRule, ""),
+        ("Word comment", Tool::WordComment, "sat"),
+        ("Segment comment", Tool::SegmentComment, "[S2]"),
+    ] {
+        let mut w = Workspace::new();
+        w.click("View");
+        w.click(label);
+        let side = tool.default_side();
+        assert_eq!(w.pane(side).active, Some(tool), "{label}");
+        assert!(w.pane(side).visible);
+        // Results can also contain "dog". Locate the editor word before loading them.
+        let dog = w.position("dog");
+        if let Some(hint) = tool.target_hint() {
+            w.position(hint);
+            w.click(target);
+            assert!(w.app.filter_text.is_empty());
+        }
+        let title = w.app.tool_title(tool).expect("tool opened");
+        assert!(title.text().contains(target), "{label}: {title:?}");
+        w.press(dog, egui::PointerButton::Primary);
+        assert_eq!(w.app.filter_text, "dog", "{label}");
+    }
+}
+
+#[test]
+fn checked_view_entry_leaves_a_moved_hidden_draft_and_active_tab_alone() {
+    let mut w = Workspace::new();
+    w.click("View");
+    assert!(!w.view_checked("New formation rule"));
+    w.click("New formation rule");
+    w.app
+        .new_formation_rule_popup
+        .as_mut()
+        .expect("new rule")
+        .description = "Draft".into();
+    w.app.docks.move_tab(Tool::NewRule, Side::Bottom);
+    w.open(PopupRequest::Reference("cat".into()));
+    w.app.docks.panes[Side::Bottom as usize].toggle();
+    w.click("View");
+    assert!(w.view_checked("New formation rule"));
+    w.click("New formation rule");
+    assert!(w.view_checked("New formation rule"));
+    assert!(!w.pane(Side::Bottom).visible);
+    assert_eq!(w.pane(Side::Bottom).active, Some(Tool::References));
+    assert_eq!(w.pane(Side::Bottom).tabs, [Tool::NewRule, Tool::References]);
+    assert_eq!(
+        w.app
+            .new_formation_rule_popup
+            .as_ref()
+            .expect("draft")
+            .description,
+        "Draft"
+    );
+}
+
+#[test]
+fn view_checks_a_tool_until_its_last_pin_closes() {
+    let mut w = Workspace::new();
+    for word in ["cat", "dog"] {
+        w.open(PopupRequest::Definition(word.into()));
+        w.click("📌 Pin");
+    }
+    for pin in ["📌 Def. cat", "📌 Def. dog"] {
+        w.click("View");
+        assert!(w.view_checked("Definition"));
+        assert!(!w.view_checked("References"));
+        assert!(!w.frame(vec![]).shapes.iter().any(|s| {
+            matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == "Pinned results")
+        }));
+        w.click("Definition");
+        assert!(w.view_checked("Definition"));
+        assert!(w.app.docks.location(Tool::Definition).is_none());
+        w.click("View");
+        let pos = w.position(pin);
+        w.press(pos, egui::PointerButton::Middle);
+    }
+    w.click("View");
+    assert!(!w.view_checked("Definition"));
+    w.click("Definition");
+    assert!(w.pane(Side::Left).visible);
+    assert_eq!(w.pane(Side::Left).tabs, [Tool::Definition]);
+}
+
+#[test]
+fn hidden_tools_leave_editor_clicks_alone() {
+    let mut w = Workspace::new();
+    w.click("View");
+    w.click("Definition");
+    let collapse = w.arrow(Side::Left);
+    w.press(collapse, egui::PointerButton::Primary);
+    w.click("sat");
+    assert_eq!(w.app.filter_text, "sat");
+    assert!(w.app.definition_popup.is_none());
+    assert!(!w.pane(Side::Left).visible);
 }
 
 #[test]

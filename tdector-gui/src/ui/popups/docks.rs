@@ -6,6 +6,8 @@ use crate::enums::{PinnedPopup, PopupRequest};
 use crate::ui::DecryptionApp;
 use crate::ui::popup_utils::create_popup_title;
 
+mod view;
+
 #[cfg(test)]
 #[path = "dock_tests.rs"]
 mod tests;
@@ -618,7 +620,11 @@ impl Pane {
             return;
         };
         let Some(title) = app.tool_title(tool) else {
-            self.remove(tool);
+            if let Some(hint) = tool.target_hint() {
+                ui.weak(hint);
+            } else {
+                self.remove(tool);
+            }
             return;
         };
         let mut pin = false;
