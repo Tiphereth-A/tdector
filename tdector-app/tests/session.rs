@@ -757,6 +757,67 @@ fn removing_formation_keeps_the_spelling_and_comment_after_reload() {
 }
 
 #[test]
+fn detaching_distinct_chains_transfers_the_shared_note_only_once() {
+    for (plain, shared, expected) in [
+        ("plain", "shared", "plain\n\nshared"),
+        ("unshared", "shared", "unshared\n\nshared"),
+        (
+            "plain\n\nshared\n\nmore",
+            "shared",
+            "plain\n\nshared\n\nmore",
+        ),
+        (
+            "unshared",
+            "shared\n\nshared",
+            "unshared\n\nshared\n\nshared",
+        ),
+    ] {
+        let project = serde_json::json!({
+            "version": 3,
+            "formation": [
+                {"description":"Plural","type":"inflection","command":r#"fn transform(word) { word + "s" }"#},
+                {"description":"Suffix","type":"inflection","command":r#"fn transform(word) { word + "ts" }"#}
+            ],
+            "vocabulary": {
+                "original": [
+                    {"word":"cats","meaning":"group","comment":plain},
+                    {"word":"cat","meaning":"animal"}, {"word":"ca","meaning":""}
+                ],
+                "formatted": [{"word":[1,0],"comment":shared},{"word":[2,1],"comment":shared}]
+            },
+            "sentences": [{"words":[0,-1,-2],"meaning":""}],
+            "dictionary": []
+        });
+        let mut session = Session::default();
+        session.load_json(&project.to_string()).expect("load");
+        for token in [1, 2] {
+            assert!(
+                session
+                    .execute(Command::RemoveFormationRule { segment: 0, token })
+                    .expect("detach")
+            );
+            let saved = session.save_snapshot().expect("save");
+            session
+                .load_json(std::str::from_utf8(&saved.bytes).expect("UTF-8"))
+                .expect("reload");
+            assert_eq!(session.project().vocabulary_comments["cats"], expected);
+            if token == 1 {
+                assert_eq!(
+                    session.token_comment(0, 2).expect("still derived").1,
+                    shared
+                );
+            }
+        }
+        assert!(
+            !session
+                .project()
+                .formatted_word_comments
+                .contains_key("cats")
+        );
+    }
+}
+
+#[test]
 fn popping_two_step_formation_removes_only_last_step_and_updates_matching_occurrences() {
     let mut session = imported("cats catsx catsx\ncat");
     gloss(&mut session, "cat", "animal");

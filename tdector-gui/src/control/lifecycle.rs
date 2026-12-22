@@ -234,7 +234,7 @@ impl DecryptionApp {
         if let Some(d) = &self.update_comment_popup {
             live.push((
                 "word-comment",
-                word_comment_target(&d.word, &d.target),
+                word_comment_target(d.word(), &d.target),
                 None,
                 true,
             ));

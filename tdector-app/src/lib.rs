@@ -1021,8 +1021,21 @@ fn merge_comment(map: &mut HashMap<String, String>, word: String, comment: Strin
     let existing = map.entry(word).or_default();
     if existing.is_empty() {
         *existing = comment;
-    } else if *existing != comment {
+    } else if !contains_comment(existing, &comment) {
         existing.push_str("\n\n");
         existing.push_str(&comment);
     }
+}
+
+// Different chains can transfer the same note, even across a save and reload.
+// Match the whole note at merge boundaries, including any paragraphs within it.
+fn contains_comment(text: &str, note: &str) -> bool {
+    let after_breaks = text
+        .match_indices('\n')
+        .filter_map(|(i, _)| text[i..].strip_prefix("\n\n"));
+    std::iter::once(text).chain(after_breaks).any(|start| {
+        start
+            .strip_prefix(note)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with("\n\n"))
+    })
 }

@@ -655,6 +655,17 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
         &ctx,
         json!({"kind":"segment-comment","segment_id":"D3"}),
     );
+    let word_draft = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"word-comment","segment_id":"D3","token":1}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "set",
+        json!({"handle":word_draft,"control":"comment","value":"word on third"}),
+    );
     execute(
         &mut app,
         &ctx,
@@ -687,6 +698,16 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
     );
     assert_eq!(result["moved_segments"], json!({"D2":"D3","D3":"D2"}));
     assert_eq!(app.control_windows.borrow().generation, generation + 1);
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":word_draft,"action":"save"}),
+    );
+    assert_eq!(
+        app.session.token_comment(2, 1).expect("third").1,
+        "word on third"
+    );
     for handle in [draft, similarity] {
         assert_eq!(
             app.control_execute(&ctx, "inspect", json!({"handle":handle}))

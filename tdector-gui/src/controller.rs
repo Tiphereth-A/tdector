@@ -60,6 +60,9 @@ impl DecryptionApp {
                     if !outcome.moved_segments.is_empty() {
                         self.remap_segment_targets(&outcome.moved_segments, ctx);
                     }
+                    if let Some(dialog) = &mut self.update_comment_popup {
+                        dialog.refresh(&self.session);
+                    }
                     if text_revision != self.session.text_revision() {
                         self.refresh_similarity_views();
                     }
@@ -100,6 +103,9 @@ impl DecryptionApp {
             self.remove_formation_rule_popup
                 .as_mut()
                 .map(|d| &mut d.sentence_idx),
+            self.update_comment_popup
+                .as_mut()
+                .map(|d| &mut d.segment_idx),
             self.update_sentence_comment_popup
                 .as_mut()
                 .map(|d| &mut d.segment_idx),

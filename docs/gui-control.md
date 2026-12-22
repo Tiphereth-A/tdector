@@ -111,6 +111,8 @@ Ordinary dialogs are singletons. Opening the same kind and target returns the ex
 
 Word-comment identity includes the full comment target: base-word and derived-word comments remain separate even when their spelling is identical. Inspection exposes this as `target.comment_target` with `kind` (`base_word` or `formatted_word`) and `word`. Transient word and segment context menus retarget on mouse right-click; changing the target invalidates the previous menu handle. Direct control `open` requests retain the singleton behavior above.
 
+An untouched word-comment editor follows the token that opened it and shows any transferred comment. A change of owner gives the editor a new handle. If the stored comment or owner changes while you have unsaved edits, the editor keeps your draft and disables Save. The `save` action in `inspect` includes a `reason`, and invoking it returns `action_disabled`. Copy the draft before closing and reopening the editor to review the current comment.
+
 `inspect` supplies control types, enum choices, read-only/disabled state, and commit behavior. Use those returned identifiers and choices rather than treating displayed labels or egui widget IDs as an API. Project fields use generation-qualified identifiers, for example `gN:segment:S1:translation`; obtain `N` and the full identifier from the current inspection. The main `page` control is zero-based; the `jump` draft uses one-based page numbers and takes effect when the `jump` action is invoked.
 
 | Surface | Behavior |

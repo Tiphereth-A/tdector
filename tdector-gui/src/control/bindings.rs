@@ -179,7 +179,11 @@ impl DecryptionApp {
             "word-comment" => {
                 if let Some(d) = &self.update_comment_popup {
                     add("comment", "text", json!(d.comment), "draft", Value::Null);
-                    actions.extend([action("save", true), action("cancel", true)]);
+                    let mut save = action("save", !d.conflict);
+                    if d.conflict {
+                        save["reason"] = json!(UpdateCommentDialog::CONFLICT_MESSAGE);
+                    }
+                    actions.extend([save, action("cancel", true)]);
                 }
             }
             "segment-comment" => {
@@ -774,7 +778,9 @@ impl DecryptionApp {
         if advertised["enabled"] != true {
             return Err(failure(
                 "action_disabled",
-                "The action is currently unavailable",
+                advertised["reason"]
+                    .as_str()
+                    .unwrap_or("The action is currently unavailable"),
                 3,
             ));
         }
@@ -803,13 +809,13 @@ impl DecryptionApp {
             "word-comment" => {
                 let d = self
                     .update_comment_popup
-                    .clone()
+                    .as_ref()
                     .ok_or_else(|| invalid("Closed draft"))?;
                 outcome = self.control_apply(
                     ctx,
                     Command::SetWordComment {
-                        target: d.target,
-                        comment: d.comment,
+                        target: d.target.clone(),
+                        comment: d.comment.clone(),
                     },
                 )?;
                 self.update_comment_popup = None;

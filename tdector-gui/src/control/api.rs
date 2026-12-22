@@ -451,12 +451,8 @@ impl DecryptionApp {
                 }
                 "word-comment" => {
                     let (s, t) = self.token_coordinates(args)?;
-                    let (target, comment) = self.session.token_comment(s, t).map_err(app_error)?;
-                    self.update_comment_popup = Some(UpdateCommentDialog {
-                        word,
-                        comment,
-                        target,
-                    });
+                    self.update_comment_popup =
+                        Some(UpdateCommentDialog::new(&self.session, s, t).map_err(app_error)?);
                 }
                 "segment-comment" => {
                     self.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {

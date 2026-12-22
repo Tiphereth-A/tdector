@@ -74,12 +74,57 @@ pub struct RemoveFormationRuleDialog {
 /// Dialog for editing comments on words
 #[derive(Debug, Clone)]
 pub struct UpdateCommentDialog {
-    /// The word being commented on
-    pub word: String,
-    /// The comment text
-    pub comment: String,
-    /// Whether this is a base word or formatted word comment
+    /// Follow the occurrence that opened the editor through formation edits.
+    pub segment_idx: usize,
+    pub word_idx: usize,
     pub target: CommentTarget,
+    pub comment: String,
+    original_comment: String,
+    pub conflict: bool,
+}
+
+impl UpdateCommentDialog {
+    pub(crate) const CONFLICT_MESSAGE: &'static str = "The comment or its owner changed. Copy your edits, then reopen the comment to review the current text.";
+
+    pub(crate) fn new(
+        session: &Session,
+        segment_idx: usize,
+        word_idx: usize,
+    ) -> tdector_app::Result<Self> {
+        let (target, comment) = session.token_comment(segment_idx, word_idx)?;
+        Ok(Self {
+            segment_idx,
+            word_idx,
+            target,
+            original_comment: comment.clone(),
+            comment,
+            conflict: false,
+        })
+    }
+
+    pub(crate) fn word(&self) -> &str {
+        match &self.target {
+            CommentTarget::BaseWord(word) | CommentTarget::FormattedWord(word) => word,
+        }
+    }
+
+    pub(crate) fn refresh(&mut self, session: &Session) {
+        let Ok((target, current)) = session.token_comment(self.segment_idx, self.word_idx) else {
+            self.conflict = true;
+            return;
+        };
+        if self.comment == self.original_comment
+            || (self.target == target && self.comment == current)
+        {
+            self.target = target;
+            self.comment.clone_from(&current);
+            self.original_comment = current;
+            self.conflict = false;
+        } else {
+            // Keep both the user's edits and the owner they were written for.
+            self.conflict = self.target != target || self.original_comment != current;
+        }
+    }
 }
 
 /// Dialog for editing segment-level comments
