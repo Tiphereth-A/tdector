@@ -145,24 +145,6 @@ $opened = & $tdector gui open references --word subteta --pinned --json | Conver
 
 Each launched session keeps running across shell commands. The REPL accepts the same commands without the `tdector gui` prefix; `exit` detaches and `quit` requests GUI shutdown. Inspect a window to discover its controls, values, actions, and scroll areas. Project edits stay in memory until `gui save`; comment and rule drafts first require their advertised commit action. See the [GUI-control reference](docs/gui-control.md) for session and handle lifetimes, geometry, quoting, and platform capabilities.
 
-To regenerate both screenshots above, run [sample/generate_screenshots.py](sample/generate_screenshots.py). It requires Python 3.9 or later, uses only the standard library, and closes each GUI session after capture.
-
-On macOS or Linux:
-
-```bash
-python3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdector
-```
-
-On Windows with the Python launcher:
-
-```powershell
-py -3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdector.exe
-```
-
-Use `python` instead of `py -3` if that is how Python is installed. Omit `--tdector` when the GUI-enabled executable is on `PATH`. The generator locates the sample files relative to its own location and replaces both PNGs after both captures succeed. It leaves the sample projects unchanged; Ginger's new-rule editor remains an uncommitted draft.
-
-A working graphical desktop is required. Font rendering, DPI, and exact pixel positions can differ across platforms. See the [sample instructions](sample/README.md#regenerate-screenshots) for build and regeneration commands and the [GUI-control guide](docs/gui-control.md#readme-reproduction) for display constraints and composition details.
-
 ### Connecting an MCP Host
 
 Build the native stdio server and select one existing project:
