@@ -74,7 +74,7 @@ impl eframe::App for DecryptionApp {
             || do_quit = true,
             || do_load_font = true,
             || do_add_word_formation_rule = true,
-            |ui| self.docks.toolbar(ui),
+            Some(self),
         );
 
         if !self.session.project().segments.is_empty() {
@@ -234,9 +234,13 @@ impl DecryptionApp {
         if do_quit {
             self.trigger_action(AppAction::Quit, ctx);
         }
-        if do_add_word_formation_rule
-            && !self.open_from_mouse(ctx, "new-formation-rule", None, None, None)
-        {
+        if do_add_word_formation_rule {
+            self.open_new_rule(ctx);
+        }
+    }
+
+    pub(crate) fn open_new_rule(&mut self, ctx: &egui::Context) {
+        if !self.open_from_mouse(ctx, "new-formation-rule", None, None, None) {
             self.new_formation_rule_popup = Some(super::state::NewFormationRuleDialog {
                 description: String::new(),
                 rule_type: FormationType::Derivation,

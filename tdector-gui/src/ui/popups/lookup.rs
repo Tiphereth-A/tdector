@@ -54,13 +54,18 @@ impl DecryptionApp {
         ui.separator();
     }
 
-    pub(super) fn handle_ui_action(
+    pub(crate) fn handle_ui_action(
         &self,
         ui: &egui::Ui,
         action: UiAction,
         popup_request: &mut Option<PopupRequest>,
         sentence_idx: usize,
     ) {
+        let cursor = || {
+            ui.ctx()
+                .input(|input| input.pointer.interact_pos())
+                .unwrap_or_default()
+        };
         match action {
             UiAction::ShowDefinition(word) => {
                 *popup_request = Some(PopupRequest::Definition(word.to_string()));
@@ -69,21 +74,23 @@ impl DecryptionApp {
                 *popup_request = Some(PopupRequest::Reference(word.to_string()));
             }
             UiAction::ShowWordMenu(word, word_idx) => {
-                let cursor_pos = ui
-                    .ctx()
-                    .input(|input| input.pointer.interact_pos())
-                    .unwrap_or_default();
                 *popup_request = Some(PopupRequest::WordMenu(
                     word.to_string(),
                     sentence_idx,
                     word_idx,
-                    cursor_pos,
+                    cursor(),
                 ));
+            }
+            UiAction::ShowSentenceMenu(index) => {
+                *popup_request = Some(PopupRequest::SentenceMenu(index, cursor()));
+            }
+            UiAction::ShowSimilar(number) => {
+                *popup_request = Some(PopupRequest::Similar(number - 1));
             }
             UiAction::Filter(text) => {
                 *popup_request = Some(PopupRequest::Filter(text.to_string()));
             }
-            _ => {}
+            UiAction::None => {}
         }
     }
 }

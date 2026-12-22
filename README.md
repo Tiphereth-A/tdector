@@ -34,7 +34,7 @@ A tool for assisted text decryption and translation, with desktop, browser, head
   - Add comments and annotations
 
 ### UI Features
-- **Tabbed tool panes** keep the segment editor visible while you look up words, compare passages, and edit annotations.
+- **Tabbed tool panes** keep the segment editor visible while you look up words, compare passages, and edit annotations. In **View**, select an unchecked tool to open it. A checkmark stays until you close the tool’s last tab, including pinned results. If the tool needs a target, click a word or segment ID in the editor.
 - **Custom Font Support**: Load custom fonts for special scripts and writing systems.
 - **Pagination**: Navigate through large projects with customizable page size.
 - **Real-Time Updates**: All changes update caches incrementally for responsive performance.
