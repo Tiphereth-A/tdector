@@ -9,10 +9,7 @@ mod mouse_menu_tests;
 
 fn app() -> (DecryptionApp, Context, String) {
     let ctx = Context::default();
-    let mut app = DecryptionApp {
-        docks: None,
-        ..DecryptionApp::default()
-    };
+    let mut app = DecryptionApp::default();
     assert!(app.import_text(
         "cat cats\ndog cat",
         "Fixture",
@@ -448,7 +445,6 @@ fn definitions_and_references_have_independent_results_and_pins() {
         .expect("import dictionary");
     app.reset_project_view(&ctx);
     let references = open(&mut app, &ctx, json!({"kind":"references","word":"cat"}));
-    let (definitions, usages) = app.session.lookup_maps();
     for pinned in [false, true] {
         let handle = open(
             &mut app,
@@ -456,8 +452,7 @@ fn definitions_and_references_have_independent_results_and_pins() {
             json!({"kind":"definition","word":"cat","pinned":pinned}),
         );
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            app.render_popups(ui.ctx(), &definitions, &usages, &mut None);
-            app.render_pinned_popups(ui.ctx(), &definitions, &usages, &mut None);
+            eframe::App::ui(&mut app, ui, &mut eframe::Frame::_new_kittest());
         });
         output.textures_delta.clear();
         let popup = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));

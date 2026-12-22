@@ -7,9 +7,7 @@ impl DecryptionApp {
         if let Some(msg) = &self.error_message {
             let mut open = true;
             let mut should_close = false;
-            self.popup_window("error", None, "Error")
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .collapsible(false)
+            self.centered_dialog("error", "Error")
                 .resizable(false)
                 .open(&mut open)
                 .show(ctx, |ui| {
@@ -33,9 +31,7 @@ impl DecryptionApp {
 
         if let Some((msg, action)) = confirmation_data {
             let mut open = true;
-            self.popup_window("confirmation", None, "Confirmation")
-                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .collapsible(false)
+            self.centered_dialog("confirmation", "Confirmation")
                 .resizable(false)
                 .open(&mut open)
                 .show(ctx, |ui| {

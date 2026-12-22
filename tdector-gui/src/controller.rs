@@ -922,7 +922,6 @@ mod tests {
 }
 
 impl DecryptionApp {
-    /// Mouse interactions share the control lifecycle; transient menus can retarget on a new click.
     pub(crate) fn open_from_mouse(
         &mut self,
         ctx: &egui::Context,
@@ -931,13 +930,12 @@ impl DecryptionApp {
         segment: Option<usize>,
         token: Option<usize>,
     ) -> bool {
-        if let Some(docks) = &mut self.docks {
-            // Returning to an existing editor must not recreate its draft.
-            let project = self.session.project();
-            let (tool, reuse, edited) = match kind {
-                "word-comment" => {
-                    use crate::enums::CommentTarget;
-                    let (same, changed) = self.update_comment_popup.as_ref().map_or((false, false), |d| {
+        // Returning to an existing editor must not recreate its draft.
+        let project = self.session.project();
+        let (tool, reuse, edited) = match kind {
+            "word-comment" => {
+                use crate::enums::CommentTarget;
+                let (same, changed) = self.update_comment_popup.as_ref().map_or((false, false), |d| {
                         let requested = segment.zip(token)
                             .and_then(|(s, t)| self.session.token_comment(s, t).ok());
                         let (same, saved) = match &d.target {
@@ -952,76 +950,81 @@ impl DecryptionApp {
                         };
                         (same, d.comment != saved.map_or("", String::as_str))
                     });
-                    (Tool::WordComment, same, changed)
-                }
-                "segment-comment" => {
-                    let draft = self.update_sentence_comment_popup.as_ref();
-                    (
-                        Tool::SegmentComment,
-                        draft.is_some_and(|d| Some(d.segment_idx) == segment),
-                        draft.is_some_and(|d| {
-                            project
-                                .segments
-                                .get(d.segment_idx)
-                                .is_some_and(|s| s.comment != d.comment)
-                        }),
-                    )
-                }
-                "word-formation" => {
-                    // Identical spellings can have different formation chains.
-                    // Seed a clean form from the clicked token every time.
-                    let draft = self.word_formation_popup.as_ref();
-                    (
-                        Tool::WordFormation,
-                        draft.is_some_and(|d| d.edited && Some(d.selected_word.as_str()) == word),
-                        draft.is_some_and(|d| d.edited),
-                    )
-                }
-                "new-formation-rule" => (
-                    Tool::NewRule,
-                    self.new_formation_rule_popup.is_some(),
-                    false,
-                ),
-                _ => return false,
-            };
-            ctx.request_repaint();
-            return docks.open_editor(tool, reuse, edited);
-        }
-        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        {
-            // Right-click menus replace their prior target. Draft dialogs retain singleton behavior.
-            match kind {
-                "word-menu"
-                    if self
-                        .word_menu_popup
-                        .as_ref()
-                        .is_some_and(|(_, s, t, _)| Some(*s) != segment || Some(*t) != token) =>
-                {
-                    self.word_menu_popup = None
-                }
-                "segment-menu"
-                    if self
-                        .sentence_menu_popup
-                        .as_ref()
-                        .is_some_and(|(s, _)| Some(*s) != segment) =>
-                {
-                    self.sentence_menu_popup = None
-                }
-                _ => {}
+                (Tool::WordComment, same, changed)
             }
-            // Reconcile the closed menu before opening its replacement so its handle becomes stale.
-            self.sync_control_windows();
-            let args = serde_json::json!({"kind":kind,"word":word,"segment":segment,"token":token});
-            if let Err(error) = self.control_open(ctx, &args) {
-                self.error_message = Some(error.message);
+            "segment-comment" => {
+                let draft = self.update_sentence_comment_popup.as_ref();
+                (
+                    Tool::SegmentComment,
+                    draft.is_some_and(|d| Some(d.segment_idx) == segment),
+                    draft.is_some_and(|d| {
+                        project
+                            .segments
+                            .get(d.segment_idx)
+                            .is_some_and(|s| s.comment != d.comment)
+                    }),
+                )
             }
-            true
+            "word-formation" => {
+                // Identical spellings can have different formation chains.
+                // Seed a clean form from the clicked token every time.
+                let draft = self.word_formation_popup.as_ref();
+                (
+                    Tool::WordFormation,
+                    draft.is_some_and(|d| d.edited && Some(d.selected_word.as_str()) == word),
+                    draft.is_some_and(|d| d.edited),
+                )
+            }
+            "new-formation-rule" => (
+                Tool::NewRule,
+                self.new_formation_rule_popup.is_some(),
+                false,
+            ),
+            _ => return false,
+        };
+        ctx.request_repaint();
+        self.docks.open_editor(tool, reuse, edited)
+    }
+
+    pub(crate) fn open_word_formation(
+        &mut self,
+        ctx: &egui::Context,
+        word: &str,
+        segment: usize,
+        token: usize,
+    ) {
+        let Some(current) = self
+            .session
+            .project()
+            .segments
+            .get(segment)
+            .and_then(|row| row.tokens.get(token))
+            .filter(|current| current.original == word)
+        else {
+            return;
+        };
+        let base_word = current.base_word.clone().unwrap_or_default();
+        let selected_rule = current.formation_rule_indices.last().copied();
+        if self.open_from_mouse(
+            ctx,
+            "word-formation",
+            Some(word),
+            Some(segment),
+            Some(token),
+        ) {
+            return;
         }
-        #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
-        {
-            let _ = (ctx, kind, word, segment, token);
-            false
-        }
+        let mut draft = crate::ui::states::state::WordFormationDialog {
+            selected_word: word.to_owned(),
+            base_word,
+            preview: String::new(),
+            selected_rule,
+            related_words: Vec::new(),
+            rule_search_text: String::new(),
+            edited: false,
+        };
+        crate::ui::drafts::refresh_word_formation(&self.session, &mut draft);
+        self.word_formation_popup = Some(draft);
     }
 
     pub(crate) fn handle_popup_request(
@@ -1030,77 +1033,6 @@ impl DecryptionApp {
         ctx: &egui::Context,
     ) {
         use crate::enums::PopupRequest;
-        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        if self.docks.is_none() {
-            match &req {
-                PopupRequest::Filter(_) => {}
-                PopupRequest::Definition(word) => {
-                    self.open_from_mouse(ctx, "definition", Some(word), None, None);
-                    return;
-                }
-                PopupRequest::Reference(word) => {
-                    self.open_from_mouse(ctx, "references", Some(word), None, None);
-                    return;
-                }
-                PopupRequest::Similar(segment) => {
-                    self.open_from_mouse(ctx, "similar-segments", None, Some(*segment), None);
-                    return;
-                }
-                PopupRequest::SimilarTokens(word) => {
-                    self.open_from_mouse(ctx, "similar-tokens", Some(word), None, None);
-                    return;
-                }
-                PopupRequest::WordMenu(word, segment, token, pos) => {
-                    self.open_from_mouse(
-                        ctx,
-                        "word-menu",
-                        Some(word),
-                        Some(*segment),
-                        Some(*token),
-                    );
-                    if let Some((_, s, t, cursor)) = &mut self.word_menu_popup
-                        && s == segment
-                        && t == token
-                    {
-                        *cursor = *pos;
-                        if let Some(window) = self
-                            .control_windows
-                            .borrow_mut()
-                            .find_mut("word-menu", None)
-                        {
-                            window.requested_position = Some([pos.x, pos.y]);
-                        }
-                    }
-                    return;
-                }
-                PopupRequest::SentenceMenu(segment, pos) => {
-                    self.open_from_mouse(ctx, "segment-menu", None, Some(*segment), None);
-                    if let Some((s, cursor)) = &mut self.sentence_menu_popup
-                        && s == segment
-                    {
-                        *cursor = *pos;
-                        if let Some(window) = self
-                            .control_windows
-                            .borrow_mut()
-                            .find_mut("segment-menu", None)
-                        {
-                            window.requested_position = Some([pos.x, pos.y]);
-                        }
-                    }
-                    return;
-                }
-                PopupRequest::FormattingChain(segment, token) => {
-                    self.open_from_mouse(
-                        ctx,
-                        "formation-chain",
-                        None,
-                        Some(*segment),
-                        Some(*token),
-                    );
-                    return;
-                }
-            }
-        }
         let tool = match &req {
             PopupRequest::Definition(_) => Some(Tool::Definition),
             PopupRequest::Reference(_) => Some(Tool::References),
@@ -1109,8 +1041,8 @@ impl DecryptionApp {
             PopupRequest::FormattingChain(..) => Some(Tool::FormationChain),
             _ => None,
         };
-        if let (Some(docks), Some(tool)) = (&mut self.docks, tool) {
-            docks.activate(tool);
+        if let Some(tool) = tool {
+            self.docks.activate(tool);
             ctx.request_repaint();
         }
         match req {

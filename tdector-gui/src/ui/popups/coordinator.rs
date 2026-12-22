@@ -41,9 +41,7 @@ impl Tool {
 
 impl DecryptionApp {
     pub(crate) fn clear_popups(&mut self) {
-        if let Some(docks) = &mut self.docks {
-            *docks = Default::default();
-        }
+        self.docks = Default::default();
         self.definition_popup = None;
         self.reference_popup = None;
         self.similar_popup = None;
@@ -125,7 +123,7 @@ impl DecryptionApp {
         })
     }
 
-    pub(super) fn close_tool(&mut self, tool: Tool) {
+    pub(crate) fn close_tool(&mut self, tool: Tool) {
         match tool {
             Tool::Definition => self.definition_popup = None,
             Tool::References => self.reference_popup = None,
@@ -140,7 +138,7 @@ impl DecryptionApp {
         }
     }
 
-    pub(super) fn pin_tool(&mut self, tool: Tool) -> Option<Tool> {
+    pub(crate) fn pin_tool(&mut self, tool: Tool) -> Option<Tool> {
         let id = self.next_popup_id;
         let pinned = match tool {
             Tool::Definition => PinnedPopup::Definition(self.definition_popup.take()?, id),

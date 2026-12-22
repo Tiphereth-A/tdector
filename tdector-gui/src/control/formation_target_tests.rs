@@ -61,7 +61,7 @@ fn mouse_formation_open_uses_the_clicked_tokens_chain_not_the_first_matching_wor
     let revision = app.session.revision();
 
     // This is the same mouse lifecycle entrypoint used by the word-menu button.
-    assert!(app.open_from_mouse(&ctx, "word-formation", Some("cat"), Some(0), Some(1)));
+    app.open_word_formation(&ctx, "cat", 0, 1);
     assert!(app.error_message.is_none());
     let windows = execute(&mut app, &ctx, "windows", json!({}));
     let handle = windows["windows"]
@@ -74,6 +74,33 @@ fn mouse_formation_open_uses_the_clicked_tokens_chain_not_the_first_matching_wor
         .unwrap();
     assert_formation_draft(&mut app, &ctx, handle, "cat", Some(0), "cat");
     assert_eq!(app.session.revision(), revision);
+    assert!(!app.session.is_dirty());
+}
+
+#[test]
+fn selecting_another_token_keeps_a_draft_edited_from_the_cli() {
+    let (mut app, ctx) = duplicate_surface_app();
+    let handle = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"word-formation","word":"cat","segment_id":"S1","token":1}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "set",
+        json!({"handle":handle,"control":"base-word","value":"dog"}),
+    );
+    app.open_word_formation(&ctx, "dog", 0, 2);
+    assert_eq!(
+        execute(
+            &mut app,
+            &ctx,
+            "get",
+            json!({"handle":handle,"control":"base-word"})
+        )["value"],
+        "dog"
+    );
     assert!(!app.session.is_dirty());
 }
 

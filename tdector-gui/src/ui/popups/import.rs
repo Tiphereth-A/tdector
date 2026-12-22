@@ -14,9 +14,7 @@ impl DecryptionApp {
         let mut pick = None;
         let mut cancel = false;
         let mut apply = false;
-        self.popup_window("import-options", None, "New Project")
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .collapsible(false)
+        self.centered_dialog("import-options", "New Project")
             .resizable(true)
             .default_width(980.0)
             .default_height(540.0)

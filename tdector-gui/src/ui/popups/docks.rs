@@ -13,6 +13,7 @@ mod tests;
 const STRIP: f32 = 30.0;
 const TAB_HEIGHT: f32 = STRIP - 6.0;
 const CLOSE_SIZE: f32 = 20.0;
+const PANE_ICON_SIZE: egui::Vec2 = egui::vec2(14.0, 14.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {
@@ -94,18 +95,30 @@ impl Side {
         })
     }
 
-    fn icon(self) -> egui::Atom<'static> {
-        egui::Atom::paint(egui::vec2(15.0, 12.0), move |ui, args| {
-            let color = args.fallback_text_color;
+    fn icon(self, expanded: bool) -> egui::Atom<'static> {
+        egui::Atom::paint(PANE_ICON_SIZE, move |ui, args| {
+            let stroke = egui::Stroke::new(1.35, args.fallback_text_color);
             ui.painter()
-                .rect_stroke(args.rect, 1.0, (1.0, color), egui::StrokeKind::Inside);
-            let mut fill = args.rect.shrink(2.0);
-            match self {
-                Self::Left => fill.max.x = fill.min.x + 3.0,
-                Self::Bottom => fill.min.y = fill.max.y - 3.0,
-                Self::Right => fill.min.x = fill.max.x - 3.0,
+                .rect_stroke(args.rect, 2.5, stroke, egui::StrokeKind::Inside);
+            let mut pane = args.rect.shrink(1.0);
+            let divider = match self {
+                Self::Left => {
+                    pane.max.x = pane.min.x + 4.0;
+                    [pane.right_top(), pane.right_bottom()]
+                }
+                Self::Bottom => {
+                    pane.min.y = pane.max.y - 4.0;
+                    [pane.left_top(), pane.right_top()]
+                }
+                Self::Right => {
+                    pane.min.x = pane.max.x - 4.0;
+                    [pane.left_top(), pane.left_bottom()]
+                }
+            };
+            ui.painter().line_segment(divider, stroke);
+            if expanded {
+                ui.painter().rect_filled(pane, 1.0, stroke.color);
             }
-            ui.painter().rect_filled(fill, 0.0, color);
         })
     }
 }
@@ -178,6 +191,13 @@ impl Pane {
         self.reveal_tab = true;
     }
 
+    fn pin(&mut self, tool: Tool, pinned: Tool) {
+        if let Some(tab) = self.tabs.iter_mut().find(|tab| **tab == tool) {
+            *tab = pinned;
+        }
+        self.select(pinned);
+    }
+
     fn remove(&mut self, tool: Tool) {
         let Some(index) = self.tabs.iter().position(|&t| t == tool) else {
             return;
@@ -210,8 +230,27 @@ impl Docks {
     }
 
     pub(crate) fn activate(&mut self, tool: Tool) {
-        let side = self.location(tool).unwrap_or_else(|| tool.default_side());
-        self.select(side, tool);
+        self.activate_tab(tool, None);
+    }
+
+    pub(crate) fn activate_tab(&mut self, tool: Tool, pin: Option<u64>) {
+        let tab = pin.map_or(tool, Tool::Pinned);
+        let side = self.location(tab).unwrap_or_else(|| tool.default_side());
+        self.select(side, tab);
+    }
+
+    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+    pub(crate) fn remove(&mut self, tool: Tool) {
+        if let Some(side) = self.location(tool) {
+            self.panes[side as usize].remove(tool);
+        }
+    }
+
+    #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+    pub(crate) fn pin(&mut self, tool: Tool, pinned: Tool) {
+        if let Some(side) = self.location(tool) {
+            self.panes[side as usize].pin(tool, pinned);
+        }
     }
 
     /// Keep an edited form open when a menu targets a different word or row.
@@ -242,7 +281,8 @@ impl Docks {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             for side in Side::ALL.into_iter().rev() {
                 let pane = &mut self.panes[side as usize];
-                let button = ui.add(egui::Button::selectable(pane.visible, side.icon()));
+                let button =
+                    ui.add(egui::Button::new(side.icon(pane.visible)).frame_when_inactive(false));
                 button.widget_info(|| {
                     egui::WidgetInfo::selected(
                         egui::Role::Button,
@@ -316,7 +356,20 @@ impl Docks {
                     Side::Right => (192.0, side_budget),
                 };
                 let max = max.max(1.0);
-                panel.size_range(min.min(max)..=max)
+                let range = min.min(max)..=max;
+                #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+                if let Some(size) = pane.active.and_then(|tool| app.take_pane_size(tool)) {
+                    let requested = if side == Side::Bottom {
+                        size[1]
+                    } else {
+                        size[0]
+                    };
+                    panel.exact_size(requested.clamp(*range.start(), max))
+                } else {
+                    panel.size_range(range)
+                }
+                #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
+                panel.size_range(range)
             } else {
                 panel.exact_size(STRIP + 1.0)
             };
@@ -586,13 +639,12 @@ impl Pane {
         }
         ui.add_space(4.0);
         if pin && let Some(pinned) = app.pin_tool(tool) {
-            if let Some(tab) = self.tabs.iter_mut().find(|tab| **tab == tool) {
-                *tab = pinned;
-            }
-            self.select(pinned);
+            self.pin(tool, pinned);
             ui.ctx().request_repaint();
             return;
         }
+        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+        let _scope = app.tool_control_scope(tool, strip.union(body), ui.max_rect());
         let revision = app.session.text_revision();
         let (definitions, usages) = match tool {
             Tool::Definition | Tool::References | Tool::Pinned(_) => app.session.lookup_maps(),
