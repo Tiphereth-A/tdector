@@ -61,24 +61,24 @@ Use `tdector gui COMMAND --help` for argument details.
 | `start [--project FILE] [--font FILE] [--width W --height H]` | Launch a host and return its session and main-window handle. |
 | `repl` | Attach an interactive prompt. |
 | `status` | Inspect the project name, sentence and dictionary item counts, combined segment count, dirty state, generation, and capabilities. |
-| `windows` | Discover open windows, dialogs, and context menus. |
-| `open KIND [ID] [--word WORD] [--token N] [--pinned]` | Open a view or return its existing matching handle. |
+| `windows` | List the main window, tool tabs, dialogs, and context menus. |
+| `open KIND [ID] [--word WORD] [--token N] [--pinned]` | Open a view or select its existing tab and return its handle. |
 | `inspect HANDLE` | Read target, geometry, controls, current values, and actions. |
-| `move HANDLE --x X --y Y` | Move the main window or an internal view. |
-| `resize HANDLE --width W --height H` | Resize a resizable window; inspect the resulting constraints. |
-| `focus HANDLE [--control CONTROL]` | Raise a window and optionally focus a control. |
+| `move HANDLE --x X --y Y` | Position the main window on a supported desktop. |
+| `resize HANDLE --width W --height H` | Resize the main window, a tool pane, or a resizable dialog. |
+| `focus HANDLE [--control CONTROL]` | Show the target tab or dialog and optionally focus a control. |
 | `scroll HANDLE --area AREA --x X --y Y` | Request a named scroll area's offset. |
 | `get HANDLE CONTROL` | Read the current immediate value or draft. |
 | `set HANDLE CONTROL --value VALUE` | Set a typed control; text also accepts `--value-file FILE|-` or `--clear`. |
 | `invoke HANDLE ACTION` | Run an advertised action. |
-| `close HANDLE` | Close a popup or request shutdown of the main window. |
+| `close HANDLE` | Close a tab, menu, or dialog, or request shutdown of the main window. |
 | `load FILE` | Replace the live project from an explicit path. |
 | `new [--sentences FILE] [--dictionary FILE] --tokenizer TOKENIZER [--replace-text] [--review]` | Create a project from one or both files. Add `--replace-text` to retain vocabulary, word comments and formation rules. Add `--review` to open the prefilled New Project dialog. |
 | `font FILE` | Load a sentence font and repaint. |
 | `save [--output FILE] [--overwrite]` | Explicitly save the live project. |
 | `export typst --output FILE [--overwrite]` | Export the current project. |
 | `wait` | Wait for earlier changes to reach a rendered frame. |
-| `screenshot --output FILE [--overwrite]` | Save the rendered GUI framebuffer as PNG for visual checks. |
+| `screenshot --output FILE [--overwrite]` | Save the rendered GUI framebuffer as PNG. |
 | `quit [--discard]` | Request shutdown; `--discard` explicitly abandons unsaved edits. |
 
 The `new` command replaces the previous GUI `import` command. Use `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer PATH` for a UTF-8 Rhai script. Paths resolve in the client. The saved JSON contains the tokenizer source, including for built-in tokenizers.
@@ -93,7 +93,7 @@ Without `--review`, the command applies the inputs immediately and reports the r
 
 The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. New Project, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
 
-For a popup that targets a row, pass the displayed ID without brackets after the popup kind. For example, `open segment-comment S1` opens the first sentence and `open word-menu D1 --token 0` opens the menu for the first dictionary keyword. Each dictionary meaning has its own ID. Token indices stay zero-based. Both the GUI command and its REPL reject the old `--segment` flag.
+For a view that targets a row, pass the displayed ID without brackets after its kind. For example, `open segment-comment S1` opens the first sentence and `open word-menu D1 --token 0` opens the menu for the first dictionary keyword. Each dictionary meaning has its own ID. Token indices stay zero-based. Both the GUI command and its REPL reject the old `--segment` flag.
 
 For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
 
@@ -104,6 +104,8 @@ Use the `segment_id` string from list and lookup results as the positional ID. F
 Handles are opaque application identifiers. Moving, resizing, focusing, or pinning preserves a handle. Closing invalidates it permanently. Reopening gets a new handle. The main handle survives project replacement; project-specific views and control identifiers do not. Controls that address project data include the project generation, so stale identifiers fail instead of silently editing replacement data. Discover current controls using `inspect` after loading or importing.
 
 When a formation edit brings previously separated meanings of a keyword together, dictionary positions change immediately. The `invoke` result includes `moved_segments` mapping each affected old ID to its new ID, just like the headless formation command. Open comment drafts and similarity views follow the same meanings. The GUI advances the control generation and invalidates handles for moved targets. Use `windows` and `inspect` to get current handles, row IDs and controls before editing again.
+
+Tabs opened from **View** while waiting for a word or segment appear in `windows` with an empty target (`{}`). You can focus, resize or close them. Selecting a target in the editor or using `open` with a target replaces the waiting handle. This also applies to `open --pinned`. The result takes the waiting tab's place in its current pane. Use `windows` again to discover the populated tab and its controls.
 
 Ordinary dialogs are singletons. Opening the same kind and target returns the existing handle without resetting the draft. A different target in an occupied singleton returns `already_open` and the existing handle. Close that view or pin it where supported before opening another target. Pinned definition, reference, and segment-similarity views can coexist. Mouse-opened views participate in the same discovery and lifecycle.
 
@@ -116,12 +118,14 @@ Word-comment identity includes the full comment target: base-word and derived-wo
 | Main filter, all 12 sort modes, page size/current page, jump navigation, theme | Presentation changes apply immediately and do not dirty the project. |
 | Segment translation and editable base-token gloss | Project changes apply immediately and stay unsaved. Derived glosses are read-only. |
 | Definition, reference, and similarity results | Displayed results and annotations are read-only; supported views expose pinning and scrolling. |
-| Word/segment comment | Edits change a draft; Save commits and Cancel/close discards it. |
+| Word/segment comment | Edits change a draft. Save commits it unless there is a conflict. Cancel or close discards the draft. |
 | Apply formation rule | Base word, search, and selected rule update the preview; Apply commits. |
 | New formation rule | Description, type, script, and test word update a draft and preview; Create commits. |
 | Formation chain/removal | Chain inspection is read-only; removal requires the advertised confirmation action. |
 | New Project | Set `replace-text` to `true` or `false` to control whether to keep vocabulary, word comments and formation rules. Set `tokenizer` to `word-based` (default), `character-based`, or `custom-script`. Only the custom script is editable. The `preview` updates as `script` or `test-text` changes. Invoke `apply` to import both inputs or `cancel` to discard them. |
 | Context menus, Error, Confirmation | Invoke the same available operations as the visible UI. |
+
+If a formation edit brings a word comment draft into conflict with a saved comment, `inspect` exposes the draft as `comment` and the saved text as read-only `saved-comment`. Ordinary `save` is disabled. Invoke `keep-both` to append a nonempty draft after a blank line, `replace` to overwrite the saved text with the draft, or `cancel` to keep the saved text unchanged.
 
 The `import-options` handle stays open across tokenizer changes. Its inspection results include nonblank sentence and dictionary line counts, `preview_separators`, `preview_leading_separator` and any preview error. The `test` action returns words in `preview` with separate `separators` and `leading_separator` fields. Keys in `separators` are zero-based word indices. Row text uses each separator verbatim, including spaces. A missing separator between words defaults to one space. The `word-based` and `character-based` actions still import immediately. The `custom-script` action selects that mode and returns the same handle.
 
@@ -131,16 +135,22 @@ Direct file paths remove the need to automate OS file pickers. Controlled projec
 
 ## Geometry and rendering
 
+All sessions use the same docked workspace. Definitions and similar tokens open on the left, references and similar segments at the bottom, and comments and formation tools on the right. **Remove Formation Rule** opens a separate confirmation dialog. Pinned results keep their own tabs. Use `focus` to reveal a tab in a collapsed pane. Inactive and hidden tabs retain their handles and report `null` geometry after rendering.
+
+For a tool handle, `resize` adjusts the shared divider. Supply both dimensions in egui points. Side panes use the requested outer width and the bottom pane uses the requested outer height. Drag the tab to another edge or use its context menu to change sides. Only the main window accepts `move`. Other handles return `unsupported_operation`.
+
+Populated tool tabs expose the `content` scroll area. Focusing an editor field brings it into view once. Use `scroll HANDLE --area content --x 0 --y 0` to return to the top without changing focus.
+
 | Item | Units and origin |
 | --- | --- |
 | Main position | Outer-window top-left in desktop logical coordinates. |
 | Main size | Client-area width and height. |
 | Internal position | Top-left in egui points relative to the main viewport. |
-| Internal size | Content width and height; inspect also returns observed outer bounds. |
+| Internal size | Content width and height. For a tool, the outer bounds include the tab strip. |
 
 Requested and observed geometry can differ because of display limits and content minimum sizes. Open/move/resize changes may need a rendered frame; call `wait`, then `inspect` to compare the actual result. Value changes can be acknowledged before their frame is drawn. Focus and scrolling are one-time requests, allowing normal mouse interaction afterward. Opening or focusing restores a minimized main window.
 
-Capabilities are reported by `status`. Native outer-window movement is unsupported on Wayland and returns `unsupported_operation`; internal views remain movable. Windows, macOS, and Linux/X11 use the native backend's supported positioning. Window decorations, font rasterization, DPI, and minimum sizes vary by platform; do not compare exact screenshot pixels across those environments.
+Capabilities are reported by `status`. On Wayland the main window also returns `unsupported_operation` for `move`. Windows, macOS, and Linux/X11 use the native backend's supported positioning. Window decorations, font rasterization, DPI, and minimum sizes vary by platform; do not compare exact screenshot pixels across those environments.
 
 ## Interactive prompt and quoting
 

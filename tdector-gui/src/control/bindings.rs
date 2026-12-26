@@ -70,7 +70,10 @@ impl DecryptionApp {
             };
             controls.push(field(id, name, kind, value, commit, choices));
         };
+        // Waiting tabs have geometry and a close action, but no query, form or scroll area.
+        let waiting = window.waiting_for_target();
         match window.kind.as_str() {
+            _ if waiting => {}
             "main" => {
                 add(
                     "filter",
@@ -179,7 +182,20 @@ impl DecryptionApp {
             "word-comment" => {
                 if let Some(d) = &self.update_comment_popup {
                     add("comment", "text", json!(d.comment), "draft", Value::Null);
-                    actions.extend([action("save", true), action("cancel", true)]);
+                    let saved = d.conflicting_comment();
+                    actions.push(action("save", saved.is_none()));
+                    if let Some(saved) = saved {
+                        add(
+                            "saved-comment",
+                            "text",
+                            json!(saved),
+                            "read-only",
+                            Value::Null,
+                        );
+                        actions.push(action("keep-both", !d.comment.is_empty()));
+                        actions.push(action("replace", true));
+                    }
+                    actions.push(action("cancel", true));
                 }
             }
             "segment-comment" => {
@@ -460,6 +476,7 @@ impl DecryptionApp {
         actions.push(action("close", true));
         let mut scroll_areas = Vec::new();
         match window.kind.as_str() {
+            _ if waiting => {}
             "import-options" => {
                 for area in ["sentences", "dictionary", "script", "preview"] {
                     scroll_areas.push(json!({"id":area}));
@@ -471,8 +488,7 @@ impl DecryptionApp {
                     scroll_areas.push(json!({"id":format!("g{generation}:segment:{s}")}));
                 }
             }
-            "definition" | "references" | "similar-segments" | "similar-tokens"
-            | "formation-chain" => {
+            _ if window.tool().is_some() => {
                 scroll_areas.push(json!({"id":"content"}));
                 if matches!(
                     window.kind.as_str(),
@@ -665,13 +681,18 @@ impl DecryptionApp {
                     .as_mut()
                     .ok_or_else(|| invalid("Closed draft"))?;
                 match name {
-                    "base-word" => d.base_word = text()?,
+                    "base-word" => {
+                        let base = text()?;
+                        d.edited |= d.base_word != base;
+                        d.base_word = base;
+                    }
                     "rule-search" => d.rule_search_text = text()?,
                     "rule" => {
                         let i = integer()?;
                         if i >= rule_count {
                             return Err(invalid("Formation rule index does not exist"));
                         }
+                        d.edited |= d.selected_rule != Some(i);
                         d.selected_rule = Some(i);
                     }
                     _ => return Err(invalid("Unknown draft control")),
@@ -801,17 +822,19 @@ impl DecryptionApp {
                 };
             }
             "word-comment" => {
-                let d = self
+                let mode = match requested {
+                    "save" => WordCommentSave::Save,
+                    "keep-both" => WordCommentSave::KeepBoth,
+                    "replace" => WordCommentSave::Replace,
+                    _ => return Err(invalid("Unknown word comment action")),
+                };
+                let command = self
                     .update_comment_popup
-                    .clone()
-                    .ok_or_else(|| invalid("Closed draft"))?;
-                outcome = self.control_apply(
-                    ctx,
-                    Command::SetWordComment {
-                        target: d.target,
-                        comment: d.comment,
-                    },
-                )?;
+                    .as_ref()
+                    .ok_or_else(|| invalid("Closed draft"))?
+                    .save_command(&self.session, mode)
+                    .map_err(app_error)?;
+                outcome = self.control_apply(ctx, command)?;
                 self.update_comment_popup = None;
             }
             "segment-comment" => {
@@ -920,36 +943,9 @@ impl DecryptionApp {
                 self.apply_import(ctx).map_err(app_error)?;
             }
             "definition" | "references" | "similar-segments" => {
-                let id = self.next_popup_id;
-                self.next_popup_id += 1;
-                match kind {
-                    "definition" => {
-                        let popup = self
-                            .definition_popup
-                            .take()
-                            .ok_or_else(|| invalid("Closed definition window"))?;
-                        self.pinned_popups.push(PinnedPopup::Definition(popup, id));
-                    }
-                    "references" => {
-                        let popup = self
-                            .reference_popup
-                            .take()
-                            .ok_or_else(|| invalid("Closed references window"))?;
-                        self.pinned_popups.push(PinnedPopup::Reference(popup, id));
-                    }
-                    _ => {
-                        let (s, scores) = self
-                            .similar_popup
-                            .take()
-                            .ok_or_else(|| invalid("Closed similarity window"))?;
-                        self.pinned_popups.push(PinnedPopup::Similar(
-                            s,
-                            scores,
-                            id,
-                            format!("📌 Similar to {}", self.session.project().segment_label(s)),
-                        ));
-                    }
-                }
+                let tool = Tool::from_kind(kind).ok_or_else(|| invalid("Unknown tool"))?;
+                let pinned = self.pin_tool(tool).ok_or_else(|| invalid("Closed tool"))?;
+                self.docks.pin(tool, pinned);
                 self.sync_control_windows();
                 return Ok(json!({"handle":handle,"pinned":true}));
             }
@@ -961,6 +957,9 @@ impl DecryptionApp {
                 return Ok(opened);
             }
             _ => return Err(invalid("Unsupported action")),
+        }
+        if let Some(tool) = Tool::from_kind(kind) {
+            self.docks.remove(tool);
         }
         self.sync_control_windows();
         let mut result =

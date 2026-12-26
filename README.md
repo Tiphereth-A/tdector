@@ -29,16 +29,12 @@ A tool for assisted text decryption and translation, with desktop, browser, head
   - Build vocabulary connections between related forms
 - **Context Menus**: Right-click on words or segments to access quick actions:
   - Add/edit definitions and references
-  - View similar segments (desktop only)
+  - View similar segments
   - Apply word formation rules
   - Add comments and annotations
 
 ### UI Features
-- **Multiple Popup Types**:
-  - **Show Definition** lists only matching dictionary headwords. **Show References** lists every matching sentence and dictionary item, including matches inside definitions.
-  - Similarity popups showing related segments
-  - Pinned popups for persistent reference
-  - Comment annotations for both words and segments
+- **Tabbed tool panes** keep the segment editor visible while you look up words, compare passages, and edit annotations. In **View**, select an unchecked tool to open it. A checkmark stays until you close the tool’s last tab, including pinned results. If the tool needs a target, click a word or segment ID in the editor.
 - **Custom Font Support**: Load custom fonts for special scripts and writing systems.
 - **Pagination**: Navigate through large projects with customizable page size.
 - **Real-Time Updates**: All changes update caches incrementally for responsive performance.
@@ -142,30 +138,12 @@ $main = $started.data.main_handle
 & $tdector gui set $main filter --value 'k.'
 & $tdector gui set $main sort --value length-asc
 $opened = & $tdector gui open references --word subteta --pinned --json | ConvertFrom-Json
-& $tdector gui move $opened.data.handle --x 850 --y 120
+& $tdector gui resize $opened.data.handle --width 1024 --height 280
 & $tdector gui inspect $opened.data.handle --json
 & $tdector gui repl
 ```
 
 Each launched session keeps running across shell commands. The REPL accepts the same commands without the `tdector gui` prefix; `exit` detaches and `quit` requests GUI shutdown. Inspect a window to discover its controls, values, actions, and scroll areas. Project edits stay in memory until `gui save`; comment and rule drafts first require their advertised commit action. See the [GUI-control reference](docs/gui-control.md) for session and handle lifetimes, geometry, quoting, and platform capabilities.
-
-To regenerate both screenshots above, run [sample/generate_screenshots.py](sample/generate_screenshots.py). It requires Python 3.9 or later, uses only the standard library, and closes each GUI session after capture.
-
-On macOS or Linux:
-
-```bash
-python3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdector
-```
-
-On Windows with the Python launcher:
-
-```powershell
-py -3 sample/generate_screenshots.py --tdector ./target/gui-control/release/tdector.exe
-```
-
-Use `python` instead of `py -3` if that is how Python is installed. Omit `--tdector` when the GUI-enabled executable is on `PATH`. The generator locates the sample files relative to its own location and replaces both PNGs after both captures succeed. It leaves the sample projects unchanged; Ginger's new-rule editor remains an uncommitted draft.
-
-A working graphical desktop is required. Font rendering, DPI, and exact pixel positions can differ across platforms. See the [sample instructions](sample/README.md#regenerate-screenshots) for build and regeneration commands and the [GUI-control guide](docs/gui-control.md#readme-reproduction) for display constraints and composition details.
 
 ### Connecting an MCP Host
 

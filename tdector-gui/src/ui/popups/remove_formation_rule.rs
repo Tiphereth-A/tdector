@@ -15,9 +15,9 @@ impl DecryptionApp {
                 &dialog.formatted_word,
                 self.custom_font_name.is_some(),
             );
-
-            self.popup_window("remove-formation-rule", None, title)
-                .id(egui::Id::unique("remove_formation_rule_popup"))
+            let window =
+                egui::Window::new(title).id(egui::Id::unique("remove_formation_rule_popup"));
+            self.manage_dialog("remove-formation-rule", window)
                 .open(&mut open)
                 .default_width(400.0)
                 .show(ctx, |ui| {
@@ -58,7 +58,6 @@ impl DecryptionApp {
                         }
                     });
                 });
-
             if open && !should_close {
                 self.remove_formation_rule_popup = Some(dialog);
             }

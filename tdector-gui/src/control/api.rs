@@ -10,6 +10,7 @@ use tdector_eval::TokenizationRule;
 
 use super::protocol::{ControlError, Result};
 use crate::enums::{AppAction, PinnedPopup};
+use crate::ui::popups::coordinator::Tool;
 use crate::ui::states::import::{ImportDialog, ImportFile, Source, Tokenizer};
 use crate::ui::states::state::*;
 use crate::ui::{DefinitionPopup, ReferencePopup};
@@ -146,7 +147,7 @@ impl DecryptionApp {
                 "generation": self.control_windows.borrow().generation,
                 "main_handle": self.control_windows.borrow().main_handle(),
                 "font": self.custom_font_name,
-                "capabilities": {"native_position": self.native_position_supported(), "internal_position": true,
+                "capabilities": {"native_position": self.native_position_supported(), "internal_position": false, "docked_tools": true,
                     "direct_files": true, "render_barrier": true, "renderer_screenshot": true}
             })),
             "windows" => {
@@ -376,13 +377,14 @@ impl DecryptionApp {
             if let Some(existing) = windows.windows.iter().find(|w| {
                 w.kind == kind && w.target == target && (w.pinned.is_some() == pinned || !pinned)
             }) {
+                existing.activate_tab(&mut self.docks);
                 return Ok(json!({"handle": existing.handle, "kind": kind, "reused": true}));
             }
             if !pinned
                 && let Some(existing) = windows
                     .windows
                     .iter()
-                    .find(|w| w.kind == kind && w.pinned.is_none())
+                    .find(|w| w.kind == kind && w.pinned.is_none() && !w.waiting_for_target())
             {
                 return Err(already_open(&existing.handle));
             }
@@ -406,6 +408,17 @@ impl DecryptionApp {
                 _ => return Err(invalid("This window cannot be pinned")),
             };
             self.pinned_popups.push(popup);
+            // A pinned open also supplies a waiting tab's first target. Replace
+            // it before reconciliation so the empty handle is retired in place.
+            if let Some(tool) = self
+                .control_windows
+                .borrow()
+                .find(kind, None)
+                .filter(|w| w.waiting_for_target())
+                .and_then(|w| w.tool())
+            {
+                self.docks.pin(tool, Tool::Pinned(id));
+            }
         } else {
             match kind {
                 "definition" => self.definition_popup = Some(DefinitionPopup { word }),
@@ -451,12 +464,9 @@ impl DecryptionApp {
                 }
                 "word-comment" => {
                     let (s, t) = self.token_coordinates(args)?;
-                    let (target, comment) = self.session.token_comment(s, t).map_err(app_error)?;
-                    self.update_comment_popup = Some(UpdateCommentDialog {
-                        word,
-                        comment,
-                        target,
-                    });
+                    self.update_comment_popup = Some(
+                        UpdateCommentDialog::for_token(&self.session, s, t).map_err(app_error)?,
+                    );
                 }
                 "segment-comment" => {
                     self.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {
@@ -482,6 +492,7 @@ impl DecryptionApp {
                         preview: String::new(),
                         related_words: Vec::new(),
                         rule_search_text: String::new(),
+                        edited: false,
                     });
                     self.control_refresh_previews();
                 }
@@ -506,6 +517,7 @@ impl DecryptionApp {
             .rev()
             .find(|w| w.kind == kind && w.target == target && w.pinned.is_some() == pinned)
             .ok_or_else(|| failure("internal_error", "Opened window was not registered", 1))?;
+        window.activate_tab(&mut self.docks);
         Ok(json!({"handle":window.handle,"kind":kind,"reused":false,"geometry":window.geometry}))
     }
 
@@ -525,26 +537,14 @@ impl DecryptionApp {
         if window.kind == "main" {
             return self.control_quit(ctx, false);
         }
-        if let Some(id) = window.pinned {
-            self.pinned_popups.retain(|p| match p {
-                PinnedPopup::Definition(_, pin)
-                | PinnedPopup::Reference(_, pin)
-                | PinnedPopup::Similar(_, _, pin, _) => *pin != id,
-            });
+        if let Some(tool) = window.tool() {
+            self.close_tool(tool);
+            self.docks.remove(tool);
         } else {
             match window.kind.as_str() {
-                "definition" => self.definition_popup = None,
-                "references" => self.reference_popup = None,
-                "similar-segments" => self.similar_popup = None,
-                "similar-tokens" => self.similar_tokens_popup = None,
                 "word-menu" => self.word_menu_popup = None,
                 "segment-menu" => self.sentence_menu_popup = None,
-                "word-formation" => self.word_formation_popup = None,
-                "formation-chain" => self.formatting_chain_popup = None,
                 "remove-formation-rule" => self.remove_formation_rule_popup = None,
-                "new-formation-rule" => self.new_formation_rule_popup = None,
-                "word-comment" => self.update_comment_popup = None,
-                "segment-comment" => self.update_sentence_comment_popup = None,
                 "import-options" => self.pending_import = None,
                 "error" => self.error_message = None,
                 "confirmation" => {

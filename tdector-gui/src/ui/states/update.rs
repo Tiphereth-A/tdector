@@ -64,7 +64,7 @@ impl eframe::App for DecryptionApp {
             &mut do_quit,
         );
 
-        ui::render_menu_bar(
+        ui::menu::render_menu_bar_with_layout(
             ui,
             !self.session.project().segments.is_empty(),
             || do_import = true,
@@ -74,6 +74,7 @@ impl eframe::App for DecryptionApp {
             || do_quit = true,
             || do_load_font = true,
             || do_add_word_formation_rule = true,
+            Some(self),
         );
 
         if !self.session.project().segments.is_empty() {
@@ -144,25 +145,21 @@ impl eframe::App for DecryptionApp {
 
         let mut popup_request = None;
 
+        let mut docks = std::mem::take(&mut self.docks);
+        docks.show(ui, self, &mut popup_request);
+        self.docks = docks;
+        // Applying a rule in a pane can move dictionary rows.
+        if self.filter_dirty {
+            self.recalculate_filtered_indices();
+            self.filter_dirty = false;
+        }
         self.render_central_panel(ui, &mut popup_request);
 
         if let Some(req) = popup_request.take() {
             self.handle_popup_request(req, &ctx);
         }
 
-        let text_revision = self.session.text_revision();
-        let (mut headword_lookup, mut usage_lookup) = self.session.lookup_maps();
-
-        self.sync_control_windows();
-        self.render_popups(&ctx, &headword_lookup, &usage_lookup, &mut popup_request);
-
-        // A formation edit can regroup dictionary rows in the middle of this frame.
-        if self.session.text_revision() != text_revision {
-            popup_request = None;
-            (headword_lookup, usage_lookup) = self.session.lookup_maps();
-        }
-        self.sync_control_windows();
-        self.render_pinned_popups(&ctx, &headword_lookup, &usage_lookup, &mut popup_request);
+        self.render_transient_popups(&ctx, &mut popup_request);
 
         if let Some(req) = popup_request {
             self.handle_popup_request(req, &ctx);
@@ -238,15 +235,19 @@ impl DecryptionApp {
             self.trigger_action(AppAction::Quit, ctx);
         }
         if do_add_word_formation_rule {
-            if !self.open_from_mouse(ctx, "new-formation-rule", None, None, None) {
-                self.new_formation_rule_popup = Some(super::state::NewFormationRuleDialog {
-                    description: String::new(),
-                    rule_type: FormationType::Derivation,
-                    command: "fn transform(word) { word }".to_string(),
-                    test_word: String::new(),
-                    preview: String::new(),
-                });
-            }
+            self.open_new_rule(ctx);
+        }
+    }
+
+    pub(crate) fn open_new_rule(&mut self, ctx: &egui::Context) {
+        if !self.open_from_mouse(ctx, "new-formation-rule", None, None, None) {
+            self.new_formation_rule_popup = Some(super::state::NewFormationRuleDialog {
+                description: String::new(),
+                rule_type: FormationType::Derivation,
+                command: "fn transform(word) { word }".to_string(),
+                test_word: String::new(),
+                preview: String::new(),
+            });
         }
     }
 }
