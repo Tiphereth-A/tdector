@@ -4,11 +4,15 @@ use crate::ui::states::state::{
 };
 use tdector_app::Session;
 
-pub(crate) fn refresh_word_formation(session: &Session, dialog: &mut WordFormationDialog) {
+pub(crate) fn refresh_related_words(session: &Session, dialog: &mut WordFormationDialog) {
     dialog.related_words = session.related_words(
         &dialog.base_word,
         crate::consts::domain::DEFAULT_RELATED_WORDS_COUNT,
     );
+}
+
+pub(crate) fn refresh_word_formation(session: &Session, dialog: &mut WordFormationDialog) {
+    refresh_related_words(session, dialog);
     dialog.preview = if dialog.base_word.is_empty() {
         String::new()
     } else {

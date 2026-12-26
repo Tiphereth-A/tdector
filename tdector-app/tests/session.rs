@@ -756,6 +756,54 @@ fn removing_formation_keeps_the_spelling_and_comment_after_reload() {
     }
 }
 
+fn cats_with_two_derivations(plain: &str, shared: &str) -> Session {
+    let project = serde_json::json!({
+        "version": 3,
+        "formation": [
+            {"description":"Plural","type":"inflection","command":r#"fn transform(word) { word + "s" }"#},
+            {"description":"Suffix","type":"inflection","command":r#"fn transform(word) { word + "ts" }"#}
+        ],
+        "vocabulary": {
+            "original": [
+                {"word":"cats","meaning":"group","comment":plain},
+                {"word":"cat","meaning":"animal"}, {"word":"ca","meaning":""}
+            ],
+            "formatted": [{"word":[1,0],"comment":shared},{"word":[2,1],"comment":shared}]
+        },
+        "sentences": [{"words":[0,-1,-2],"meaning":""}],
+        "dictionary": []
+    });
+    let mut session = Session::default();
+    session.load_json(&project.to_string()).expect("load");
+    session
+}
+
+#[test]
+fn reapplying_a_detached_formation_keeps_the_shared_note_once_after_reload() {
+    let mut session = cats_with_two_derivations("plain", "shared");
+    for _ in 0..2 {
+        session
+            .execute(Command::RemoveFormationRule {
+                segment: 0,
+                token: 1,
+            })
+            .expect("detach plural");
+        assert_eq!(
+            session.project().vocabulary_comments["cats"],
+            "plain\n\nshared"
+        );
+        apply(&mut session, "cats", "cat", 0);
+        let saved = session.save_snapshot().expect("save");
+        session
+            .load_json(std::str::from_utf8(&saved.bytes).expect("UTF-8"))
+            .expect("reload");
+        assert_eq!(
+            session.token_comment(0, 1).expect("plural").1,
+            "plain\n\nshared"
+        );
+    }
+}
+
 #[test]
 fn detaching_distinct_chains_transfers_the_shared_note_only_once() {
     for (plain, shared, expected) in [
@@ -772,24 +820,7 @@ fn detaching_distinct_chains_transfers_the_shared_note_only_once() {
             "unshared\n\nshared\n\nshared",
         ),
     ] {
-        let project = serde_json::json!({
-            "version": 3,
-            "formation": [
-                {"description":"Plural","type":"inflection","command":r#"fn transform(word) { word + "s" }"#},
-                {"description":"Suffix","type":"inflection","command":r#"fn transform(word) { word + "ts" }"#}
-            ],
-            "vocabulary": {
-                "original": [
-                    {"word":"cats","meaning":"group","comment":plain},
-                    {"word":"cat","meaning":"animal"}, {"word":"ca","meaning":""}
-                ],
-                "formatted": [{"word":[1,0],"comment":shared},{"word":[2,1],"comment":shared}]
-            },
-            "sentences": [{"words":[0,-1,-2],"meaning":""}],
-            "dictionary": []
-        });
-        let mut session = Session::default();
-        session.load_json(&project.to_string()).expect("load");
+        let mut session = cats_with_two_derivations(plain, shared);
         for token in [1, 2] {
             assert!(
                 session

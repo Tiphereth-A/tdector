@@ -51,7 +51,7 @@ impl DecryptionApp {
                         )
                         .changed()
                     {
-                        dialog.related_words = self.find_related_words(&dialog.base_word);
+                        crate::ui::drafts::refresh_related_words(&self.session, &mut dialog);
                     }
                     if !dialog.base_word.is_empty() && !dialog.related_words.is_empty() {
                         ui.label("Related words:");
@@ -112,10 +112,7 @@ impl DecryptionApp {
                         });
 
                     crate::ui::managed::focus_response(ui, "rule", &rule_response.response);
-                    if dialog.preview.is_empty()
-                        || dialog.base_word != old_base_word
-                        || dialog.selected_rule != old_rule
-                    {
+                    if dialog.base_word != old_base_word || dialog.selected_rule != old_rule {
                         crate::ui::drafts::refresh_word_formation(&self.session, &mut dialog);
                     }
 

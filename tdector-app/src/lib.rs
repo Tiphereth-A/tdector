@@ -1019,7 +1019,9 @@ fn merge_comment(map: &mut HashMap<String, String>, word: String, comment: Strin
         return;
     }
     let existing = map.entry(word).or_default();
-    if existing.is_empty() {
+    // Reapplying a formation can transfer a merged comment back to the
+    // spelling that still owns one of its notes.
+    if existing.is_empty() || contains_comment(&comment, existing) {
         *existing = comment;
     } else if !contains_comment(existing, &comment) {
         existing.push_str("\n\n");

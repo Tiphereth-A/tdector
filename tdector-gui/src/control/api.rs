@@ -473,7 +473,9 @@ impl DecryptionApp {
                     };
                     self.word_formation_popup = Some(WordFormationDialog {
                         selected_word: word,
-                        base_word: token.and_then(|t| t.base_word.clone()).unwrap_or_default(),
+                        base_word: token
+                            .map(|t| t.base_word.as_ref().unwrap_or(&t.original).clone())
+                            .unwrap_or_default(),
                         selected_rule: token.and_then(|t| t.formation_rule_indices.last().copied()),
                         preview: String::new(),
                         related_words: Vec::new(),
