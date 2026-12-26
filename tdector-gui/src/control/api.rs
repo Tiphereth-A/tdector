@@ -408,6 +408,17 @@ impl DecryptionApp {
                 _ => return Err(invalid("This window cannot be pinned")),
             };
             self.pinned_popups.push(popup);
+            // A pinned open also supplies a waiting tab's first target. Replace
+            // it before reconciliation so the empty handle is retired in place.
+            if let Some(tool) = self
+                .control_windows
+                .borrow()
+                .find(kind, None)
+                .filter(|w| w.waiting_for_target())
+                .and_then(|w| w.tool())
+            {
+                self.docks.pin(tool, Tool::Pinned(id));
+            }
         } else {
             match kind {
                 "definition" => self.definition_popup = Some(DefinitionPopup { word }),

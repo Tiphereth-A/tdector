@@ -67,7 +67,8 @@ impl DecryptionApp {
                     }
                     if formation_edit
                         && let Some(draft) = &mut self.update_comment_popup
-                        && let Err(error) = draft.refresh_owner(&self.session)
+                        && let Err(error) = draft
+                            .refresh_owner(&self.session, outcome.occupied_comment_target.as_ref())
                     {
                         self.error_message = Some(error.to_string());
                     }

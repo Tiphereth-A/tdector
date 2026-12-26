@@ -182,7 +182,20 @@ impl DecryptionApp {
             "word-comment" => {
                 if let Some(d) = &self.update_comment_popup {
                     add("comment", "text", json!(d.comment), "draft", Value::Null);
-                    actions.extend([action("save", true), action("cancel", true)]);
+                    let saved = d.conflicting_comment();
+                    actions.push(action("save", saved.is_none()));
+                    if let Some(saved) = saved {
+                        add(
+                            "saved-comment",
+                            "text",
+                            json!(saved),
+                            "read-only",
+                            Value::Null,
+                        );
+                        actions.push(action("keep-both", !d.comment.is_empty()));
+                        actions.push(action("replace", true));
+                    }
+                    actions.push(action("cancel", true));
                 }
             }
             "segment-comment" => {
@@ -475,8 +488,7 @@ impl DecryptionApp {
                     scroll_areas.push(json!({"id":format!("g{generation}:segment:{s}")}));
                 }
             }
-            "definition" | "references" | "similar-segments" | "similar-tokens"
-            | "formation-chain" => {
+            _ if window.tool().is_some() => {
                 scroll_areas.push(json!({"id":"content"}));
                 if matches!(
                     window.kind.as_str(),
@@ -810,11 +822,17 @@ impl DecryptionApp {
                 };
             }
             "word-comment" => {
+                let mode = match requested {
+                    "save" => WordCommentSave::Save,
+                    "keep-both" => WordCommentSave::KeepBoth,
+                    "replace" => WordCommentSave::Replace,
+                    _ => return Err(invalid("Unknown word comment action")),
+                };
                 let command = self
                     .update_comment_popup
                     .as_ref()
                     .ok_or_else(|| invalid("Closed draft"))?
-                    .save_command(&self.session)
+                    .save_command(&self.session, mode)
                     .map_err(app_error)?;
                 outcome = self.control_apply(ctx, command)?;
                 self.update_comment_popup = None;

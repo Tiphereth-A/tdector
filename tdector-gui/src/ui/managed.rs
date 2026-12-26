@@ -207,6 +207,13 @@ pub(crate) fn control_id(ui: &egui::Ui, name: &str) -> egui::Id {
             let id = window.egui_id().with(generation).with(name);
             if window.focus.as_deref() == Some(name) && !ui.is_sizing_pass() {
                 ui.ctx().memory_mut(|memory| memory.request_focus(id));
+                if window.tool().is_some() {
+                    // The ID is requested immediately before laying out the field.
+                    ui.scroll_to_cursor_animation(
+                        Some(egui::Align::Min),
+                        egui::style::ScrollAnimation::none(),
+                    );
+                }
                 window.focus = None;
             }
             return id;
@@ -307,6 +314,9 @@ pub(crate) fn focus_response(ui: &egui::Ui, name: &str, response: &egui::Respons
         && !ui.is_sizing_pass()
     {
         response.request_focus();
+        if window.tool().is_some() {
+            response.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
+        }
         window.focus = None;
     }
     #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
