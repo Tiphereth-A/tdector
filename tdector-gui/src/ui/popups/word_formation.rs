@@ -59,7 +59,8 @@ impl DecryptionApp {
                 .and_then(|index| self.session.project().formation_rules.get(index))
                 .map(|rule| rule_label(rule.rule_type, &rule.description))
                 .unwrap_or_default();
-            if crate::ui::managed::focus_requested("rule-search") {
+            let focus_search = crate::ui::managed::focus_requested("rule-search");
+            if focus_search {
                 // This is the popup id derived by the pinned ComboBox implementation.
                 egui::Popup::open_id(
                     ui.ctx(),
@@ -99,6 +100,11 @@ impl DecryptionApp {
                 });
 
             crate::ui::managed::focus_response(ui, "rule", &rule_response.response);
+            if focus_search {
+                rule_response
+                    .response
+                    .scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
+            }
             let changed = dialog.base_word != old_base_word || dialog.selected_rule != old_rule;
             dialog.edited |= changed;
             if dialog.preview.is_empty() || changed {

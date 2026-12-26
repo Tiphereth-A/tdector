@@ -74,6 +74,13 @@ pub struct RemoveFormationRuleDialog {
     pub rule_description: String,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum WordCommentSave {
+    Save,
+    KeepBoth,
+    Replace,
+}
+
 /// Dialog for editing comments on words
 #[derive(Debug, Clone)]
 pub struct UpdateCommentDialog {
@@ -81,6 +88,7 @@ pub struct UpdateCommentDialog {
     pub(crate) segment_idx: usize,
     token_idx: usize,
     original_comment: String,
+    needs_resolution: bool,
     /// The word being commented on
     pub word: String,
     /// The comment text
@@ -105,6 +113,7 @@ impl UpdateCommentDialog {
             word,
             target,
             original_comment: comment.clone(),
+            needs_resolution: false,
             comment,
         })
     }
@@ -113,29 +122,54 @@ impl UpdateCommentDialog {
         self.comment != self.original_comment
     }
 
-    pub(crate) fn refresh_owner(&mut self, session: &Session) -> tdector_app::Result<()> {
+    pub(crate) fn refresh_owner(
+        &mut self,
+        session: &Session,
+        occupied_target: Option<&CommentTarget>,
+    ) -> tdector_app::Result<()> {
         let mut current = Self::for_token(session, self.segment_idx, self.token_idx)?;
         if self.edited() {
+            // A clean migration carries the same saved text into an empty
+            // destination. A separate owner can have identical text too.
+            current.needs_resolution = !current.original_comment.is_empty()
+                && (self.needs_resolution
+                    || self.original_comment != current.original_comment
+                    || (self.target != current.target && occupied_target == Some(&current.target)));
             current.comment = std::mem::take(&mut self.comment);
         }
         *self = current;
         Ok(())
     }
 
+    pub(crate) fn conflicting_comment(&self) -> Option<&str> {
+        (self.needs_resolution && self.edited()).then_some(self.original_comment.as_str())
+    }
+
     pub(crate) fn save_command(
         &self,
         session: &Session,
+        mode: WordCommentSave,
     ) -> tdector_app::Result<tdector_app::Command> {
-        let (target, _) = session.token_comment(self.segment_idx, self.token_idx)?;
-        if target != self.target {
+        let (target, saved) = session.token_comment(self.segment_idx, self.token_idx)?;
+        if target != self.target || saved != self.original_comment {
             return Err(tdector_app::Error::InvalidInput(
-                "The word's comment owner changed. Reopen the comment before saving.".into(),
+                "The saved comment or its owner changed. Reopen the comment before saving.".into(),
             ));
         }
-        Ok(tdector_app::Command::SetWordComment {
-            target,
-            comment: self.comment.clone(),
-        })
+        let comment = match (self.conflicting_comment(), mode) {
+            (None, WordCommentSave::Save) | (Some(_), WordCommentSave::Replace) => {
+                self.comment.clone()
+            }
+            (Some(existing), WordCommentSave::KeepBoth) if !self.comment.is_empty() => {
+                format!("{existing}\n\n{}", self.comment)
+            }
+            _ => {
+                return Err(tdector_app::Error::InvalidInput(
+                    "Review the saved comment and choose how to resolve the draft.".into(),
+                ));
+            }
+        };
+        Ok(tdector_app::Command::SetWordComment { target, comment })
     }
 }
 

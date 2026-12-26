@@ -551,6 +551,68 @@ fn workspace_with_formation() -> Workspace {
 }
 
 #[test]
+fn identical_text_on_a_separate_owner_still_requires_a_choice() {
+    use crate::enums::CommentTarget;
+    use crate::ui::states::state::WordCommentSave;
+    use tdector_app::Command;
+
+    for (token, edit) in [
+        (
+            0,
+            Command::ApplyFormationRule {
+                word: "cat".into(),
+                base_word: "cat".into(),
+                rule: 0,
+            },
+        ),
+        (
+            1,
+            Command::RemoveFormationRule {
+                segment: 0,
+                token: 1,
+            },
+        ),
+    ] {
+        let mut w = workspace_with_formation();
+        for target in [
+            CommentTarget::BaseWord("cat".into()),
+            CommentTarget::FormattedWord("cat".into()),
+        ] {
+            assert!(w.app.apply_command(
+                Command::SetWordComment {
+                    target,
+                    comment: "saved".into()
+                },
+                &w.ctx
+            ));
+        }
+        w.app.open_word_comment(&w.ctx, "cat", 0, token);
+        w.app
+            .update_comment_popup
+            .as_mut()
+            .expect("comment")
+            .comment = "draft".into();
+        assert!(w.app.apply_command(edit, &w.ctx));
+        let draft = w
+            .app
+            .update_comment_popup
+            .as_ref()
+            .expect("preserved draft");
+        assert_eq!(draft.conflicting_comment(), Some("saved"));
+        assert!(
+            draft
+                .save_command(&w.app.session, WordCommentSave::Save)
+                .is_err()
+        );
+        w.click("Keep both");
+        assert_eq!(
+            w.app.session.token_comment(0, token).expect("comment").1,
+            "saved\n\ndraft"
+        );
+    }
+}
+
+#[test]
 fn removing_a_rule_keeps_the_chain_tab_and_opens_a_separate_confirmation() {
     let mut w = workspace_with_formation();
     w.open(PopupRequest::FormattingChain(0, 1));
@@ -865,6 +927,122 @@ mod control_regressions {
                 1
             );
         }
+    }
+
+    #[test]
+    fn comment_conflict_can_scroll_to_save_and_cancel_at_minimum_height() {
+        let mut w = Workspace::new();
+        let tab = w.control("open", json!({"kind":"segment-comment","segment_id":"S1"}));
+        let handle = &tab["handle"];
+        w.app.docks.move_tab(Tool::SegmentComment, Side::Bottom);
+        w.control("resize", json!({"handle":handle,"width":900,"height":128}));
+        w.control(
+            "set",
+            json!({"handle":handle,"control":"comment","value":"first draft"}),
+        );
+        w.app.open_segment_comment(&w.ctx, 1);
+        assert_eq!(w.pane(Side::Bottom).conflict, Some(Tool::SegmentComment));
+        assert!((w.outer_size(handle, 1) - 128.0).abs() < 2.0);
+        w.frame(vec![Event::PointerMoved(pos2(415.0, 708.0))]);
+        w.frame(vec![Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -320.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        for _ in 0..60 {
+            w.frame(vec![]);
+        }
+        assert!(w.position("Cancel").y > 670.0);
+        w.click("Save");
+        assert_eq!(w.app.session.project().segments[0].comment, "first draft");
+        assert!(w.app.session.project().segments[1].comment.is_empty());
+    }
+
+    #[test]
+    fn pinned_open_replaces_the_waiting_tab_in_place() {
+        for (label, args, tool, side) in [
+            (
+                "Definition",
+                json!({"kind":"definition","word":"cat","pinned":true}),
+                Tool::Definition,
+                Side::Bottom,
+            ),
+            (
+                "References",
+                json!({"kind":"references","word":"cat","pinned":true}),
+                Tool::References,
+                Side::Right,
+            ),
+            (
+                "Similar segments",
+                json!({"kind":"similar-segments","segment_id":"S1","pinned":true}),
+                Tool::SimilarSegments,
+                Side::Left,
+            ),
+        ] {
+            let mut w = Workspace::new();
+            w.click("View");
+            w.click(label);
+            w.app.docks.move_tab(tool, side);
+            let list = w.control("windows", json!({}));
+            let old = &list["windows"][1]["handle"];
+            let dog = w.position("dog");
+            let result = w.control("open", args);
+            assert!(
+                matches!(w.pane(side).tabs.as_slice(), [Tool::Pinned(_)]),
+                "{label}"
+            );
+            assert_eq!(w.pane(side).active, Some(w.pane(side).tabs[0]));
+            assert_ne!(old, &result["handle"]);
+            assert_eq!(
+                w.app
+                    .control_execute(&w.ctx, "inspect", json!({"handle":old}))
+                    .expect_err("replaced tab")
+                    .code,
+                "stale_handle"
+            );
+            assert!(!w.app.docks.has_tab(tool));
+            w.frame(vec![]);
+            w.press(dog, egui::PointerButton::Primary);
+            assert_eq!(w.app.filter_text, "dog");
+        }
+    }
+
+    #[test]
+    fn editor_focus_reveals_the_field_once_and_control_scroll_can_move_away() {
+        let mut w = Workspace::new();
+        let tab = w.control("open", json!({"kind":"new-formation-rule"}));
+        let handle = &tab["handle"];
+        w.app.docks.move_tab(Tool::NewRule, Side::Bottom);
+        w.control("resize", json!({"handle":handle,"width":900,"height":128}));
+        w.control(
+            "set",
+            json!({"handle":handle,"control":"test-word","value":"needle"}),
+        );
+        w.frame(vec![]);
+        w.control("focus", json!({"handle":handle,"control":"test-word"}));
+        for _ in 0..30 {
+            w.frame(vec![]);
+        }
+        let id = w
+            .ctx
+            .memory(|memory| memory.focused())
+            .expect("focused field");
+        let rect = w.ctx.read_response(id).expect("test-word").rect;
+        assert!(
+            rect.top() > 670.0 && rect.bottom() < 743.0,
+            "offscreen test word {rect:?}"
+        );
+        let info = w.control("inspect", json!({"handle":handle}));
+        assert_eq!(info["scroll_areas"], json!([{"id":"content"}]));
+        w.control(
+            "scroll",
+            json!({"handle":handle,"area":"content","x":0,"y":0}),
+        );
+        assert!(w.position("Description:").y > 670.0);
+        assert!(w.ctx.read_response(id).expect("test-word").rect.top() > 743.0);
     }
 
     #[test]

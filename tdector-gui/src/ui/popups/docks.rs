@@ -656,12 +656,6 @@ impl Pane {
             }
             ui.add(egui::Label::new(title).truncate());
         });
-        if self.conflict == Some(tool) {
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                "Finish or cancel this draft before editing another target.",
-            );
-        }
         ui.add_space(4.0);
         if pin && let Some(pinned) = app.pin_tool(tool) {
             self.replace_with_pin(tool, pinned);
@@ -678,9 +672,18 @@ impl Pane {
             let mut content =
                 |ui: &mut egui::Ui| app.render_tool(ui, tool, &definitions, &usages, request);
             if tool.editor() {
-                egui::ScrollArea::vertical()
+                crate::ui::managed::scroll_area(ui, "content", egui::ScrollArea::vertical())
+                    .min_scrolled_height(0.0)
                     .auto_shrink([false, false])
-                    .show(ui, content);
+                    .show(ui, |ui| {
+                        if self.conflict == Some(tool) {
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                "Finish or cancel this draft before editing another target.",
+                            );
+                        }
+                        content(ui);
+                    });
             } else {
                 content(ui);
             }

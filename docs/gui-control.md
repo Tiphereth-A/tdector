@@ -105,7 +105,7 @@ Handles are opaque application identifiers. Moving, resizing, focusing, or pinni
 
 When a formation edit brings previously separated meanings of a keyword together, dictionary positions change immediately. The `invoke` result includes `moved_segments` mapping each affected old ID to its new ID, just like the headless formation command. Open comment drafts and similarity views follow the same meanings. The GUI advances the control generation and invalidates handles for moved targets. Use `windows` and `inspect` to get current handles, row IDs and controls before editing again.
 
-Tabs opened from **View** while waiting for a word or segment appear in `windows` with an empty target (`{}`). You can focus, resize or close them. Selecting a target in the editor or using `open` with a target replaces the waiting handle. Use `windows` again to discover the populated tab and its controls.
+Tabs opened from **View** while waiting for a word or segment appear in `windows` with an empty target (`{}`). You can focus, resize or close them. Selecting a target in the editor or using `open` with a target replaces the waiting handle. This also applies to `open --pinned`. The result takes the waiting tab's place in its current pane. Use `windows` again to discover the populated tab and its controls.
 
 Ordinary dialogs are singletons. Opening the same kind and target returns the existing handle without resetting the draft. A different target in an occupied singleton returns `already_open` and the existing handle. Close that view or pin it where supported before opening another target. Pinned definition, reference, and segment-similarity views can coexist. Mouse-opened views participate in the same discovery and lifecycle.
 
@@ -118,12 +118,14 @@ Word-comment identity includes the full comment target: base-word and derived-wo
 | Main filter, all 12 sort modes, page size/current page, jump navigation, theme | Presentation changes apply immediately and do not dirty the project. |
 | Segment translation and editable base-token gloss | Project changes apply immediately and stay unsaved. Derived glosses are read-only. |
 | Definition, reference, and similarity results | Displayed results and annotations are read-only; supported views expose pinning and scrolling. |
-| Word/segment comment | Edits change a draft; Save commits and Cancel/close discards it. |
+| Word/segment comment | Edits change a draft. Save commits it unless there is a conflict. Cancel or close discards the draft. |
 | Apply formation rule | Base word, search, and selected rule update the preview; Apply commits. |
 | New formation rule | Description, type, script, and test word update a draft and preview; Create commits. |
 | Formation chain/removal | Chain inspection is read-only; removal requires the advertised confirmation action. |
 | New Project | Set `replace-text` to `true` or `false` to control whether to keep vocabulary, word comments and formation rules. Set `tokenizer` to `word-based` (default), `character-based`, or `custom-script`. Only the custom script is editable. The `preview` updates as `script` or `test-text` changes. Invoke `apply` to import both inputs or `cancel` to discard them. |
 | Context menus, Error, Confirmation | Invoke the same available operations as the visible UI. |
+
+If a formation edit brings a word comment draft into conflict with a saved comment, `inspect` exposes the draft as `comment` and the saved text as read-only `saved-comment`. Ordinary `save` is disabled. Invoke `keep-both` to append a nonempty draft after a blank line, `replace` to overwrite the saved text with the draft, or `cancel` to keep the saved text unchanged.
 
 The `import-options` handle stays open across tokenizer changes. Its inspection results include nonblank sentence and dictionary line counts, `preview_separators`, `preview_leading_separator` and any preview error. The `test` action returns words in `preview` with separate `separators` and `leading_separator` fields. Keys in `separators` are zero-based word indices. Row text uses each separator verbatim, including spaces. A missing separator between words defaults to one space. The `word-based` and `character-based` actions still import immediately. The `custom-script` action selects that mode and returns the same handle.
 
@@ -136,6 +138,8 @@ Direct file paths remove the need to automate OS file pickers. Controlled projec
 All sessions use the same docked workspace. Definitions and similar tokens open on the left, references and similar segments at the bottom, and comments and formation tools on the right. **Remove Formation Rule** opens a separate confirmation dialog. Pinned results keep their own tabs. Use `focus` to reveal a tab in a collapsed pane. Inactive and hidden tabs retain their handles and report `null` geometry after rendering.
 
 For a tool handle, `resize` adjusts the shared divider. Supply both dimensions in egui points. Side panes use the requested outer width and the bottom pane uses the requested outer height. Drag the tab to another edge or use its context menu to change sides. Only the main window accepts `move`. Other handles return `unsupported_operation`.
+
+Populated tool tabs expose the `content` scroll area. Focusing an editor field brings it into view once. Use `scroll HANDLE --area content --x 0 --y 0` to return to the top without changing focus.
 
 | Item | Units and origin |
 | --- | --- |

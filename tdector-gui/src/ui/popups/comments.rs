@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use crate::ui::states::state::{DecryptionApp, UpdateCommentDialog};
+use crate::ui::states::state::{DecryptionApp, UpdateCommentDialog, WordCommentSave};
 
 impl DecryptionApp {
     pub(super) fn render_update_comment_menu_item(
@@ -43,7 +43,17 @@ impl DecryptionApp {
         if let Some(mut dialog) = self.update_comment_popup.take() {
             let ctx = ui.ctx().clone();
             let mut should_close = false;
-            ui.label("Comment:");
+            if let Some(saved) = dialog.conflicting_comment() {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!("“{}” already has a saved comment.", dialog.word),
+                );
+                ui.label(saved);
+                ui.separator();
+                ui.label("Your draft");
+            } else {
+                ui.label("Comment:");
+            }
             ui.add(
                 egui::TextEdit::multiline(&mut dialog.comment)
                     .id(crate::ui::managed::control_id(ui, "comment")),
@@ -51,9 +61,23 @@ impl DecryptionApp {
 
             ui.separator();
 
-            ui.horizontal(|ui| {
-                if ui.button("Save").clicked() {
-                    match dialog.save_command(&self.session) {
+            ui.horizontal_wrapped(|ui| {
+                let mut mode = None;
+                if dialog.conflicting_comment().is_some() {
+                    if ui
+                        .add_enabled(!dialog.comment.is_empty(), egui::Button::new("Keep both"))
+                        .clicked()
+                    {
+                        mode = Some(WordCommentSave::KeepBoth);
+                    }
+                    if ui.button("Replace saved comment").clicked() {
+                        mode = Some(WordCommentSave::Replace);
+                    }
+                } else if ui.button("Save").clicked() {
+                    mode = Some(WordCommentSave::Save);
+                }
+                if let Some(mode) = mode {
+                    match dialog.save_command(&self.session, mode) {
                         Ok(command) => should_close = self.apply_command(command, &ctx),
                         Err(error) => self.error_message = Some(error.to_string()),
                     }
