@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::ui::popup_utils::create_popup_title;
-use crate::ui::states::state::DecryptionApp;
+use crate::ui::states::state::{DecryptionApp, UpdateCommentDialog};
 
 impl DecryptionApp {
     pub(super) fn render_update_comment_menu_item(
@@ -16,15 +16,6 @@ impl DecryptionApp {
             .add(egui::Button::new("Update Comment").frame(false))
             .clicked()
         {
-            let (target, current_comment) = match self.session.token_comment(sentence_idx, word_idx)
-            {
-                Ok(comment) => comment,
-                Err(error) => {
-                    self.error_message = Some(error.to_string());
-                    *should_close = true;
-                    return;
-                }
-            };
             if !self.open_from_mouse(
                 ui.ctx(),
                 "word-comment",
@@ -32,11 +23,10 @@ impl DecryptionApp {
                 Some(sentence_idx),
                 Some(word_idx),
             ) {
-                self.update_comment_popup = Some(crate::ui::states::state::UpdateCommentDialog {
-                    word: word.to_string(),
-                    comment: current_comment,
-                    target,
-                });
+                match UpdateCommentDialog::new(&self.session, sentence_idx, word_idx) {
+                    Ok(dialog) => self.update_comment_popup = Some(dialog),
+                    Err(error) => self.error_message = Some(error.to_string()),
+                }
             }
             *should_close = true;
         }
@@ -47,7 +37,7 @@ impl DecryptionApp {
             let mut open = true;
             let title = create_popup_title(
                 "Update Comment: ",
-                &dialog.word,
+                dialog.word(),
                 self.custom_font_name.is_some(),
             );
 
@@ -63,10 +53,19 @@ impl DecryptionApp {
                             .id(crate::ui::managed::control_id(ui, "comment")),
                     );
 
+                    if dialog.conflict {
+                        ui.colored_label(
+                            ui.visuals().warn_fg_color,
+                            UpdateCommentDialog::CONFLICT_MESSAGE,
+                        );
+                    }
                     ui.separator();
 
                     ui.horizontal(|ui| {
-                        if ui.button("Save").clicked() {
+                        if ui
+                            .add_enabled(!dialog.conflict, egui::Button::new("Save"))
+                            .clicked()
+                        {
                             should_close = self.apply_command(
                                 tdector_app::Command::SetWordComment {
                                     target: dialog.target.clone(),

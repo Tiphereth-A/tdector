@@ -1,5 +1,5 @@
 /// Specifies what word a comment is attached to
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CommentTarget {
     /// Comment for a base/original vocabulary word
     BaseWord(String),

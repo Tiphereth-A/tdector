@@ -22,11 +22,11 @@ impl DecryptionApp {
                 .and_then(|seg| seg.tokens.get(word_idx))
                 .map(|token| {
                     (
-                        token.base_word.clone(),
+                        token.base_word.as_ref().unwrap_or(&token.original).clone(),
                         token.formation_rule_indices.last().copied(),
                     )
                 })
-                .unwrap_or((None, None));
+                .unwrap_or_else(|| (word.clone(), None));
 
             self.popup_area("word-menu", cursor_pos).show(ctx, |ui| {
                 egui::Frame::menu(ui.style()).show(ui, |ui| {
@@ -67,14 +67,16 @@ impl DecryptionApp {
                             Some(sentence_idx),
                             Some(word_idx),
                         ) {
-                            self.word_formation_popup = Some(WordFormationDialog {
+                            let mut dialog = WordFormationDialog {
                                 selected_word: word.clone(),
-                                base_word: existing_base_word.clone().unwrap_or_default(),
+                                base_word: existing_base_word.clone(),
                                 preview: String::new(),
                                 selected_rule: existing_rule_idx,
                                 related_words: Vec::new(),
                                 rule_search_text: String::new(),
-                            });
+                            };
+                            crate::ui::drafts::refresh_word_formation(&self.session, &mut dialog);
+                            self.word_formation_popup = Some(dialog);
                         }
                         should_close = true;
                     }
@@ -101,9 +103,7 @@ impl DecryptionApp {
                                 sentence_idx,
                                 word_idx,
                                 formatted_word: word.clone(),
-                                base_word: existing_base_word
-                                    .clone()
-                                    .unwrap_or_else(|| word.clone()),
+                                base_word: existing_base_word.clone(),
                                 rule_description: rule.description.clone(),
                             });
                         }

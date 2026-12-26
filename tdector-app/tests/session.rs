@@ -306,7 +306,7 @@ fn ginger_keyword_pop_regroups_live_rows_before_save_and_preserves_ids_on_reload
         .expect("mark row");
     let before = session.lookup_maps();
     let outcome = session
-        .execute_with_row_moves(Command::RemoveFormationRule {
+        .execute_with_row_moves(Command::PopFormationRule {
             segment: row,
             token: 0,
         })
@@ -473,7 +473,7 @@ fn popping_a_matching_sentence_token_cannot_blank_a_dictionary_keyword() {
         .expect("nonblank final form");
     let before = session.save_snapshot().expect("snapshot");
     let error = session
-        .execute(Command::RemoveFormationRule {
+        .execute(Command::PopFormationRule {
             segment: 0,
             token: 0,
         })
@@ -675,7 +675,181 @@ fn failed_formation_and_invalid_indices_do_not_mutate() {
 }
 
 #[test]
-fn two_step_formation_removes_only_last_step_and_updates_matching_occurrences() {
+fn removing_formation_keeps_the_spelling_and_comment_after_reload() {
+    let mut session = Session::default();
+    session
+        .import_texts(
+            "cats catsx catsx",
+            "cat root\ncatsx marked",
+            "Example",
+            &TokenizationRule::default_whitespace(),
+        )
+        .expect("import");
+    gloss(&mut session, "cat", "animal");
+    rule(
+        &mut session,
+        "Plural",
+        r#"fn transform(word) { word + "s" }"#,
+    );
+    rule(
+        &mut session,
+        "Marker",
+        r#"fn transform(word) { word + "x" }"#,
+    );
+    apply(&mut session, "cats", "cat", 0);
+    apply(&mut session, "catsx", "cats", 1);
+    session
+        .execute(Command::SetWordComment {
+            target: CommentTarget::FormattedWord("catsx".into()),
+            comment: "keep note".into(),
+        })
+        .expect("comment");
+    let before = session.save_snapshot().expect("save");
+    assert!(session.acknowledge_saved(before.token));
+    let text_revision = session.text_revision();
+    let remove = Command::RemoveFormationRule {
+        segment: 0,
+        token: 1,
+    };
+    let outcome = session
+        .execute_with_row_moves(remove.clone())
+        .expect("remove");
+    assert!(outcome.changed && outcome.moved_segments.is_empty());
+    assert_eq!(
+        session.project().segments[0].display_text(),
+        "cats catsx catsx"
+    );
+    assert!(session.is_dirty());
+    assert_eq!(session.text_revision(), text_revision);
+    assert!(!session.execute(remove).expect("already plain"));
+
+    let snapshot = session.save_snapshot().expect("save");
+    let mut restored = Session::default();
+    restored
+        .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
+        .expect("reload");
+    for session in [&mut session, &mut restored] {
+        let project = session.project();
+        assert_eq!(project.segments[0].display_text(), "cats catsx catsx");
+        assert_eq!(project.segments[2].dictionary_keyword(), Some("catsx"));
+        assert_eq!(project.vocabulary["cat"], "animal");
+        assert_eq!(project.vocabulary["catsx"], "");
+        assert!(!project.formatted_word_comments.contains_key("catsx"));
+        assert_eq!(
+            session.formation_chain(0, 0).expect("plural")[0].result,
+            "cats"
+        );
+        for (segment, token) in [(0, 1), (0, 2), (2, 0)] {
+            assert!(
+                session
+                    .formation_chain(segment, token)
+                    .expect("plain")
+                    .is_empty()
+            );
+            let (target, comment) = session.token_comment(segment, token).expect("comment");
+            assert!(matches!(target, CommentTarget::BaseWord(word) if word == "catsx"));
+            assert_eq!(comment, "keep note");
+        }
+        let (definitions, usages) = session.lookup_maps();
+        assert_eq!(definitions.expect("definitions")["catsx"], [2]);
+        assert_eq!(usages.expect("usages")["catsx"], [0, 2]);
+    }
+}
+
+fn cats_with_two_derivations(plain: &str, shared: &str) -> Session {
+    let project = serde_json::json!({
+        "version": 3,
+        "formation": [
+            {"description":"Plural","type":"inflection","command":r#"fn transform(word) { word + "s" }"#},
+            {"description":"Suffix","type":"inflection","command":r#"fn transform(word) { word + "ts" }"#}
+        ],
+        "vocabulary": {
+            "original": [
+                {"word":"cats","meaning":"group","comment":plain},
+                {"word":"cat","meaning":"animal"}, {"word":"ca","meaning":""}
+            ],
+            "formatted": [{"word":[1,0],"comment":shared},{"word":[2,1],"comment":shared}]
+        },
+        "sentences": [{"words":[0,-1,-2],"meaning":""}],
+        "dictionary": []
+    });
+    let mut session = Session::default();
+    session.load_json(&project.to_string()).expect("load");
+    session
+}
+
+#[test]
+fn reapplying_a_detached_formation_keeps_the_shared_note_once_after_reload() {
+    let mut session = cats_with_two_derivations("plain", "shared");
+    for _ in 0..2 {
+        session
+            .execute(Command::RemoveFormationRule {
+                segment: 0,
+                token: 1,
+            })
+            .expect("detach plural");
+        assert_eq!(
+            session.project().vocabulary_comments["cats"],
+            "plain\n\nshared"
+        );
+        apply(&mut session, "cats", "cat", 0);
+        let saved = session.save_snapshot().expect("save");
+        session
+            .load_json(std::str::from_utf8(&saved.bytes).expect("UTF-8"))
+            .expect("reload");
+        assert_eq!(
+            session.token_comment(0, 1).expect("plural").1,
+            "plain\n\nshared"
+        );
+    }
+}
+
+#[test]
+fn detaching_distinct_chains_transfers_the_shared_note_only_once() {
+    for (plain, shared, expected) in [
+        ("plain", "shared", "plain\n\nshared"),
+        ("unshared", "shared", "unshared\n\nshared"),
+        (
+            "plain\n\nshared\n\nmore",
+            "shared",
+            "plain\n\nshared\n\nmore",
+        ),
+        (
+            "unshared",
+            "shared\n\nshared",
+            "unshared\n\nshared\n\nshared",
+        ),
+    ] {
+        let mut session = cats_with_two_derivations(plain, shared);
+        for token in [1, 2] {
+            assert!(
+                session
+                    .execute(Command::RemoveFormationRule { segment: 0, token })
+                    .expect("detach")
+            );
+            let saved = session.save_snapshot().expect("save");
+            session
+                .load_json(std::str::from_utf8(&saved.bytes).expect("UTF-8"))
+                .expect("reload");
+            assert_eq!(session.project().vocabulary_comments["cats"], expected);
+            if token == 1 {
+                assert_eq!(
+                    session.token_comment(0, 2).expect("still derived").1,
+                    shared
+                );
+            }
+        }
+        assert!(
+            !session
+                .project()
+                .formatted_word_comments
+                .contains_key("cats")
+        );
+    }
+}
+
+#[test]
+fn popping_two_step_formation_removes_only_last_step_and_updates_matching_occurrences() {
     let mut session = imported("cats catsx catsx\ncat");
     gloss(&mut session, "cat", "animal");
     gloss(&mut session, "cats", "animals");
@@ -709,7 +883,7 @@ fn two_step_formation_removes_only_last_step_and_updates_matching_occurrences() 
     let maps = session.lookup_maps().1.expect("usage map");
     assert_eq!(maps.get("catsx"), Some(&vec![0]));
     session
-        .execute(Command::RemoveFormationRule {
+        .execute(Command::PopFormationRule {
             segment: 0,
             token: 1,
         })
@@ -736,7 +910,7 @@ fn two_step_formation_removes_only_last_step_and_updates_matching_occurrences() 
             .is_empty()
     );
     session
-        .execute(Command::RemoveFormationRule {
+        .execute(Command::PopFormationRule {
             segment: 0,
             token: 0,
         })
@@ -1120,7 +1294,7 @@ fn distinct_rule_sequences_survive_when_only_one_chain_is_active() {
     assert_eq!(retained[0].formation_rule_indices, [1, 2]);
     assert_eq!(session.token_comment(0, 1).expect("comment").1, "shared");
     session
-        .execute(Command::RemoveFormationRule {
+        .execute(Command::PopFormationRule {
             segment: 0,
             token: 1,
         })
@@ -1428,6 +1602,14 @@ fn text_revision_ignores_metadata_and_tracks_text_changes() {
             token: 1,
         })
         .expect("remove");
+    assert_eq!(session.text_revision(), imported_revision);
+    apply(&mut session, "cats", "cat", 0);
+    session
+        .execute(Command::PopFormationRule {
+            segment: 0,
+            token: 1,
+        })
+        .expect("pop");
     assert_eq!(session.text_revision(), imported_revision + 1);
     let snapshot = session.save_snapshot().expect("snapshot");
     session

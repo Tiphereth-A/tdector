@@ -622,34 +622,49 @@ fn menu_actions_open_the_selected_sentence_or_dictionary_item() {
 #[test]
 fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
     let (mut app, ctx, main) = app();
+    // D1 and D3 share a spelling, but only D3 and S1 use the plural rule.
+    let project = json!({
+        "version": 3,
+        "formation": [{
+            "description": "Plural",
+            "type": "inflection",
+            "command": r#"fn transform(word) { word + "s" }"#
+        }],
+        "vocabulary": {
+            "original": [
+                {"word":"cat","meaning":"animal"}, {"word":"cats","meaning":"group"},
+                {"word":"dog","meaning":""}, {"word":"first","meaning":""},
+                {"word":"second","meaning":""}, {"word":"third","meaning":""}
+            ],
+            "formatted": [{"word":[0,0]}]
+        },
+        "sentences": [{"words":[-1],"meaning":""}],
+        "dictionary": [
+            {"keyword":1,"items":[{"words":[3],"meaning":""}]},
+            {"keyword":2,"items":[{"words":[4],"meaning":""}]},
+            {"keyword":-1,"items":[{"words":[5],"meaning":""}]}
+        ]
+    });
     app.session
-        .import_texts(
-            "cats",
-            "cat first\ndog second\ncats third",
-            "Fixture",
-            &TokenizationRule::default_whitespace(),
-        )
+        .load_json(&project.to_string())
         .expect("dictionary");
     app.reset_project_view(&ctx);
-    for command in [
-        Command::CreateFormationRule {
-            description: "Plural".into(),
-            rule_type: tdector_eval::FormationType::Inflection,
-            command: r#"fn transform(word) { word + "s" }"#.into(),
-        },
-        Command::ApplyFormationRule {
-            word: "cats".into(),
-            base_word: "cat".into(),
-            rule: 0,
-        },
-    ] {
-        assert!(app.apply_command(command, &ctx));
-    }
     let generation = app.control_windows.borrow().generation;
     let draft = open(
         &mut app,
         &ctx,
         json!({"kind":"segment-comment","segment_id":"D3"}),
+    );
+    let word_draft = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"word-comment","segment_id":"D3","token":1}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "set",
+        json!({"handle":word_draft,"control":"comment","value":"word on third"}),
     );
     execute(
         &mut app,
@@ -669,7 +684,7 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
         json!({"handle":similarity,"action":"pin"}),
     );
 
-    // Popping a sentence occurrence also changes the matching dictionary keyword.
+    // Removing the formation from S1 makes D3 another meaning of plain "cats".
     let removal = open(
         &mut app,
         &ctx,
@@ -683,6 +698,16 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
     );
     assert_eq!(result["moved_segments"], json!({"D2":"D3","D3":"D2"}));
     assert_eq!(app.control_windows.borrow().generation, generation + 1);
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":word_draft,"action":"save"}),
+    );
+    assert_eq!(
+        app.session.token_comment(2, 1).expect("third").1,
+        "word on third"
+    );
     for handle in [draft, similarity] {
         assert_eq!(
             app.control_execute(&ctx, "inspect", json!({"handle":handle}))
@@ -721,6 +746,9 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
         json!({"handle":draft["handle"],"action":"save"}),
     );
     let rows = &app.session.project().segments;
+    assert_eq!(rows[0].display_text(), "cats");
+    assert_eq!(rows[2].dictionary_keyword(), Some("cats"));
+    assert_eq!(app.session.project().vocabulary["cats"], "group");
     assert_eq!(rows[2].tokens[1].original, "third");
     assert_eq!(rows[2].comment, "on third");
     assert_eq!(rows[3].tokens[1].original, "second");
@@ -1396,10 +1424,10 @@ fn removal_confirmation_tracks_live_rule_and_disables_after_last_removal() {
         &ctx
     ));
     let inspection = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
-    assert_eq!(inspection["target"]["word"], "cat");
+    assert_eq!(inspection["target"]["word"], "cats");
     for (name, value) in [
-        ("word", "cat"),
-        ("base-word", "cat"),
+        ("word", "cats"),
+        ("base-word", "cats"),
         ("rule-description", ""),
     ] {
         assert_eq!(
@@ -1430,12 +1458,12 @@ fn removal_confirmation_tracks_live_rule_and_disables_after_last_removal() {
             .as_ref()
             .unwrap()
             .formatted_word,
-        "cat"
+        "cats"
     );
 }
 
 #[test]
-fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
+fn word_menu_keeps_the_same_word_and_references_after_rule_removal() {
     let (mut app, ctx, _) = app();
     assert!(app.apply_command(
         Command::CreateFormationRule {
@@ -1469,12 +1497,14 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
         "invoke",
         json!({"handle":removal,"action":"remove"}),
     );
+    assert_eq!(app.session.project().segments[0].display_text(), "cat cats");
+    assert!(app.session.formation_chain(0, 1).expect("chain").is_empty());
     let inspected = execute(&mut app, &ctx, "inspect", json!({"handle":menu}));
     assert_eq!(
         inspected["target"],
-        json!({"word":"cat","segment_id":"S1","token":1})
+        json!({"word":"cats","segment_id":"S1","token":1})
     );
-    assert_eq!(app.word_menu_popup.as_ref().unwrap().0, "cat");
+    assert_eq!(app.word_menu_popup.as_ref().unwrap().0, "cats");
     let reference = execute(
         &mut app,
         &ctx,
@@ -1488,9 +1518,9 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
         json!({"handle":reference["handle"]}),
     );
     assert_eq!(inspected["kind"], "references");
-    assert_eq!(inspected["target"]["word"], "cat");
+    assert_eq!(inspected["target"]["word"], "cats");
     assert_eq!(
         app.reference_popup.as_ref().expect("reference popup").word,
-        "cat"
+        "cats"
     );
 }

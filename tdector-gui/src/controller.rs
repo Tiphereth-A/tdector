@@ -52,6 +52,7 @@ impl DecryptionApp {
         ctx: &egui::Context,
     ) -> tdector_app::Result<tdector_app::CommandOutcome> {
         let text_revision = self.session.text_revision();
+        let vocabulary_size = self.session.project().vocabulary.len();
         match self.session.execute_with_row_moves(command) {
             Ok(outcome) => {
                 if outcome.changed {
@@ -59,6 +60,15 @@ impl DecryptionApp {
                     self.update_title(ctx);
                     if !outcome.moved_segments.is_empty() {
                         self.remap_segment_targets(&outcome.moved_segments, ctx);
+                    }
+                    if let Some(dialog) = &mut self.update_comment_popup {
+                        dialog.refresh(&self.session);
+                    }
+                    // A command can add or remove one vocabulary entry without changing the text.
+                    if vocabulary_size != self.session.project().vocabulary.len()
+                        && let Some(dialog) = &mut self.word_formation_popup
+                    {
+                        crate::ui::drafts::refresh_related_words(&self.session, dialog);
                     }
                     if text_revision != self.session.text_revision() {
                         self.refresh_similarity_views();
@@ -100,6 +110,9 @@ impl DecryptionApp {
             self.remove_formation_rule_popup
                 .as_mut()
                 .map(|d| &mut d.sentence_idx),
+            self.update_comment_popup
+                .as_mut()
+                .map(|d| &mut d.segment_idx),
             self.update_sentence_comment_popup
                 .as_mut()
                 .map(|d| &mut d.segment_idx),
@@ -373,11 +386,6 @@ impl DecryptionApp {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
-    }
-
-    pub(crate) fn find_related_words(&self, prefix: &str) -> Vec<String> {
-        self.session
-            .related_words(prefix, crate::consts::domain::DEFAULT_RELATED_WORDS_COUNT)
     }
 
     pub(crate) fn process_pending_file_operations(&mut self, ctx: &egui::Context) {
@@ -749,7 +757,7 @@ mod tests {
         assert_eq!(pinned_scores, &displayed_scores);
 
         assert!(app.apply_command(
-            Command::RemoveFormationRule {
+            Command::PopFormationRule {
                 segment: 0,
                 token: 0
             },

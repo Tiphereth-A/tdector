@@ -55,6 +55,97 @@ fn assert_formation_draft(
     }
 }
 
+fn plural_app() -> (DecryptionApp, Context) {
+    let (mut app, ctx, _) = app();
+    for command in [
+        Command::CreateFormationRule {
+            description: "Plural".into(),
+            rule_type: tdector_eval::FormationType::Inflection,
+            command: r#"fn transform(word) { word + "s" }"#.into(),
+        },
+        Command::ApplyFormationRule {
+            word: "cats".into(),
+            base_word: "cat".into(),
+            rule: 0,
+        },
+    ] {
+        assert!(app.apply_command(command, &ctx));
+    }
+    (app, ctx)
+}
+
+#[test]
+fn detached_word_seeds_the_same_formation_draft_before_and_after_reload() {
+    let (mut app, ctx) = plural_app();
+    assert!(app.apply_command(
+        Command::RemoveFormationRule {
+            segment: 0,
+            token: 1
+        },
+        &ctx
+    ));
+    let check = |app: &mut DecryptionApp| {
+        let handle = open(
+            app,
+            &ctx,
+            json!({"kind":"word-formation","word":"cats","segment_id":"S1","token":1}),
+        );
+        assert_formation_draft(app, &ctx, &handle, "cats", None, "");
+        execute(app, &ctx, "close", json!({"handle":handle}));
+    };
+    check(&mut app);
+    let saved = app.session.save_snapshot().expect("save");
+    app.session
+        .load_json(std::str::from_utf8(&saved.bytes).expect("UTF-8"))
+        .expect("reload");
+    app.reset_project_view(&ctx);
+    check(&mut app);
+}
+
+#[test]
+fn open_formation_suggestions_follow_detach_and_reapply_without_resetting_the_draft() {
+    let (mut app, ctx) = plural_app();
+    let handle = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"word-formation","word":"cats"}),
+    );
+    let related = |app: &mut DecryptionApp| {
+        execute(
+            app,
+            &ctx,
+            "get",
+            json!({"handle":handle,"control":"related-words"}),
+        )["value"]
+            .clone()
+    };
+    let revision = app.session.text_revision();
+    assert_eq!(related(&mut app), json!(["cat"]));
+    let removal = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"remove-formation-rule","segment_id":"S1","token":1}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":removal,"action":"remove"}),
+    );
+    assert_eq!(related(&mut app), json!(["cat", "cats"]));
+    assert_formation_draft(&mut app, &ctx, &handle, "cat", Some(0), "cats");
+    assert!(app.apply_command(
+        Command::ApplyFormationRule {
+            word: "cats".into(),
+            base_word: "cat".into(),
+            rule: 0
+        },
+        &ctx,
+    ));
+    assert_eq!(related(&mut app), json!(["cat"]));
+    assert_eq!(app.session.text_revision(), revision);
+}
+
 #[test]
 fn mouse_formation_open_uses_the_clicked_tokens_chain_not_the_first_matching_word() {
     let (mut app, ctx) = duplicate_surface_app();

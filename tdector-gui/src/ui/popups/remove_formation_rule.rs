@@ -30,12 +30,12 @@ impl DecryptionApp {
                         ui.strong(&dialog.base_word);
                     });
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Rule to remove:");
+                        ui.label("Last rule:");
                         ui.strong(&dialog.rule_description);
                     });
                     ui.separator();
                     ui.label(if can_remove {
-                        "This removes the latest applied formation rule for this word."
+                        "This keeps the spelling and clears the formation chain for every occurrence with the same word, base and rules."
                     } else {
                         "No applied formation rule remains."
                     });

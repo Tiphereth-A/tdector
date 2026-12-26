@@ -917,7 +917,7 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
             receipt.scope = Some(
                 "all occurrences matching the selected surface, base, and formation chain".into(),
             );
-            Command::RemoveFormationRule {
+            Command::PopFormationRule {
                 segment: session.resolve_segment(segment_id)?,
                 token: token_index,
             }

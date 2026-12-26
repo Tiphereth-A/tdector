@@ -97,6 +97,8 @@ For a popup that targets a row, pass the displayed ID without brackets after the
 
 For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
 
+Invoking `remove` on `remove-formation-rule` clears the formation chain and keeps the word's spelling and comment. This affects every occurrence with the same spelling, base and rules, including dictionary keywords. For example, removing the plural rule from `cats` leaves `cats` as a standalone word. The headless `formation pop` command would change it to `cat`.
+
 Use the `segment_id` string from list and lookup results as the positional ID. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The main window lists these IDs in `displayed_segments`. The JSON protocol requires `segment_id` for row targets and rejects numeric IDs, `segment` and `segment_index`.
 
 ## Handles, controls, and edits
@@ -108,6 +110,8 @@ When a formation edit brings previously separated meanings of a keyword together
 Ordinary dialogs are singletons. Opening the same kind and target returns the existing handle without resetting the draft. A different target in an occupied singleton returns `already_open` and the existing handle. Close that view or pin it where supported before opening another target. Pinned definition, reference, and segment-similarity views can coexist. Mouse-opened views participate in the same discovery and lifecycle.
 
 Word-comment identity includes the full comment target: base-word and derived-word comments remain separate even when their spelling is identical. Inspection exposes this as `target.comment_target` with `kind` (`base_word` or `formatted_word`) and `word`. Transient word and segment context menus retarget on mouse right-click; changing the target invalidates the previous menu handle. Direct control `open` requests retain the singleton behavior above.
+
+An untouched word-comment editor follows the token that opened it and shows any transferred comment. A change of owner gives the editor a new handle. If the stored comment or owner changes while you have unsaved edits, the editor keeps your draft and disables Save. The `save` action in `inspect` includes a `reason`, and invoking it returns `action_disabled`. Copy the draft before closing and reopening the editor to review the current comment.
 
 `inspect` supplies control types, enum choices, read-only/disabled state, and commit behavior. Use those returned identifiers and choices rather than treating displayed labels or egui widget IDs as an API. Project fields use generation-qualified identifiers, for example `gN:segment:S1:translation`; obtain `N` and the full identifier from the current inspection. The main `page` control is zero-based; the `jump` draft uses one-based page numbers and takes effect when the `jump` action is invoked.
 
