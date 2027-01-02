@@ -22,7 +22,7 @@ fn project_json() -> Value {
 
 #[test]
 fn unsupported_versions_are_rejected_even_with_valid_project_data() {
-    for version in [0, 4] {
+    for version in [0, 5] {
         let mut value = project_json();
         value["version"] = json!(version);
         let error = load_project_from_json(value).expect_err("unsupported version");
@@ -39,10 +39,21 @@ fn dictionary_roundtrips_signed_references_and_notes() {
     ]}]);
     let project = load_project_from_json(value.clone()).unwrap();
     assert_eq!(project.dictionary_start, Some(1));
+    let saved = serde_json::to_value(convert_to_saved_project(&project).unwrap()).unwrap();
     assert_eq!(
-        serde_json::to_value(convert_to_saved_project(&project).unwrap()).unwrap(),
-        value
+        saved["dictionary"],
+        json!([
+            {"keyword":2,"items":[{"words":[1,2],"meaning":"first","comment":"note"}]},
+            {"keyword":3,"items":[{"words":[],"meaning":"second","comment":""}]}
+        ])
     );
+    let copy = project.words.get(3).expect("second keyword");
+    assert_eq!(copy.comment, "plural note");
+    assert_eq!(
+        copy.formation,
+        project.words.get(2).expect("first keyword").formation
+    );
+    assert_eq!(project.segments[0].tokens[1].word_id, 2);
     value["dictionary"][0]["items"][1]["words"] = json!([i64::MIN]);
     let error = load_project_from_json(value.clone()).expect_err("invalid definition token");
     assert!(error.to_string().contains("Dictionary item [D2], token 1"));
@@ -63,7 +74,9 @@ fn separator_indices_are_zero_based_and_include_the_dictionary_keyword() {
     assert_eq!(project.segments[0].display_text(), "(cat, cats)");
     assert_eq!(project.segments[1].display_text(), "cat.");
     let saved = convert_to_saved_project(&project).expect("save");
-    assert_eq!(serde_json::to_value(saved).expect("JSON"), value);
+    let restored = load_project_from_json(serde_json::to_value(saved).unwrap()).unwrap();
+    assert_eq!(restored.segments[0].display_text(), "(cat, cats)");
+    assert_eq!(restored.segments[1].display_text(), "cat.");
 
     let mut invalid = value.clone();
     invalid["sentences"][0]["separators"] = json!({"2": "."});
@@ -101,7 +114,7 @@ fn dictionary_entries_require_keyword() {
 }
 
 #[test]
-fn repeated_dictionary_entries_keep_their_ids_after_saving() {
+fn legacy_repeated_entries_get_separate_ids_in_first_seen_order() {
     let mut value = project_json();
     value["dictionary"] = json!([
         {"keyword":0, "items":[{"words":[-1], "meaning":"first"}]},
@@ -110,11 +123,14 @@ fn repeated_dictionary_entries_keep_their_ids_after_saving() {
     ]);
     let project = load_project_from_json(value).expect("load repeated keywords");
     let saved = convert_to_saved_project(&project).expect("save grouped entries");
-    assert_eq!(saved.dictionary.len(), 2);
-    assert_eq!(saved.dictionary[0].items.len(), 2);
+    assert_eq!(saved.dictionary.len(), 3);
+    assert!(saved.dictionary.iter().all(|entry| entry.items.len() == 1));
     let reloaded = load_project_from_json(serde_json::to_value(saved).expect("JSON"))
         .expect("reload grouped entries");
     for snapshot in [&project, &reloaded] {
+        assert_eq!(snapshot.segments[1].tokens[0].word_id, 1);
+        assert_eq!(snapshot.segments[2].tokens[0].word_id, 3);
+        assert_eq!(snapshot.segments[3].tokens[0].word_id, 2);
         assert_eq!(snapshot.segments[1].translation, "first");
         assert_eq!(snapshot.segments[2].translation, "second");
         assert_eq!(snapshot.segments[2].comment, "note");
@@ -123,21 +139,56 @@ fn repeated_dictionary_entries_keep_their_ids_after_saving() {
 }
 
 #[test]
+fn legacy_empty_entry_is_rejected_even_if_another_entry_has_the_same_keyword() {
+    let mut value = project_json();
+    value["dictionary"] = json!([
+        {"keyword":0, "items":[{"words":[], "meaning":"valid"}]},
+        {"keyword":0, "items":[]}
+    ]);
+    let error = load_project_from_json(value).expect_err("empty dictionary entry");
+    assert!(
+        error
+            .to_string()
+            .contains("Dictionary entry 1 has no items")
+    );
+}
+
+#[test]
+fn current_projects_keep_explicitly_shared_dictionary_ids() {
+    let mut value = serde_json::to_value(
+        convert_to_saved_project(&load_project_from_json(project_json()).expect("load"))
+            .expect("export"),
+    )
+    .expect("v4");
+    value["dictionary"] = json!([{"keyword":2, "items":[
+        {"words":[1], "meaning":"first", "comment":"one"},
+        {"words":[], "meaning":"second", "comment":"two"}
+    ]}]);
+    let project = load_project_from_json(value.clone()).expect("merged definitions");
+    let saved = convert_to_saved_project(&project).expect("save");
+    assert_eq!(serde_json::to_value(saved).expect("v4"), value);
+}
+
+#[test]
 fn roundtrip_preserves_derived_tokens_and_annotations() {
     let project = load_project_from_json(project_json()).expect("valid project should load");
     let token = &project.segments[0].tokens[1];
     assert_eq!(token.original, "cats");
-    assert_eq!(token.base_word.as_deref(), Some("cat"));
-    assert_eq!(token.formation_rule_indices, [0]);
-    assert_eq!(project.formatted_word_comments["cats"], "plural note");
-    assert_eq!(project.vocabulary_comments["cat"], "base note");
+    let link = project.formation(token).unwrap();
+    assert_eq!(link.rule_index(), 0);
+    assert_eq!(
+        project.words.get(token.word_id).unwrap().comment,
+        "plural note"
+    );
+    let root = project.words.get(link.parent_id).unwrap();
+    assert_eq!(root.spelling, "cat");
+    assert_eq!(root.comment, "base note");
     assert_eq!(project.segments[0].comment, "sentence note");
 
     let saved = convert_to_saved_project(&project).expect("valid project should save");
-    assert_eq!(
-        serde_json::to_value(saved).expect("saved project should serialize"),
-        project_json()
-    );
+    let restored = load_project_from_json(serde_json::to_value(saved).unwrap()).unwrap();
+    assert!(restored.words.iter().eq(project.words.iter()));
+    assert_eq!(restored.segments[0].tokens, project.segments[0].tokens);
 }
 
 #[test]
@@ -208,7 +259,10 @@ fn both_sample_projects_reconstruct_with_default_scoped_limits() {
         let project =
             load_project_from_json(value).unwrap_or_else(|error| panic!("{name}: {error}"));
         assert!(!project.segments.is_empty(), "{name}");
-        assert!(!project.vocabulary.is_empty(), "{name}");
+        assert!(
+            project.words.iter().any(|word| !word.gloss.is_empty()),
+            "{name}"
+        );
         convert_to_saved_project(&project).expect("sample serialization candidate");
     }
 }

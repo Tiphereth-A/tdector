@@ -120,9 +120,17 @@ pub enum VocabCommand {
         page: PageOptions,
     },
     /// Read an exact base vocabulary entry and its own comment
-    Get { word: String },
+    Get {
+        word: String,
+        /// Persistent word ID from vocab list or segment show, required for duplicate roots
+        #[arg(long)]
+        word_id: Option<tdector_app::WordId>,
+    },
     Set {
         word: String,
+        /// Persistent word ID from vocab list or segment show, required for duplicate roots
+        #[arg(long)]
+        word_id: Option<tdector_app::WordId>,
         #[command(flatten)]
         text: TextOptions,
         #[command(flatten)]
@@ -202,7 +210,7 @@ pub enum RuleCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum FormationCommand {
-    /// Associate all existing occurrences of WORD with a validated derivation
+    /// Set a parent for a word with an unambiguous ID and a matching rule result
     Apply {
         #[command(flatten)]
         selector: Selector,
@@ -217,7 +225,7 @@ pub enum FormationCommand {
         #[command(flatten)]
         target: TokenTarget,
     },
-    /// Pop the final step on ALL occurrences sharing this token's surface, base, and chain
+    /// Redirect ALL occurrences matching this token's word ID to its immediate parent
     Pop {
         #[command(flatten)]
         target: TokenTarget,
@@ -345,7 +353,7 @@ pub struct NewProjectOptions {
     /// UTF-8 sentence text, one sentence per line
     #[arg(long, value_name = "FILE")]
     pub sentences: Option<PathBuf>,
-    /// UTF-8 dictionary text, one meaning per line
+    /// UTF-8 dictionary text, one meaning per line. Repeated keywords get separate copies
     #[arg(long, value_name = "FILE")]
     pub dictionary: Option<PathBuf>,
     /// Use a built-in tokenizer or a UTF-8 Rhai file defining tokenize(line)

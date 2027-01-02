@@ -17,6 +17,39 @@ use crate::enums::UiAction;
 use crate::ui::highlight::render_token_label;
 use tdector_core::libs::{Project, Segment};
 
+/// Put copy numbers after the visible word. A joined run such as "12:30" stays
+/// intact, with its badges in token order and each linked to its own menu.
+fn render_copy_numbers(
+    ui: &mut egui::Ui,
+    segment: &Segment,
+    project: &Project,
+    group: std::ops::Range<usize>,
+) -> Option<UiAction> {
+    let mut action = None;
+    for index in group {
+        let token = &segment.tokens[index];
+        let Some(number) = project.words.copy_number(&token.original, token.word_id) else {
+            continue;
+        };
+        ui.add_space(TOKEN_SPACING_X);
+        let badge = egui::RichText::new(format!("#{number}"))
+            .small()
+            .strong()
+            .color(ui.visuals().hyperlink_color)
+            .background_color(ui.visuals().faint_bg_color);
+        let response = ui
+            .add(egui::Label::new(badge).extend().sense(egui::Sense::click()))
+            .on_hover_text(format!("Click to manage {} #{number}.", token.original));
+        if response.clicked() || response.secondary_clicked() {
+            action = Some(UiAction::ShowWordMenu(
+                Arc::from(token.original.as_str()),
+                index,
+            ));
+        }
+    }
+    action
+}
+
 /// Keep compact runs such as "12:30" together. Spaced boundaries and outer
 /// punctuation get their own space beside the full width of the glosses.
 fn render_token_groups<'a>(
@@ -78,6 +111,11 @@ fn render_token_groups<'a>(
                         action = Some(UiAction::Filter(Arc::from(text.as_str())));
                     } else if response.secondary_clicked() {
                         action = Some(UiAction::ShowWordMenu(Arc::from(text.as_str()), index));
+                    }
+                    if index + 1 == end
+                        && let Some(clicked) = render_copy_numbers(ui, segment, project, start..end)
+                    {
+                        action = Some(clicked);
                     }
                     if let Some(separator) = segment.separators.get(&index)
                         && !separator.is_empty()
@@ -306,8 +344,8 @@ fn render_gloss_box(
                         );
 
                         if edit_resp.changed() {
-                            commands.push(Command::SetGloss {
-                                word: annotation.base_word.clone(),
+                            commands.push(Command::SetGlossById {
+                                word_id: annotation.base_word_id,
                                 meaning: current_gloss,
                             });
                         }
@@ -366,21 +404,86 @@ mod tests {
     use crate::consts::colors::{HIGHLIGHT_BG, HIGHLIGHT_FG};
     use tdector_core::libs::Token;
 
+    fn plain_token(project: &mut Project, spelling: &str, gloss: &str) -> Token {
+        let word_id = project
+            .words
+            .insert(spelling.into(), String::new(), None)
+            .expect("insert plain word");
+        project.words.set_gloss(word_id, gloss.into());
+        Token {
+            original: spelling.into(),
+            word_id,
+        }
+    }
+
+    #[test]
+    fn copy_numbers_follow_the_word_in_editor_and_lookups() {
+        let mut session = tdector_app::Session::default();
+        session
+            .load_json(include_str!(
+                "../../../tdector-app/tests/fixtures/word-identities.json"
+            ))
+            .expect("two cats with separate IDs");
+        let project = session.project();
+        let mut row = project.segments[1].clone();
+        row.separators.insert(1, ".".into());
+        for editor in [true, false] {
+            for joined in [false, true] {
+                if joined {
+                    row.separators.insert(0, String::new());
+                } else {
+                    row.separators.remove(&0);
+                }
+                let mut output = egui::Context::default().run_ui(Default::default(), |ui| {
+                    if editor {
+                        render_segment(ui, &row, project, 2, None, false, &mut Vec::new());
+                    } else {
+                        render_clickable_tokens(ui, &row, project, None, false);
+                    }
+                });
+                output.textures_delta.clear();
+                let mut words = Vec::new();
+                let mut labels = std::collections::BTreeMap::new();
+                for shape in output.shapes {
+                    if let egui::Shape::Text(text) = shape.shape {
+                        let rect = text.galley.rect.translate(text.pos.to_vec2());
+                        match text.galley.text() {
+                            "cats" => words.push(rect),
+                            label @ ("#1" | "#2" | ".") => {
+                                labels.insert(label.to_owned(), rect);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                assert_eq!(words.len(), 2);
+                let first = labels["#1"];
+                let second = labels["#2"];
+                for badge in [first, second] {
+                    assert!((badge.center().y - words[0].center().y).abs() <= 1.0);
+                }
+                if joined {
+                    assert!((words[1].left() - words[0].right()).abs() <= 1.0);
+                    assert!(words[1].right() < first.left() && first.right() < second.left());
+                } else {
+                    for (word, badge) in words.iter().zip([first, second]) {
+                        let gap = badge.left() - word.right();
+                        assert!((gap - TOKEN_SPACING_X).abs() <= 1.0);
+                    }
+                    assert!(first.right() < words[1].left());
+                }
+                assert!(second.right() < labels["."].left());
+            }
+        }
+    }
+
     #[test]
     fn separators_sit_outside_their_gloss_columns() {
         let mut project = Project::default();
         let words = ["oktev", "bhh", "ee", "qhh"];
-        for word in words {
-            project
-                .vocabulary
-                .insert(word.into(), format!("long gloss for {word}"));
-        }
         let segment = Segment {
             tokens: words
-                .map(|word| Token {
-                    original: word.into(),
-                    ..Default::default()
-                })
+                .map(|word| plain_token(&mut project, word, &format!("long gloss for {word}")))
                 .into(),
             leading_separator: "— ".into(),
             separators: [(0, " (".into()), (3, ")".into())].into(),
@@ -438,11 +541,7 @@ mod tests {
     #[test]
     fn separator_is_visible_without_widening_or_adding_a_gloss_box() {
         let mut project = Project::default();
-        project.vocabulary.insert("lela".into(), "x".into());
-        let token = Token {
-            original: "lela".into(),
-            ..Default::default()
-        };
+        let token = plain_token(&mut project, "lela", "x");
         let segment = Segment {
             tokens: vec![token.clone(), token],
             separators: [(0, ".".into())].into(),
@@ -485,14 +584,18 @@ mod tests {
     #[test]
     fn joined_words_touch_in_editor_and_lookups_even_with_a_wide_gloss() {
         let mut project = Project::default();
-        project
-            .vocabulary
-            .insert("12".into(), "a very wide annotation".into());
         let segment = Segment {
             tokens: ["12", "30", "ab", "cd", "end"]
-                .map(|word| Token {
-                    original: word.into(),
-                    ..Default::default()
+                .map(|word| {
+                    plain_token(
+                        &mut project,
+                        word,
+                        if word == "12" {
+                            "a very wide annotation"
+                        } else {
+                            ""
+                        },
+                    )
                 })
                 .into(),
             separators: [(0, ":".into()), (2, String::new())].into(),
@@ -529,7 +632,18 @@ mod tests {
     #[test]
     fn formed_and_plain_words_share_gloss_height_and_baseline() {
         let mut project = Project::default();
-        project.vocabulary.insert("cat".into(), "feline".into());
+        let cat = plain_token(&mut project, "cat", "feline");
+        let cats = project
+            .words
+            .insert(
+                "cats".into(),
+                String::new(),
+                Some(tdector_core::project::Formation {
+                    parent_id: cat.word_id,
+                    rule_id: 1,
+                }),
+            )
+            .unwrap();
         project.formation_rules.push(tdector_eval::FormationRule {
             description: "plural".into(),
             rule_type: tdector_eval::FormationType::Inflection,
@@ -538,14 +652,10 @@ mod tests {
         });
         let segment = Segment {
             tokens: vec![
-                Token {
-                    original: "cat".into(),
-                    ..Default::default()
-                },
+                cat,
                 Token {
                     original: "cats".into(),
-                    base_word: Some("cat".into()),
-                    formation_rule_indices: vec![0],
+                    word_id: cats,
                 },
             ],
             ..Default::default()

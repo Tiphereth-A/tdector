@@ -66,7 +66,7 @@ impl DecryptionApp {
                         .clicked();
                     cancel = ui.add_sized(size, egui::Button::new("Cancel")).clicked();
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(egui::Label::new("Click a line to preview its tokens. The first token of each dictionary line is its keyword.").truncate());
+                        ui.add(egui::Label::new("Click a line to preview its tokens. The first token is the keyword. Repeated keywords get separate copies.").truncate());
                     });
                 });
             });

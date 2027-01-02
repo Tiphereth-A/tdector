@@ -11,4 +11,5 @@ pub(crate) mod reference;
 pub(crate) mod remove_formation_rule;
 pub(crate) mod similar_sentence;
 pub(crate) mod similar_token;
+pub(crate) mod word_edit;
 pub(crate) mod word_formation;

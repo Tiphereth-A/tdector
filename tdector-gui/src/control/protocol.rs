@@ -4,7 +4,8 @@ use serde_json::Value;
 use std::fmt;
 use std::path::PathBuf;
 
-pub const PROTOCOL_VERSION: u32 = 2;
+// The v3 "remove" action detaches the selected word and preserves its spelling.
+pub const PROTOCOL_VERSION: u32 = 3;
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_MESSAGE_VALUES: usize = 256 * 1024;
 pub const QUEUE_CAPACITY: usize = 64;

@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 use tdector_app::api::{self, ApiError, BatchRequest, BatchStage, Mutation};
 use tdector_app::{Command, Session};
-use tdector_core::enums::CommentTarget;
 use tdector_eval::{FormationType, TokenizationRule};
 
 fn batch(commands: Vec<Mutation>) -> BatchRequest {
@@ -39,7 +38,7 @@ fn fixture() -> Session {
             })
             .expect("gloss");
     }
-    // Runtime order deliberately differs from the saved format's sorted order.
+    // Rule IDs retain insertion order across saves.
     for (description, command) in [
         ("Z plural", r#"fn transform(word) { word + "s" }"#),
         ("A identity", "fn transform(word) { word }"),
@@ -61,7 +60,7 @@ fn fixture() -> Session {
         .expect("formation");
     session
         .execute(Command::SetWordComment {
-            target: CommentTarget::BaseWord("cat".into()),
+            target: session.token_comment(1, 0).unwrap().0,
             comment: "inherited base note".into(),
         })
         .expect("base comment");
@@ -127,7 +126,8 @@ fn failed_batch_preserves_content_counters_rules_caches_and_save_authority() {
     assert!(!session.is_dirty());
     assert_eq!(session.project().formation_rules[0].description, "Z plural");
     assert_eq!(
-        session.project().segments[0].tokens[0].formation_rule_indices,
+        tdector_app::annotate_token(session.project(), &session.project().segments[0].tokens[0])
+            .formation_rule_indices,
         [0]
     );
     assert!(Rc::ptr_eq(
@@ -201,7 +201,8 @@ fn preview_is_discardable_and_commit_advances_once_with_shared_comment_semantics
     assert!(!session.acknowledge_saved(snapshot.token));
     assert_eq!(session.project().formation_rules[0].description, "Z plural");
     assert_eq!(
-        session.project().segments[0].tokens[0].formation_rule_indices,
+        tdector_app::annotate_token(session.project(), &session.project().segments[0].tokens[0])
+            .formation_rule_indices,
         [0]
     );
     let after = session.lookup_maps();
@@ -230,6 +231,67 @@ fn preview_is_discardable_and_commit_advances_once_with_shared_comment_semantics
         assert_eq!(annotation.editable_comment, "");
         assert_eq!(annotation.display_comment, "inherited base note");
     }
+}
+
+#[test]
+fn creating_a_missing_vocabulary_root_counts_as_a_change_even_for_an_empty_gloss() {
+    let mut session = Session::default();
+    session
+        .load_json(
+            r#"{
+        "version":4,"last_word_id":12,
+        "words":[{"id":3,"spelling":"dog","formation":null}],
+        "sentences":[{"words":[3],"meaning":""}]
+    }"#,
+        )
+        .expect("project with a retired ID");
+    let revision = session.revision();
+    let text_revision = session.text_revision();
+    let before = session.save_snapshot().expect("snapshot");
+    let edit = Mutation::SetGloss {
+        word_id: None,
+        word: "cat".into(),
+        meaning: String::new(),
+    };
+    let prepared =
+        api::prepare_batch(&session, batch(vec![edit.clone(), edit.clone()])).expect("stage");
+    assert!(prepared.receipt().commands[0].changed);
+    assert!(!prepared.receipt().commands[1].changed);
+    assert_eq!(prepared.projected_revision(), revision + 1);
+    assert_eq!(
+        session.save_snapshot().expect("unchanged").bytes,
+        before.bytes
+    );
+    assert!(!session.is_dirty());
+
+    assert!(
+        api::commit_batch(&mut session, prepared)
+            .expect("commit")
+            .changed
+    );
+    assert_eq!(session.resolve_word("cat").expect("new root"), 13);
+    assert_eq!(session.revision(), revision + 1);
+    assert_eq!(session.text_revision(), text_revision);
+    assert!(session.is_dirty());
+    let saved = session.save_snapshot().expect("saved");
+    assert!(session.acknowledge_saved(saved.token));
+    let clear = Mutation::SetGloss {
+        word_id: None,
+        word: "dog".into(),
+        meaning: String::new(),
+    };
+    let noop = api::prepare_batch(&session, batch(vec![clear, edit])).expect("stage no-op");
+    assert!(
+        !api::commit_batch(&mut session, noop)
+            .expect("commit no-op")
+            .changed
+    );
+    assert_eq!(
+        session.save_snapshot().expect("unchanged").bytes,
+        saved.bytes
+    );
+    assert_eq!(session.revision(), revision + 1);
+    assert!(!session.is_dirty());
 }
 
 #[test]
@@ -335,10 +397,7 @@ fn prepared_load_preserves_live_state_until_commit_and_invalidates_old_authority
         maps.1.as_ref().expect("usages"),
         after.1.as_ref().expect("usages")
     ));
-    assert_eq!(
-        session.project().formation_rules[0].description,
-        "A identity"
-    );
+    assert_eq!(session.project().formation_rules[0].description, "Z plural");
     let current = session.save_snapshot().expect("snapshot");
     assert_eq!(current.bytes, snapshot.bytes);
     assert!(session.acknowledge_saved(current.token));
@@ -388,9 +447,10 @@ fn staged_script_execution_does_not_populate_the_live_ast_cache() {
     );
     drop(candidate);
     assert!(
-        session.project().segments[0].tokens[0]
-            .formation_rule_indices
-            .is_empty()
+        session
+            .project()
+            .formation(&session.project().segments[0].tokens[0])
+            .is_none()
     );
 }
 

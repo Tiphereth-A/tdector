@@ -40,9 +40,14 @@ impl DecryptionApp {
                         family: font_family.clone(),
                     };
                     let old_base_word = dialog.base_word.clone();
+                    let old_parent = dialog.parent_id;
                     let old_rule = dialog.selected_rule;
 
-                    ui.label("Base word:");
+                    let words = &self.session.project().words;
+                    if let Some(number) = words.copy_number(&dialog.selected_word, dialog.word_id) {
+                        ui.strong(format!("Editing copy #{number}"));
+                    }
+                    ui.label("Parent word:");
                     if ui
                         .add(
                             egui::TextEdit::singleline(&mut dialog.base_word)
@@ -51,7 +56,7 @@ impl DecryptionApp {
                         )
                         .changed()
                     {
-                        dialog.related_words = self.find_related_words(&dialog.base_word);
+                        crate::ui::drafts::refresh_related_words(&self.session, &mut dialog);
                     }
                     if !dialog.base_word.is_empty() && !dialog.related_words.is_empty() {
                         ui.label("Related words:");
@@ -65,6 +70,32 @@ impl DecryptionApp {
                     }
 
                     ui.separator();
+                    if old_base_word != dialog.base_word {
+                        dialog.parent_id = None;
+                    }
+                    if words.has_duplicates(&dialog.base_word) {
+                        ui.label("Choose the parent copy");
+                        crate::ui::managed::scroll_area(
+                            ui,
+                            "parents",
+                            egui::ScrollArea::vertical().max_height(132.0),
+                        )
+                        .show(ui, |ui| {
+                            for parent in words.matching(&dialog.base_word) {
+                                if parent.id == dialog.word_id {
+                                    continue;
+                                }
+                                let label = super::word_edit::word_label(words, parent);
+                                let response =
+                                    ui.radio_value(&mut dialog.parent_id, Some(parent.id), label);
+                                if dialog.parent_id.is_none() || dialog.parent_id == Some(parent.id)
+                                {
+                                    crate::ui::managed::focus_response(ui, "parent-id", &response);
+                                }
+                            }
+                        });
+                        ui.separator();
+                    }
                     ui.label("Formation rules:");
                     let selected_text = dialog
                         .selected_rule
@@ -112,51 +143,39 @@ impl DecryptionApp {
                         });
 
                     crate::ui::managed::focus_response(ui, "rule", &rule_response.response);
-                    if dialog.preview.is_empty()
-                        || dialog.base_word != old_base_word
-                        || dialog.selected_rule != old_rule
-                    {
+                    if dialog.base_word != old_base_word || dialog.selected_rule != old_rule {
                         crate::ui::drafts::refresh_word_formation(&self.session, &mut dialog);
+                    } else if dialog.parent_id != old_parent {
+                        crate::ui::drafts::refresh_formation_parents(&self.session, &mut dialog);
                     }
 
-                    if !dialog.preview.is_empty() {
+                    let command = dialog.command(&self.session);
+                    if let Some(preview) = dialog.spelling_preview()
+                        && !preview.is_empty()
+                    {
                         ui.separator();
                         ui.horizontal_wrapped(|ui| {
                             ui.label("Preview:");
-                            ui.label(
-                                egui::RichText::new(&dialog.preview)
-                                    .family(font_family)
-                                    .strong(),
-                            );
+                            ui.label(egui::RichText::new(preview).family(font_family).strong());
                         });
-                        if dialog.preview == dialog.selected_word {
+                        if command.is_ok() {
                             ui.colored_label(egui::Color32::GREEN, "Preview matches selected word");
-                        } else {
-                            ui.colored_label(
-                                egui::Color32::RED,
-                                "Preview does not match selected word",
-                            );
                         }
+                    }
+                    if dialog.selected_rule.is_some()
+                        && let Err(error) = &command
+                    {
+                        ui.colored_label(ui.visuals().error_fg_color, error.to_string());
                     }
 
                     ui.separator();
                     ui.horizontal(|ui| {
                         if ui
-                            .add_enabled(
-                                dialog.selected_rule.is_some() && !dialog.base_word.is_empty(),
-                                egui::Button::new("Apply Rule"),
-                            )
+                            .add_enabled(command.is_ok(), egui::Button::new("Apply Rule"))
                             .clicked()
-                            && let Some(rule) = dialog.selected_rule
+                            && let Ok(command) = command
                         {
-                            should_close = self.apply_command(
-                                tdector_app::Command::ApplyFormationRule {
-                                    word: dialog.selected_word.clone(),
-                                    base_word: dialog.base_word.clone(),
-                                    rule,
-                                },
-                                ctx,
-                            );
+                            should_close = self.apply_command(command, ctx);
                         }
                         if ui.button("Cancel").clicked() {
                             should_close = true;

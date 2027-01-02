@@ -52,6 +52,23 @@ impl DecryptionApp {
         ctx: &egui::Context,
     ) -> tdector_app::Result<tdector_app::CommandOutcome> {
         let text_revision = self.session.text_revision();
+        let merged_words = match command {
+            Command::MergeWords {
+                source,
+                destination,
+            } => Some((source, destination)),
+            _ => None,
+        };
+        let vocabulary_changed = matches!(
+            command,
+            Command::SetGloss { .. }
+                | Command::SetGlossById { .. }
+                | Command::ApplyFormationRule { .. }
+                | Command::ApplyFormationById { .. }
+                | Command::RemoveFormationRule { .. }
+                | Command::MergeWords { .. }
+                | Command::CopyWord { .. }
+        );
         match self.session.execute_with_row_moves(command) {
             Ok(outcome) => {
                 if outcome.changed {
@@ -59,6 +76,32 @@ impl DecryptionApp {
                     self.update_title(ctx);
                     if !outcome.moved_segments.is_empty() {
                         self.remap_segment_targets(&outcome.moved_segments, ctx);
+                    }
+                    // A copy, assignment or merge can replace the word at the
+                    // same coordinates without changing its displayed text.
+                    if let Some(d) = &self.remove_formation_rule_popup
+                        && d.target(&self.session).is_none()
+                    {
+                        self.remove_formation_rule_popup = None;
+                    }
+                    if let Some(d) = &self.word_edit
+                        && d.target(&self.session).is_none()
+                    {
+                        self.word_edit = None;
+                    }
+                    if let Some(dialog) = &mut self.update_comment_popup {
+                        dialog.refresh(&self.session);
+                    }
+                    // A word edit can change the available parents or make a proposed link cyclic.
+                    if vocabulary_changed && let Some(dialog) = &mut self.word_formation_popup {
+                        // Follow the same redirect as the word table, even if
+                        // several possible parents still share the spelling.
+                        if let Some((source, destination)) = merged_words
+                            && dialog.parent_id == Some(source)
+                        {
+                            dialog.parent_id = Some(destination);
+                        }
+                        crate::ui::drafts::refresh_formation_parents(&self.session, dialog);
                     }
                     if text_revision != self.session.text_revision() {
                         self.refresh_similarity_views();
@@ -97,9 +140,13 @@ impl DecryptionApp {
             self.formatting_chain_popup
                 .as_mut()
                 .map(|d| &mut d.sentence_idx),
+            self.word_edit.as_mut().map(|d| &mut d.segment),
             self.remove_formation_rule_popup
                 .as_mut()
                 .map(|d| &mut d.sentence_idx),
+            self.update_comment_popup
+                .as_mut()
+                .map(|d| &mut d.segment_idx),
             self.update_sentence_comment_popup
                 .as_mut()
                 .map(|d| &mut d.segment_idx),
@@ -373,11 +420,6 @@ impl DecryptionApp {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
-    }
-
-    pub(crate) fn find_related_words(&self, prefix: &str) -> Vec<String> {
-        self.session
-            .related_words(prefix, crate::consts::domain::DEFAULT_RELATED_WORDS_COUNT)
     }
 
     pub(crate) fn process_pending_file_operations(&mut self, ctx: &egui::Context) {
@@ -749,7 +791,7 @@ mod tests {
         assert_eq!(pinned_scores, &displayed_scores);
 
         assert!(app.apply_command(
-            Command::RemoveFormationRule {
+            Command::PopFormationRule {
                 segment: 0,
                 token: 0
             },

@@ -2,6 +2,18 @@ use serde_json::json;
 use tdector_file::io::generate_typst_content;
 use tdector_file::project::{Project, Segment, Token, load_project_from_json};
 
+fn assign_words(project: &mut Project, glosses: &[(&str, &str)]) {
+    for token in &mut project.segments[0].tokens {
+        token.word_id = project
+            .words
+            .insert(token.original.clone(), String::new(), None)
+            .expect("insert token");
+        if let Some((_, gloss)) = glosses.iter().find(|(word, _)| *word == token.original) {
+            project.words.set_gloss(token.word_id, (*gloss).into());
+        }
+    }
+}
+
 fn derived_project() -> Project {
     load_project_from_json(json!({
         "version": 2,
@@ -47,9 +59,8 @@ fn typst_exports_derived_base_gloss_and_escaped_formation_chain() {
 #[test]
 fn typst_uses_the_current_shared_gloss_for_every_derived_form() {
     let mut project = derived_project();
-    project
-        .vocabulary
-        .insert("stem".into(), "new meaning".into());
+    let stem = project.segments[0].tokens[0].word_id;
+    assert!(project.words.set_gloss(stem, "new meaning".into()));
     let output = generate_typst_content(&project);
 
     assert_eq!(output.matches("text(size: 8pt)[new meaning").count(), 3);
@@ -59,9 +70,8 @@ fn typst_uses_the_current_shared_gloss_for_every_derived_form() {
 
 #[test]
 fn typst_preserves_plain_tokens_empty_glosses_and_text_escaping() {
-    let project = Project {
+    let mut project = Project {
         project_name: "Plain [study]".into(),
-        vocabulary: [("#word".into(), "literal_*\r\n".into())].into(),
         segments: vec![Segment {
             tokens: vec![
                 Token {
@@ -78,6 +88,7 @@ fn typst_preserves_plain_tokens_empty_glosses_and_text_escaping() {
         }],
         ..Default::default()
     };
+    assign_words(&mut project, &[("#word", "literal_*\r\n")]);
     let output = generate_typst_content(&project);
 
     assert_eq!(
@@ -115,14 +126,10 @@ fn typst_adds_default_gaps_only_at_implicit_word_boundaries() {
         ..Default::default()
     };
     let mut project = Project {
-        vocabulary: [
-            ("12".into(), "twelve".into()),
-            ("30".into(), "thirty".into()),
-        ]
-        .into(),
         segments: vec![segment],
         ..Default::default()
     };
+    assign_words(&mut project, &[("12", "twelve"), ("30", "thirty")]);
     let joined = generate_typst_content(&project);
     assert!(joined.contains("text(size: 8pt)[twelve thirty]"));
     for text in ["12:30", "abcd", "well-being", "東京. end!"] {

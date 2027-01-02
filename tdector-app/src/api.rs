@@ -283,6 +283,8 @@ pub enum Query {
     },
     VocabGet {
         word: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        word_id: Option<crate::WordId>,
     },
     VocabSearch {
         text: String,
@@ -351,16 +353,30 @@ pub struct SegmentRecord {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CommentTargetRecord {
-    Segment { segment_id: SegmentId },
-    BaseWord { word: String },
-    FormattedWord { word: String },
+    Segment {
+        segment_id: SegmentId,
+    },
+    BaseWord {
+        word: String,
+        word_id: crate::WordId,
+    },
+    FormattedWord {
+        word: String,
+        word_id: crate::WordId,
+    },
 }
 
 impl From<CommentTarget> for CommentTargetRecord {
     fn from(target: CommentTarget) -> Self {
-        match target {
-            CommentTarget::BaseWord(word) => Self::BaseWord { word },
-            CommentTarget::FormattedWord(word) => Self::FormattedWord { word },
+        let CommentTarget {
+            word_id,
+            word,
+            derived,
+        } = target;
+        if derived {
+            Self::FormattedWord { word, word_id }
+        } else {
+            Self::BaseWord { word, word_id }
         }
     }
 }
@@ -368,9 +384,11 @@ impl From<CommentTarget> for CommentTargetRecord {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
 pub struct TokenRecord {
+    pub word_id: crate::WordId,
     pub token_index: usize,
     pub text: String,
     pub base_word: String,
+    pub base_word_id: crate::WordId,
     pub base_gloss: String,
     pub is_derived: bool,
     pub formation_rule_indices: Vec<usize>,
@@ -396,6 +414,7 @@ pub struct SegmentDetail {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
 pub struct VocabularyRecord {
+    pub word_id: crate::WordId,
     pub word: String,
     pub meaning: String,
     pub comment: String,
@@ -502,7 +521,11 @@ fn info(session: &Session) -> InfoResult {
             .iter()
             .map(|segment| segment.tokens.len())
             .sum(),
-        vocabulary_count: project.vocabulary.len(),
+        vocabulary_count: project
+            .words
+            .iter()
+            .filter(|w| w.formation.is_none())
+            .count(),
         rule_count: project.formation_rules.len(),
         project_format_version: tdector_core::consts::domain::PROJECT_VERSION,
     }
@@ -526,24 +549,13 @@ fn segment_record(session: &Session, segment_index: usize) -> Result<SegmentReco
     })
 }
 
-fn vocabulary_record(session: &Session, word: &str) -> Result<VocabularyRecord> {
-    let project = session.project();
-    let meaning = project
-        .vocabulary
-        .get(word)
-        .ok_or_else(|| ApiError::NotFound {
-            kind: "vocabulary entry",
-            value: word.to_owned(),
-        })?;
-    Ok(VocabularyRecord {
-        word: word.to_owned(),
-        meaning: meaning.clone(),
-        comment: project
-            .vocabulary_comments
-            .get(word)
-            .cloned()
-            .unwrap_or_default(),
-    })
+fn vocabulary_record(word: &tdector_core::project::Word) -> VocabularyRecord {
+    VocabularyRecord {
+        word_id: word.id,
+        word: word.spelling.clone(),
+        meaning: word.gloss.clone(),
+        comment: word.comment.clone(),
+    }
 }
 
 fn rule_record(rule_index: usize, rule: &FormationRule) -> RuleRecord {
@@ -607,12 +619,14 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 .map(|(token_index, token)| {
                     let annotation = annotate_token(session.project(), token);
                     TokenRecord {
+                        word_id: token.word_id,
                         token_index,
                         text: token.original.clone(),
                         base_word: annotation.base_word,
+                        base_word_id: annotation.base_word_id,
                         base_gloss: annotation.base_gloss,
                         is_derived: annotation.is_derived,
-                        formation_rule_indices: token.formation_rule_indices.clone(),
+                        formation_rule_indices: annotation.formation_rule_indices,
                         formation_descriptions: annotation.formation_descriptions,
                         display_comment: annotation.display_comment,
                         editable_comment: annotation.editable_comment,
@@ -630,24 +644,36 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
         }
         Query::VocabList { pagination } => {
             pagination.validate()?;
-            let mut words: Vec<_> = session.project().vocabulary.keys().collect();
-            words.sort();
-            let records = words
-                .into_iter()
-                .map(|word| vocabulary_record(session, word))
-                .collect::<Result<Vec<_>>>()?;
+            let mut words: Vec<_> = session
+                .project()
+                .words
+                .iter()
+                .filter(|w| w.formation.is_none())
+                .collect();
+            words.sort_by_key(|w| (&w.spelling, w.id));
+            let records = words.into_iter().map(vocabulary_record).collect();
             Ok(QueryResponse::Vocabulary(paginate(records, pagination)?))
         }
-        Query::VocabGet { word } => Ok(QueryResponse::VocabEntry(vocabulary_record(
-            session, &word,
-        )?)),
+        Query::VocabGet { word, word_id } => {
+            let root =
+                session
+                    .vocabulary_root(&word, word_id)?
+                    .ok_or_else(|| ApiError::NotFound {
+                        kind: "vocabulary entry",
+                        value: word.clone(),
+                    })?;
+            Ok(QueryResponse::VocabEntry(vocabulary_record(root)))
+        }
         Query::VocabSearch { text, limit } => {
             positive_limit(limit)?;
-            let items = session
-                .related_words(&text, limit)
-                .into_iter()
-                .map(|word| vocabulary_record(session, &word))
-                .collect::<Result<Vec<_>>>()?;
+            let spellings = session.related_words(&text, limit);
+            let items = spellings
+                .iter()
+                .flat_map(|word| session.project().words.matching(word))
+                .filter(|w| w.formation.is_none())
+                .take(limit)
+                .map(vocabulary_record)
+                .collect();
             Ok(QueryResponse::VocabSearch(Items { items }))
         }
         Query::CommentGet {
@@ -772,10 +798,11 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
         } => {
             let segment_index = session.resolve_segment(segment_id)?;
             let token = crate::get_token(session.project(), segment_index, token_index)?;
+            let annotation = annotate_token(session.project(), token);
             let steps = session
                 .formation_chain(segment_index, token_index)?
                 .into_iter()
-                .zip(&token.formation_rule_indices)
+                .zip(&annotation.formation_rule_indices)
                 .map(|(step, &rule_index)| FormationStepRecord {
                     rule_index,
                     description: step.description,
@@ -787,7 +814,7 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
                 segment_id,
                 token_index,
                 word: token.original.clone(),
-                base_word: token.base_word.as_ref().unwrap_or(&token.original).clone(),
+                base_word: annotation.base_word,
                 steps,
             }))
         }
@@ -800,6 +827,8 @@ pub fn query(session: &mut Session, request: Query) -> Result<QueryResponse> {
 pub enum Mutation {
     SetGloss {
         word: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        word_id: Option<crate::WordId>,
         meaning: String,
     },
     SetTranslation {
@@ -857,7 +886,17 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
         moved_segments: BTreeMap::new(),
     };
     let command = match request {
-        Mutation::SetGloss { word, meaning } => Command::SetGloss { word, meaning },
+        Mutation::SetGloss {
+            word,
+            word_id,
+            meaning,
+        } => match word_id {
+            Some(word_id) => {
+                session.vocabulary_root(&word, Some(word_id))?;
+                Command::SetGlossById { word_id, meaning }
+            }
+            None => Command::SetGloss { word, meaning },
+        },
         Mutation::SetTranslation {
             segment_id,
             translation,
@@ -873,7 +912,6 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
             let segment_index = session.resolve_segment(segment_id)?;
             if let Some(token_index) = token_index {
                 let (target, _) = session.token_comment(segment_index, token_index)?;
-                // Plain token words are included by the project exporter even without an explicit gloss entry. Formed token targets were validated when loaded or formed, so both targets persist.
                 receipt.scope = Some("shared word comment across matching occurrences".into());
                 Command::SetWordComment { target, comment }
             } else {
@@ -903,7 +941,7 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
             rule_index,
         } => {
             let index = resolve_rule(session, &RuleSelector { rule, rule_index })?;
-            receipt.scope = Some("all occurrences of the selected surface word".into());
+            receipt.scope = Some("all occurrences matching the selected word ID".into());
             Command::ApplyFormationRule {
                 word,
                 base_word: base,
@@ -914,10 +952,8 @@ pub fn apply_mutation(session: &mut Session, request: Mutation) -> Result<Mutati
             segment_id,
             token_index,
         } => {
-            receipt.scope = Some(
-                "all occurrences matching the selected surface, base, and formation chain".into(),
-            );
-            Command::RemoveFormationRule {
+            receipt.scope = Some("all occurrences matching the selected word ID".into());
+            Command::PopFormationRule {
                 segment: session.resolve_segment(segment_id)?,
                 token: token_index,
             }

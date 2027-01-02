@@ -1,24 +1,20 @@
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::str::FromStr;
 
 pub use tdector_eval::FormationRule;
 
-/// Represents a single token (word or character) within a segment. Tokens track their original form and can reference word formation rules for derived words.
-#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub use crate::words::{Formation, Word, WordId, WordTable};
+
+/// An occurrence. Text processing also uses tokens before a project assigns IDs.
+/// The spelling is cached for display and text search and is never an identity.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Token {
-    /// The actual text representation of the token as it appears in the source
     pub original: String,
-
-    /// If this token is a derived form, `base_word` stores the root word. Skipped during serialization since it can be reconstructed from formation rules.
-    #[serde(skip)]
-    pub base_word: Option<String>,
-
-    /// Indices into the Project's `formation_rules` that were applied to `base_word` to create original. Empty if this is an original vocabulary token (not derived).
-    #[serde(skip)]
-    pub formation_rule_indices: Vec<usize>,
+    #[serde(default)]
+    pub word_id: WordId,
 }
 
 /// Represents a logical unit of text containing tokens and its translation. Typically corresponds to a sentence or line from the original source.
@@ -101,18 +97,8 @@ pub struct Project {
     /// Exact Rhai source used to import the rows, if recorded by the importing app.
     pub tokenizer: Option<String>,
 
-    /// Map of word -> definition for the project vocabulary. Deduplicates words across all segments to minimize file size.
-    pub vocabulary: HashMap<String, String>,
-
-    /// Comments/notes for vocabulary words, separate from definitions
-    pub vocabulary_comments: HashMap<String, String>,
-
-    /// Comments for derived/formatted words created by applying formation rules
-    pub formatted_word_comments: HashMap<String, String>,
-
-    /// Distinct unreferenced derivations for each commented spelling. The
-    /// spelling is shared, but different roots or rule chains stay distinct.
-    pub retained_formatted_words: BTreeMap<String, BTreeSet<Token>>,
+    /// All word identities, including parents that have no occurrences.
+    pub words: WordTable,
 
     /// All text segments in the project
     pub segments: Vec<Segment>,
@@ -188,30 +174,16 @@ impl schemars::JsonSchema for SegmentId {
 }
 
 impl Project {
-    /// Include unreferenced derivations only for vocabulary maintenance.
-    /// Lookups, similarity and row operations use the actual segments.
-    pub fn vocabulary_tokens(&self) -> impl Iterator<Item = &Token> {
-        self.segments
-            .iter()
-            .flat_map(|segment| &segment.tokens)
-            .chain(self.retained_formatted_words.values().flatten())
+    pub fn formation(&self, token: &Token) -> Option<Formation> {
+        self.words.get(token.word_id)?.formation
     }
 
-    pub fn retained_formations(&self, word: &str) -> impl Iterator<Item = &Token> {
-        self.retained_formatted_words
-            .get(word)
-            .into_iter()
-            .flatten()
-    }
-
-    /// An active occurrence supersedes only its own retained chain.
-    pub fn mark_formation_active(&mut self, token: &Token) {
-        if let Some(candidates) = self.retained_formatted_words.get_mut(&token.original) {
-            candidates.remove(token);
-            if candidates.is_empty() {
-                self.retained_formatted_words.remove(&token.original);
-            }
-        }
+    /// Follow parent IDs, even when several roots share a spelling.
+    pub fn base_gloss(&self, token: &Token) -> &str {
+        self.words
+            .ancestors(token.word_id)
+            .last()
+            .map_or("", |word| word.gloss.as_str())
     }
 
     pub fn sentence_count(&self) -> usize {
@@ -229,14 +201,7 @@ impl Project {
         let mut groups = HashMap::new();
         let mut order = Vec::with_capacity(self.dictionary_item_count());
         for (offset, item) in self.segments[start..].iter().enumerate() {
-            // A saved keyword identifies a root and rule chain, even when
-            // different derivations happen to produce the same spelling.
-            let keyword = item.tokens.first().map(|token| {
-                (
-                    token.base_word.as_deref().unwrap_or(&token.original),
-                    token.formation_rule_indices.as_slice(),
-                )
-            });
+            let keyword = item.tokens.first().map(|token| token.word_id);
             let next = groups.len();
             let group = *groups.entry(keyword).or_insert(next);
             order.push((group, offset));

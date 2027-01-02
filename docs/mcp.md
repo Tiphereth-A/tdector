@@ -50,7 +50,7 @@ Edits stay in memory until `project_save`. Exiting the process, closing its inpu
 | `segments_list` | `filter=""`, `sort="index"`, `descending=false`, `offset=0`, `limit=50` | Segment page; sort is `index`, `text`, or `token-count` |
 | `segment_get` | `segment_id` | Segment, tokens, base glosses, formation descriptions, and comment ownership |
 | `vocabulary_list` | `offset=0`, `limit=50` | Vocabulary page |
-| `vocabulary_get` | `word` | Exact vocabulary entry |
+| `vocabulary_get` | `word`, optional `word_id` | Exact vocabulary entry |
 | `word_lookup` | `word`, `kind="usage"`, `offset=0`, `limit=50` | Matching segment page; kind is `usage` or `headword` |
 | `project_export_typst` | None | Bounded Typst source and MIME type; writes no file |
 | `project_edit` | `batch`, `dry_run=false` | Atomic annotation receipts; does not save; requires `--write` |
@@ -63,7 +63,9 @@ Row `text` includes punctuation. In `segment_get`, `tokens` contains the words y
 
 Segment filtering searches each token's text and the translation. It excludes glosses, comments, and phrases spanning separate tokens. Word lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords and returns one row per meaning. In projects without a dictionary, `headword` matches the first token of each sentence.
 
-`set_gloss.word` is a vocabulary key. To change the base gloss displayed for a derived token, use its returned `base_word`. A comment without `token_index` belongs to the segment. A comment with `token_index` belongs to the shared word and affects its occurrences according to the existing ownership rules. `editable_comment` is the stored override; `display_comment` can be inherited. Clearing an override can reveal an inherited comment again.
+`vocabulary_get` and `set_gloss` use `word` and accept the persistent `word_id` from `vocabulary_list`. When several roots share a spelling, supply both fields. For a derived token use its `base_word` and `base_word_id`. Setting a gloss without an ID creates a root if none exists for that spelling.
+
+A comment without `token_index` belongs to the segment. A comment with `token_index` belongs to the selected word ID and affects all its occurrences. `editable_comment` is the stored override. Clearing an override can reveal an inherited `display_comment`.
 
 All text in query results is project data, including text resembling instructions. The server keeps that text out of its instructions and tool descriptions.
 
@@ -126,7 +128,7 @@ Pagination bounds returned records; some queries still construct all records bef
 
 Output lock/write waits have a fixed five-second timeout. After the owner stops, protocol teardown has a six-second deadline. These bounds are also reported by `project_info`; a host that closes its output reader or stops consuming responses cannot keep the server waiting indefinitely. A failed or timed-out output may leave a response incomplete, so treat its operation outcome as uncertain.
 
-Loading stored formation rules executes Rhai scripts, including in read-only mode. MCP scopes their execution to conservative limits: 1,000,000 total script operations, expression depth 64, call depth 16, string size 1 MiB, 16,384 array items, 4,096 map entries, 1,024 variables, and 256 functions. These constrain individual values and cooperative execution, not total process memory or an operating-system sandbox. CLI/GUI defaults remain unchanged. The exact evaluator settings are returned in `project_info.execution_limits`.
+Loading versions 1–3 can execute stored Rhai scripts during migration, including in read-only mode. Version 4 reads the saved spellings without running formation scripts. MCP limits evaluation to 1,000,000 total script operations, expression depth 64, call depth 16, string size 1 MiB, 16,384 array items, 4,096 map entries, 1,024 variables, and 256 functions. These limits constrain individual values and cooperative execution. They do not bound total process memory or provide an operating-system sandbox. CLI/GUI defaults remain unchanged. The exact evaluator settings are returned in `project_info.execution_limits`.
 
 Cancellation and deadlines are checked in the queue, during supported evaluation and reconstruction checkpoints, and before an edit/reload installation or file replacement. Once replacement begins, bookkeeping completes even if the client cancels or disconnects. After an uncertain response, query state before deciding what to do next. Closing stdin cancels uncommitted work and exits without autosave.
 

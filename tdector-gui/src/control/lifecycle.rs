@@ -1,6 +1,7 @@
 //! Window identities and pending presentation requests. Drafts remain in typed UI state.
 use super::protocol::ControlError;
 use crate::enums::{CommentTarget, PinnedPopup};
+use crate::ui::popups::word_edit::Edit;
 use crate::ui::states::state::DecryptionApp;
 use eframe::egui;
 use serde::Serialize;
@@ -134,6 +135,7 @@ impl WindowRegistry {
             // Token text can change while the same coordinate-addressed window stays open.
             before.get("segment") == after.get("segment")
                 && before.get("token") == after.get("token")
+                && before.get("word_id") == after.get("word_id")
         } else {
             before == after
         }
@@ -193,19 +195,18 @@ impl DecryptionApp {
         if let Some((word, _)) = &self.similar_tokens_popup {
             live.push(("similar-tokens", json!({"word":word}), None, true));
         }
-        if let Some((word, segment, token, _)) = &mut self.word_menu_popup {
-            if let Some(current) = self
+        if let Some((word, segment, token, _)) = &mut self.word_menu_popup
+            && let Some(current) = self
                 .session
                 .project()
                 .segments
                 .get(*segment)
                 .and_then(|s| s.tokens.get(*token))
-            {
-                word.clone_from(&current.original);
-            }
+        {
+            word.clone_from(&current.original);
             live.push((
                 "word-menu",
-                json!({"word":word,"segment":segment,"token":token}),
+                json!({"word":word,"segment":segment,"token":token,"word_id":current.word_id}),
                 None,
                 false,
             ));
@@ -213,10 +214,20 @@ impl DecryptionApp {
         if let Some((segment, _)) = &self.sentence_menu_popup {
             live.push(("segment-menu", json!({"segment":segment}), None, false));
         }
+        if let Some(d) = &self.word_edit
+            && let Some(word) = d.target(&self.session)
+        {
+            live.push((
+                d.edit.kind(),
+                json!({"segment":d.segment,"token":d.token,"word":word.spelling,"word_id":d.id}),
+                None,
+                false,
+            ));
+        }
         if let Some(d) = &self.word_formation_popup {
             live.push((
                 "word-formation",
-                json!({"word":d.selected_word}),
+                json!({"word":d.selected_word,"word_id":d.word_id}),
                 None,
                 true,
             ));
@@ -226,7 +237,12 @@ impl DecryptionApp {
         }
         if let Some(d) = &mut self.remove_formation_rule_popup {
             crate::ui::drafts::refresh_remove_formation(&self.session, d);
-            live.push(("remove-formation-rule", json!({"segment":d.sentence_idx,"token":d.word_idx,"word":self.session.project().segments.get(d.sentence_idx).and_then(|s| s.tokens.get(d.word_idx)).map(|t|t.original.as_str()).unwrap_or_default()}), None, true));
+            live.push((
+                "remove-formation-rule",
+                json!({"segment":d.sentence_idx,"token":d.word_idx,"word":d.formatted_word,"word_id":d.word_id}),
+                None,
+                true,
+            ));
         }
         if self.new_formation_rule_popup.is_some() {
             live.push(("new-formation-rule", json!({}), None, true));
@@ -234,7 +250,7 @@ impl DecryptionApp {
         if let Some(d) = &self.update_comment_popup {
             live.push((
                 "word-comment",
-                word_comment_target(&d.word, &d.target),
+                word_comment_target(d.word(), &d.target),
                 None,
                 true,
             ));
@@ -375,7 +391,9 @@ impl DecryptionApp {
                 let prefix = format!("g{generation}:");
                 let name = name.strip_prefix(&prefix).unwrap_or(name);
                 window.focus = Some(name.into());
-                let order = if matches!(window.kind.as_str(), "word-menu" | "segment-menu") {
+                let order = if matches!(window.kind.as_str(), "word-menu" | "segment-menu")
+                    || Edit::from_kind(&window.kind).is_some()
+                {
                     egui::Order::Foreground
                 } else {
                     egui::Order::Middle

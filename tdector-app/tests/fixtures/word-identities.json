@@ -1,0 +1,27 @@
+{
+  "version": 4,
+  "project_name": "Two branches of cats",
+  "formation": [
+    {"description":"Plural A","type":"inflection","command":"fn transform(word) { word + \"s\" }"},
+    {"description":"Plural B","type":"inflection","command":"fn transform(word) { word + \"s\" }"},
+    {"description":"Add a","type":"derivation","command":"fn transform(word) { word + \"a\" }"},
+    {"description":"Add b","type":"derivation","command":"fn transform(word) { word + \"b\" }"},
+    {"description":"Add x","type":"derivation","command":"fn transform(word) { word + \"x\" }"}
+  ],
+  "last_word_id": 6,
+  "words": [
+    {"id":1,"spelling":"cat","gloss":"feline","comment":"root","formation":null},
+    {"id":2,"spelling":"cats","gloss":"","comment":"first","formation":{"parent_id":1,"rule_id":1}},
+    {"id":3,"spelling":"cats","gloss":"","comment":"second","formation":{"parent_id":1,"rule_id":2}},
+    {"id":4,"spelling":"catsa","gloss":"","comment":"a","formation":{"parent_id":2,"rule_id":3}},
+    {"id":5,"spelling":"catsb","gloss":"","comment":"b","formation":{"parent_id":3,"rule_id":4}},
+    {"id":6,"spelling":"catsbx","gloss":"","comment":"bx","formation":{"parent_id":5,"rule_id":5}}
+  ],
+  "sentences": [
+    {"words":[1,2,3,4,5,6,3],"meaning":"The final cats shares its comment with cats #2."}
+  ],
+  "dictionary": [
+    {"keyword":2,"items":[{"words":[3],"meaning":"First branch"}]},
+    {"keyword":3,"items":[{"words":[2],"meaning":"Second branch"}]}
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "project_name": "epigraph",
   "formation": [{
     "description": "Future Tense Verb",
@@ -30,499 +30,921 @@
     "type": "inflection",
     "command": "fn transform(word) { word + \"󰀀\" }"
   }],
-  "vocabulary": {
-    "original": [{
-      "word": "󰀈󰀣󰀪",
-      "meaning": "Shurabi",
-      "comment": ""
-    }, {
-      "word": "󰀉󰀕󰀙",
-      "meaning": "work",
-      "comment": ""
-    }, {
-      "word": "󰀉󰀯",
-      "meaning": "conque",
-      "comment": ""
-    }, {
-      "word": "󰀊󰀚󰀢",
-      "meaning": "speak",
-      "comment": ""
-    }, {
-      "word": "󰀊󰀲",
-      "meaning": "man",
-      "comment": ""
-    }, {
-      "word": "󰀐󰀊󰀒",
-      "meaning": "of",
-      "comment": ""
-    }, {
-      "word": "󰀓󰀨",
-      "meaning": "wise",
-      "comment": ""
-    }, {
-      "word": "󰀔󰀉",
-      "meaning": "gift",
-      "comment": ""
-    }, {
-      "word": "󰀔󰀮",
-      "meaning": "all",
-      "comment": ""
-    }, {
-      "word": "󰀔󰀳",
-      "meaning": "with",
-      "comment": ""
-    }, {
-      "word": "󰀕󰀊",
-      "meaning": "god",
-      "comment": ""
-    }, {
-      "word": "󰀕󰀱󰀣",
-      "meaning": "stop",
-      "comment": ""
-    }, {
-      "word": "󰀖󰀔",
-      "meaning": "must",
-      "comment": ""
-    }, {
-      "word": "󰀖󰀢",
-      "meaning": "great",
-      "comment": ""
-    }, {
-      "word": "󰀗󰀎",
-      "meaning": "prepare",
-      "comment": ""
-    }, {
-      "word": "󰀗󰀸",
-      "meaning": "first",
-      "comment": ""
-    }, {
-      "word": "󰀙󰀖",
-      "meaning": "hide",
-      "comment": ""
-    }, {
-      "word": "󰀚󰀐󰀍",
-      "meaning": "contact",
-      "comment": ""
-    }, {
-      "word": "󰀛󰀘",
-      "meaning": "next",
-      "comment": ""
-    }, {
-      "word": "󰀛󰀞",
-      "meaning": "language",
-      "comment": ""
-    }, {
-      "word": "󰀜󰀥",
-      "meaning": "this",
-      "comment": ""
-    }, {
-      "word": "󰀝󰀉󰀪",
-      "meaning": "we",
-      "comment": ""
-    }, {
-      "word": "󰀝󰀓󰀩",
-      "meaning": "commence",
-      "comment": ""
-    }, {
-      "word": "󰀝󰀞",
-      "meaning": "other",
-      "comment": ""
-    }, {
-      "word": "󰀝󰀲󰀖",
-      "meaning": "planet",
-      "comment": ""
-    }, {
-      "word": "󰀞󰀉",
-      "meaning": "child",
-      "comment": ""
-    }, {
-      "word": "󰀟󰀯󰀲",
-      "meaning": "create",
-      "comment": ""
-    }, {
-      "word": "󰀡󰀉",
-      "meaning": "not",
-      "comment": ""
-    }, {
-      "word": "󰀢󰀦",
-      "meaning": "fear",
-      "comment": ""
-    }, {
-      "word": "󰀤󰀛",
-      "meaning": "Nari",
-      "comment": ""
-    }, {
-      "word": "󰀤󰀩",
-      "meaning": "Shori",
-      "comment": ""
-    }, {
-      "word": "󰀥󰀒",
-      "meaning": "for",
-      "comment": ""
-    }, {
-      "word": "󰀥󰀓",
-      "meaning": "tribe",
-      "comment": ""
-    }, {
-      "word": "󰀦󰀗󰀑󰀟",
-      "meaning": "Pagomaru",
-      "comment": ""
-    }, {
-      "word": "󰀦󰀡",
-      "meaning": "above",
-      "comment": ""
-    }, {
-      "word": "󰀩󰀎",
-      "meaning": "home",
-      "comment": ""
-    }, {
-      "word": "󰀩󰀥󰀩",
-      "meaning": "teach",
-      "comment": ""
-    }, {
-      "word": "󰀩󰀵",
-      "meaning": "our",
-      "comment": ""
-    }, {
-      "word": "󰀫󰀪",
-      "meaning": "old",
-      "comment": ""
-    }, {
-      "word": "󰀫󰀳",
-      "meaning": "by",
-      "comment": ""
-    }, {
-      "word": "󰀬󰀓󰀶",
-      "meaning": "offering",
-      "comment": ""
-    }, {
-      "word": "󰀬󰀳󰀖󰀇",
-      "meaning": "Bakuzhati",
-      "comment": ""
-    }, {
-      "word": "󰀯󰀢",
-      "meaning": "power",
-      "comment": ""
-    }, {
-      "word": "󰀰󰀶",
-      "meaning": "is",
-      "comment": ""
-    }, {
-      "word": "󰀱",
-      "meaning": "and",
-      "comment": ""
-    }, {
-      "word": "󰀲󰀍󰀖󰀗",
-      "meaning": "Makudovu",
-      "comment": ""
-    }, {
-      "word": "󰀲󰀑",
-      "meaning": "new",
-      "comment": ""
-    }, {
-      "word": "󰀲󰀶",
-      "meaning": "stone",
-      "comment": ""
-    }, {
-      "word": "󰀳󰀈󰀠",
-      "meaning": "king",
-      "comment": ""
-    }, {
-      "word": "󰀳󰀑",
-      "meaning": "village",
-      "comment": ""
-    }, {
-      "word": "󰀴󰀨󰀔",
-      "meaning": "diamond",
-      "comment": ""
-    }, {
-      "word": "󰀴󰀲",
-      "meaning": "fight",
-      "comment": ""
-    }, {
-      "word": "󰀶󰀢󰀚",
-      "meaning": "temple",
-      "comment": ""
-    }, {
-      "word": "󰀶󰀪",
-      "meaning": "from",
-      "comment": ""
-    }, {
-      "word": "󰀸󰀸󰀿󰀼",
-      "meaning": "5811",
-      "comment": ""
-    }, {
-      "word": "󰀹󰀸",
-      "meaning": "12",
-      "comment": ""
-    }, {
-      "word": "󰀻",
-      "meaning": "4",
-      "comment": ""
-    }, {
-      "word": "󰀻󰀷󰀻󰀸",
-      "meaning": "1404",
-      "comment": ""
-    }, {
-      "word": "󰀻󰀼󰀸󰀺",
-      "meaning": "3154",
-      "comment": ""
-    }, {
-      "word": "󰀾",
-      "meaning": "7",
-      "comment": ""
-    }, {
-      "word": "󰀾󰀷󰀿",
-      "meaning": "807",
-      "comment": ""
-    }, {
-      "word": "󰀾󰀼󰀽󰀹",
-      "meaning": "2657",
-      "comment": ""
-    }, {
-      "word": "󰀾󰀽󰀹",
-      "meaning": "267",
-      "comment": ""
-    }, {
-      "word": "󰀾󰁀󰀼",
-      "meaning": "597",
-      "comment": ""
-    }, {
-      "word": "󰀿󰁀󰀸",
-      "meaning": "198",
-      "comment": ""
-    }],
-    "formatted": [{
-      "word": [0, 6],
-      "comment": ""
-    }, {
-      "word": [1, 6],
-      "comment": ""
-    }, {
-      "word": [2, 3],
-      "comment": ""
-    }, {
-      "word": [3, 0],
-      "comment": ""
-    }, {
-      "word": [3, 3],
-      "comment": ""
-    }, {
-      "word": [3, 5],
-      "comment": ""
-    }, {
-      "word": [4, 3],
-      "comment": ""
-    }, {
-      "word": [4, 4],
-      "comment": ""
-    }, {
-      "word": [4, 6],
-      "comment": ""
-    }, {
-      "word": [7, 6],
-      "comment": ""
-    }, {
-      "word": [8, 6],
-      "comment": ""
-    }, {
-      "word": [10, 4],
-      "comment": ""
-    }, {
-      "word": [10, 6],
-      "comment": ""
-    }, {
-      "word": [11, 0],
-      "comment": ""
-    }, {
-      "word": [12, 0],
-      "comment": ""
-    }, {
-      "word": [14, 5],
-      "comment": ""
-    }, {
-      "word": [16, 5],
-      "comment": ""
-    }, {
-      "word": [17, 0],
-      "comment": ""
-    }, {
-      "word": [19, 1],
-      "comment": ""
-    }, {
-      "word": [19, 4],
-      "comment": ""
-    }, {
-      "word": [19, 6],
-      "comment": ""
-    }, {
-      "word": [22, 0],
-      "comment": ""
-    }, {
-      "word": [23, 1],
-      "comment": ""
-    }, {
-      "word": [23, 6],
-      "comment": ""
-    }, {
-      "word": [24, 4],
-      "comment": ""
-    }, {
-      "word": [25, 6],
-      "comment": ""
-    }, {
-      "word": [26, 0],
-      "comment": ""
-    }, {
-      "word": [26, 3],
-      "comment": ""
-    }, {
-      "word": [28, 3],
-      "comment": ""
-    }, {
-      "word": [28, 5],
-      "comment": ""
-    }, {
-      "word": [29, 6],
-      "comment": ""
-    }, {
-      "word": [30, 6],
-      "comment": ""
-    }, {
-      "word": [32, 1],
-      "comment": ""
-    }, {
-      "word": [32, 2],
-      "comment": ""
-    }, {
-      "word": [32, 4],
-      "comment": ""
-    }, {
-      "word": [32, 6],
-      "comment": ""
-    }, {
-      "word": [33, 6],
-      "comment": ""
-    }, {
-      "word": [35, 6],
-      "comment": ""
-    }, {
-      "word": [36, 3],
-      "comment": ""
-    }, {
-      "word": [40, 6],
-      "comment": ""
-    }, {
-      "word": [41, 6],
-      "comment": ""
-    }, {
-      "word": [43, 0],
-      "comment": ""
-    }, {
-      "word": [45, 6],
-      "comment": ""
-    }, {
-      "word": [47, 6],
-      "comment": ""
-    }, {
-      "word": [48, 4],
-      "comment": ""
-    }, {
-      "word": [48, 6],
-      "comment": ""
-    }, {
-      "word": [50, 6],
-      "comment": ""
-    }, {
-      "word": [51, 5],
-      "comment": ""
-    }, {
-      "word": [52, 6],
-      "comment": ""
-    }]
-  },
+  "last_word_id": 114,
+  "words": [{
+    "id": 1,
+    "spelling": "󰀈󰀣󰀪",
+    "gloss": "Shurabi",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 2,
+    "spelling": "󰀉󰀕󰀙",
+    "gloss": "work",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 3,
+    "spelling": "󰀉󰀯",
+    "gloss": "conque",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 4,
+    "spelling": "󰀊󰀚󰀢",
+    "gloss": "speak",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 5,
+    "spelling": "󰀊󰀲",
+    "gloss": "man",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 6,
+    "spelling": "󰀐󰀊󰀒",
+    "gloss": "of",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 7,
+    "spelling": "󰀓󰀨",
+    "gloss": "wise",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 8,
+    "spelling": "󰀔󰀉",
+    "gloss": "gift",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 9,
+    "spelling": "󰀔󰀮",
+    "gloss": "all",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 10,
+    "spelling": "󰀔󰀳",
+    "gloss": "with",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 11,
+    "spelling": "󰀕󰀊",
+    "gloss": "god",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 12,
+    "spelling": "󰀕󰀱󰀣",
+    "gloss": "stop",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 13,
+    "spelling": "󰀖󰀔",
+    "gloss": "must",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 14,
+    "spelling": "󰀖󰀢",
+    "gloss": "great",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 15,
+    "spelling": "󰀗󰀎",
+    "gloss": "prepare",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 16,
+    "spelling": "󰀗󰀸",
+    "gloss": "first",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 17,
+    "spelling": "󰀙󰀖",
+    "gloss": "hide",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 18,
+    "spelling": "󰀚󰀐󰀍",
+    "gloss": "contact",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 19,
+    "spelling": "󰀛󰀘",
+    "gloss": "next",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 20,
+    "spelling": "󰀛󰀞",
+    "gloss": "language",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 21,
+    "spelling": "󰀜󰀥",
+    "gloss": "this",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 22,
+    "spelling": "󰀝󰀉󰀪",
+    "gloss": "we",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 23,
+    "spelling": "󰀝󰀓󰀩",
+    "gloss": "commence",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 24,
+    "spelling": "󰀝󰀞",
+    "gloss": "other",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 25,
+    "spelling": "󰀝󰀲󰀖",
+    "gloss": "planet",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 26,
+    "spelling": "󰀞󰀉",
+    "gloss": "child",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 27,
+    "spelling": "󰀟󰀯󰀲",
+    "gloss": "create",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 28,
+    "spelling": "󰀡󰀉",
+    "gloss": "not",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 29,
+    "spelling": "󰀢󰀦",
+    "gloss": "fear",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 30,
+    "spelling": "󰀤󰀛",
+    "gloss": "Nari",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 31,
+    "spelling": "󰀤󰀩",
+    "gloss": "Shori",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 32,
+    "spelling": "󰀥󰀒",
+    "gloss": "for",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 33,
+    "spelling": "󰀥󰀓",
+    "gloss": "tribe",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 34,
+    "spelling": "󰀦󰀗󰀑󰀟",
+    "gloss": "Pagomaru",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 35,
+    "spelling": "󰀦󰀡",
+    "gloss": "above",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 36,
+    "spelling": "󰀩󰀎",
+    "gloss": "home",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 37,
+    "spelling": "󰀩󰀥󰀩",
+    "gloss": "teach",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 38,
+    "spelling": "󰀩󰀵",
+    "gloss": "our",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 39,
+    "spelling": "󰀫󰀪",
+    "gloss": "old",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 40,
+    "spelling": "󰀫󰀳",
+    "gloss": "by",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 41,
+    "spelling": "󰀬󰀓󰀶",
+    "gloss": "offering",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 42,
+    "spelling": "󰀬󰀳󰀖󰀇",
+    "gloss": "Bakuzhati",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 43,
+    "spelling": "󰀯󰀢",
+    "gloss": "power",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 44,
+    "spelling": "󰀰󰀶",
+    "gloss": "is",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 45,
+    "spelling": "󰀱",
+    "gloss": "and",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 46,
+    "spelling": "󰀲󰀍󰀖󰀗",
+    "gloss": "Makudovu",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 47,
+    "spelling": "󰀲󰀑",
+    "gloss": "new",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 48,
+    "spelling": "󰀲󰀶",
+    "gloss": "stone",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 49,
+    "spelling": "󰀳󰀈󰀠",
+    "gloss": "king",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 50,
+    "spelling": "󰀳󰀑",
+    "gloss": "village",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 51,
+    "spelling": "󰀴󰀨󰀔",
+    "gloss": "diamond",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 52,
+    "spelling": "󰀴󰀲",
+    "gloss": "fight",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 53,
+    "spelling": "󰀶󰀢󰀚",
+    "gloss": "temple",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 54,
+    "spelling": "󰀶󰀪",
+    "gloss": "from",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 55,
+    "spelling": "󰀸󰀸󰀿󰀼",
+    "gloss": "5811",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 56,
+    "spelling": "󰀹󰀸",
+    "gloss": "12",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 57,
+    "spelling": "󰀻",
+    "gloss": "4",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 58,
+    "spelling": "󰀻󰀷󰀻󰀸",
+    "gloss": "1404",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 59,
+    "spelling": "󰀻󰀼󰀸󰀺",
+    "gloss": "3154",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 60,
+    "spelling": "󰀾",
+    "gloss": "7",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 61,
+    "spelling": "󰀾󰀷󰀿",
+    "gloss": "807",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 62,
+    "spelling": "󰀾󰀼󰀽󰀹",
+    "gloss": "2657",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 63,
+    "spelling": "󰀾󰀽󰀹",
+    "gloss": "267",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 64,
+    "spelling": "󰀾󰁀󰀼",
+    "gloss": "597",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 65,
+    "spelling": "󰀿󰁀󰀸",
+    "gloss": "198",
+    "comment": "",
+    "formation": null
+  }, {
+    "id": 66,
+    "spelling": "󰀈󰀣󰀪󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 1,
+      "rule_id": 7
+    }
+  }, {
+    "id": 67,
+    "spelling": "󰀉󰀕󰀙󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 2,
+      "rule_id": 7
+    }
+  }, {
+    "id": 68,
+    "spelling": "󰀉󰀯󰀅",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 3,
+      "rule_id": 4
+    }
+  }, {
+    "id": 69,
+    "spelling": "󰀊󰀚󰀢󰀄",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 4,
+      "rule_id": 1
+    }
+  }, {
+    "id": 70,
+    "spelling": "󰀊󰀚󰀢󰀅",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 4,
+      "rule_id": 4
+    }
+  }, {
+    "id": 71,
+    "spelling": "󰀊󰀚󰀢󰀆",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 4,
+      "rule_id": 6
+    }
+  }, {
+    "id": 72,
+    "spelling": "󰀊󰀲󰀅",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 5,
+      "rule_id": 4
+    }
+  }, {
+    "id": 73,
+    "spelling": "󰀊󰀲󰀁",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 5,
+      "rule_id": 5
+    }
+  }, {
+    "id": 74,
+    "spelling": "󰀊󰀲󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 5,
+      "rule_id": 7
+    }
+  }, {
+    "id": 75,
+    "spelling": "󰀔󰀉󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 8,
+      "rule_id": 7
+    }
+  }, {
+    "id": 76,
+    "spelling": "󰀔󰀮󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 9,
+      "rule_id": 7
+    }
+  }, {
+    "id": 77,
+    "spelling": "󰀕󰀊󰀁",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 11,
+      "rule_id": 5
+    }
+  }, {
+    "id": 78,
+    "spelling": "󰀕󰀊󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 11,
+      "rule_id": 7
+    }
+  }, {
+    "id": 79,
+    "spelling": "󰀕󰀱󰀣󰀄",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 12,
+      "rule_id": 1
+    }
+  }, {
+    "id": 80,
+    "spelling": "󰀖󰀔󰀄",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 13,
+      "rule_id": 1
+    }
+  }, {
+    "id": 81,
+    "spelling": "󰀗󰀎󰀆",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 15,
+      "rule_id": 6
+    }
+  }, {
+    "id": 82,
+    "spelling": "󰀙󰀖󰀆",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 17,
+      "rule_id": 6
+    }
+  }, {
+    "id": 83,
+    "spelling": "󰀚󰀐󰀍󰀄",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 18,
+      "rule_id": 1
+    }
+  }, {
+    "id": 84,
+    "spelling": "󰀛󰀞󰀃",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 20,
+      "rule_id": 2
+    }
+  }, {
+    "id": 85,
+    "spelling": "󰀛󰀞󰀁",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 20,
+      "rule_id": 5
+    }
+  }, {
+    "id": 86,
+    "spelling": "󰀛󰀞󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 20,
+      "rule_id": 7
+    }
+  }, {
+    "id": 87,
+    "spelling": "󰀝󰀓󰀩󰀄",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 23,
+      "rule_id": 1
+    }
+  }, {
+    "id": 88,
+    "spelling": "󰀝󰀞󰀃",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 24,
+      "rule_id": 2
+    }
+  }, {
+    "id": 89,
+    "spelling": "󰀝󰀞󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 24,
+      "rule_id": 7
+    }
+  }, {
+    "id": 90,
+    "spelling": "󰀝󰀲󰀖󰀁",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 25,
+      "rule_id": 5
+    }
+  }, {
+    "id": 91,
+    "spelling": "󰀞󰀉󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 26,
+      "rule_id": 7
+    }
+  }, {
+    "id": 92,
+    "spelling": "󰀟󰀯󰀲󰀄",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 27,
+      "rule_id": 1
+    }
+  }, {
+    "id": 93,
+    "spelling": "󰀟󰀯󰀲󰀅",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 27,
+      "rule_id": 4
+    }
+  }, {
+    "id": 94,
+    "spelling": "󰀢󰀦󰀅",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 29,
+      "rule_id": 4
+    }
+  }, {
+    "id": 95,
+    "spelling": "󰀢󰀦󰀆",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 29,
+      "rule_id": 6
+    }
+  }, {
+    "id": 96,
+    "spelling": "󰀤󰀛󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 30,
+      "rule_id": 7
+    }
+  }, {
+    "id": 97,
+    "spelling": "󰀤󰀩󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 31,
+      "rule_id": 7
+    }
+  }, {
+    "id": 98,
+    "spelling": "󰀥󰀓󰀃",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 33,
+      "rule_id": 2
+    }
+  }, {
+    "id": 99,
+    "spelling": "󰀥󰀓󰀂",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 33,
+      "rule_id": 3
+    }
+  }, {
+    "id": 100,
+    "spelling": "󰀥󰀓󰀁",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 33,
+      "rule_id": 5
+    }
+  }, {
+    "id": 101,
+    "spelling": "󰀥󰀓󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 33,
+      "rule_id": 7
+    }
+  }, {
+    "id": 102,
+    "spelling": "󰀦󰀗󰀑󰀟󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 34,
+      "rule_id": 7
+    }
+  }, {
+    "id": 103,
+    "spelling": "󰀩󰀎󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 36,
+      "rule_id": 7
+    }
+  }, {
+    "id": 104,
+    "spelling": "󰀩󰀥󰀩󰀅",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 37,
+      "rule_id": 4
+    }
+  }, {
+    "id": 105,
+    "spelling": "󰀬󰀓󰀶󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 41,
+      "rule_id": 7
+    }
+  }, {
+    "id": 106,
+    "spelling": "󰀬󰀳󰀖󰀇󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 42,
+      "rule_id": 7
+    }
+  }, {
+    "id": 107,
+    "spelling": "󰀰󰀶󰀄",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 44,
+      "rule_id": 1
+    }
+  }, {
+    "id": 108,
+    "spelling": "󰀲󰀍󰀖󰀗󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 46,
+      "rule_id": 7
+    }
+  }, {
+    "id": 109,
+    "spelling": "󰀲󰀶󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 48,
+      "rule_id": 7
+    }
+  }, {
+    "id": 110,
+    "spelling": "󰀳󰀈󰀠󰀁",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 49,
+      "rule_id": 5
+    }
+  }, {
+    "id": 111,
+    "spelling": "󰀳󰀈󰀠󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 49,
+      "rule_id": 7
+    }
+  }, {
+    "id": 112,
+    "spelling": "󰀴󰀨󰀔󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 51,
+      "rule_id": 7
+    }
+  }, {
+    "id": 113,
+    "spelling": "󰀴󰀲󰀆",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 52,
+      "rule_id": 6
+    }
+  }, {
+    "id": 114,
+    "spelling": "󰀶󰀢󰀚󰀀",
+    "gloss": "",
+    "comment": "",
+    "formation": {
+      "parent_id": 53,
+      "rule_id": 7
+    }
+  }],
   "sentences": [{
-    "words": [-35, 56, 9, -11, -7, 44, -28, -25, 59, 34, -11, -12, 55],
+    "words": [100, 57, 10, 76, 72, 45, 93, 90, 60, 35, 76, 77, 56],
     "meaning": "12 Gods All Above Created 7 Planets And Occupied All With Four Tribes.",
     "comment": ""
   }, {
-    "words": [-21, 13, -10, -39, -8, -12],
+    "words": [86, 14, 75, 104, 73, 77],
     "meaning": "Gods Taught Men The Gift Of Great Language.",
     "comment": ""
   }, {
-    "words": [-19, 23, -39, -35, 8, 53, -27, 42, 42, -8, -10, -29, -40, -13, 15],
+    "words": [84, 24, 104, 100, 9, 54, 92, 43, 43, 73, 75, 94, 105, 78, 16],
     "meaning": "The First God Feared The Offering. The Gift Creates Men Very Powerful From All The Other Languages The Tribes Taught.",
     "comment": ""
   }, {
-    "words": [-48, -33, 23, 8, 44, -6, -12, 9, 27, -35],
+    "words": [113, 98, 24, 9, 45, 71, 77, 10, 28, 100],
     "meaning": "Tribes Not Speak With Gods And All Other Tribes Fight",
     "comment": ""
   }, {
-    "words": [-18, -12, 44, -4, -21, 38, -14, -2, 13, 27, -15, 20, -36, -24, 39, -3, -42, 21, -30, 21, -22, -15, -23, 39, -2, 37, -31],
+    "words": [83, 77, 45, 69, 86, 39, 79, 67, 14, 28, 80, 21, 101, 89, 40, 68, 107, 22, 95, 22, 87, 80, 88, 40, 67, 38, 96],
     "meaning": "Nari: By Others Our Work Must Continue. We Fear We Will Conquered By Other Tribe. This Must Not Stop Great Work. Speak Old Language And Contact Gods.",
     "comment": ""
   }, {
-    "words": [-43, 5, -26, -41, -46, 13],
+    "words": [108, 6, 91, 106, 111, 14],
     "meaning": "Great King Bakuzhati Child Of Makudovu",
     "comment": ""
   }, {
-    "words": [-31, 5, 18],
+    "words": [96, 6, 19],
     "meaning": "Next Of Nari",
     "comment": ""
   }, {
-    "words": [-4, -12, -9],
+    "words": [69, 77, 74],
     "meaning": "Man Speak Gods (Speaker To The Gods)",
     "comment": ""
   }, {
-    "words": [-45, 5, -46],
+    "words": [110, 6, 111],
     "meaning": "King Of Kings",
     "comment": ""
   }, {
-    "words": [-20, -35, 8, -39, -46, -8, 6],
+    "words": [85, 100, 9, 104, 111, 73, 7],
     "meaning": "Wise Men Taught King All Tribes Languages",
     "comment": ""
   }, {
-    "words": [46, -28, -12, 5, -21],
+    "words": [47, 93, 77, 6, 86],
     "meaning": "Created New Language of Gods",
     "comment": ""
   }, {
-    "words": [-4, -12, 31, -28, -37, 5, -49, 13],
+    "words": [69, 77, 32, 93, 102, 6, 114, 14],
     "meaning": "Created Great Temple Of Pagomaru For Speaking To Gods",
     "comment": ""
   }, {
-    "words": [-17, -47, 13, -48, -16, -32, -34, 23],
+    "words": [82, 112, 14, 113, 81, 97, 99, 24],
     "meaning": "Other Tribe Shori Prepared To Fight. Hide The Great Diamond",
     "comment": ""
   }, {
-    "words": [-27, 54, 44, 61, 20, 58],
+    "words": [92, 55, 45, 62, 21, 59],
     "meaning": "3154 + 2657 = 5811",
     "comment": ""
   }, {
-    "words": [-27, 57, 44, 60, 20, 63],
+    "words": [92, 58, 45, 61, 21, 64],
     "meaning": "597 + 807 = 1404",
     "comment": ""
   }, {
-    "words": [-5, -44, 20, 31, -1],
+    "words": [70, 109, 21, 32, 66],
     "meaning": "Shurabi Spoke For This Stone",
     "comment": ""
   }, {
-    "words": [50, 49, 35, 25, 4, 24, -31, 38, -31, 46],
+    "words": [51, 50, 36, 26, 5, 25, 96, 39, 96, 47],
     "meaning": "",
     "comment": ""
   }, {
-    "words": [-38, -12],
+    "words": [103, 77],
     "meaning": "",
     "comment": ""
   }, {
-    "words": [-13, 38, 38],
+    "words": [78, 39, 39],
     "meaning": "",
     "comment": ""
   }, {
-    "words": [64, 62],
+    "words": [65, 63],
     "meaning": "",
     "comment": ""
   }, {
-    "words": [-9, 6, 18],
+    "words": [74, 7, 19],
     "meaning": "",
     "comment": ""
   }],

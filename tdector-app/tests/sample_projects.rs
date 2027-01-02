@@ -14,7 +14,7 @@ fn epigraph_matches_the_right_to_left_inscriptions() {
         assert_eq!(words.join(" "), *line);
         for token in &segment.tokens {
             let mut chars = token.original.chars();
-            if !token.formation_rule_indices.is_empty() {
+            if project.formation(token).is_some() {
                 assert!(matches!(chars.next_back(), Some('\u{f0000}'..='\u{f0006}')));
             }
             assert!(chars.all(|c| matches!(c, '\u{f0007}'..='\u{f0040}')));
@@ -31,10 +31,17 @@ fn epigraph_matches_the_right_to_left_inscriptions() {
     let tablet = &project.segments[13].tokens[0];
     let obelisk = &project.segments[0].tokens[6];
     assert_eq!(
-        tablet.base_word.as_deref(),
+        project
+            .words
+            .ancestors(tablet.word_id)
+            .last()
+            .map(|w| w.spelling.as_str()),
         Some("\u{f001f}\u{f002f}\u{f0032}")
     );
-    assert_eq!(tablet.base_word, obelisk.base_word);
+    assert_eq!(
+        project.words.ancestors(tablet.word_id).last(),
+        project.words.ancestors(obelisk.word_id).last()
+    );
 }
 
 #[test]
@@ -43,6 +50,21 @@ fn bundled_projects_load_and_roundtrip_through_the_headless_api() {
         let path =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../sample/{name}.json"));
         let json = std::fs::read_to_string(path).expect("bundled sample");
+        let stored: serde_json::Value = serde_json::from_str(&json).expect("sample JSON");
+        assert_eq!(
+            stored["version"],
+            tdector_core::consts::domain::PROJECT_VERSION,
+            "{name}"
+        );
+        assert!(stored.get("glosses").is_none(), "{name}");
+        assert!(
+            stored["words"]
+                .as_array()
+                .expect("word records")
+                .iter()
+                .all(|w| w["gloss"].is_string()),
+            "{name}"
+        );
         let mut session = Session::default();
         session
             .load_json(&json)

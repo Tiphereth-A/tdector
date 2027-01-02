@@ -75,18 +75,12 @@ impl TextProcessor {
         }
     }
 
-    /// Count how many tokens in a segment have vocabulary definitions. A token is considered translated if its original form exists in the project vocabulary and has a non-empty definition.
+    /// Count tokens whose current root has a nonblank gloss.
     pub fn count_segment_translated_tokens(segment: &Segment, project: &Project) -> usize {
         segment
             .tokens
             .iter()
-            .filter(|token| {
-                project
-                    .vocabulary
-                    .get(&token.original)
-                    .map(|def| !def.trim().is_empty())
-                    .unwrap_or(false)
-            })
+            .filter(|token| !project.base_gloss(token).trim().is_empty())
             .count()
     }
 }

@@ -40,12 +40,11 @@ pub struct SavedVocabularyV2 {
     pub formatted: Vec<FormattedWordEntry>,
 }
 
-/// Serialization format for a single segment (sentence/line of text). Word references use positive integers for base vocabulary and negative integers for formatted words.
+/// Sentence or dictionary item shared by project versions 2 through 4.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedSentenceV2 {
-    /// Array of word references:
-    /// - Positive i64: index into vocabulary.original array
-    /// - Negative i64: -(`formatted_word_index` + 1) for derived words
+    /// Versions 2 and 3 use zero-based original indices and negative
+    /// formatted indices. Version 4 uses persistent positive word IDs.
     pub words: Vec<i64>,
 
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -67,6 +66,32 @@ pub struct SavedSentenceV2 {
 pub struct SavedDictionaryEntry {
     pub keyword: i64,
     pub items: Vec<SavedSentenceV2>,
+}
+
+/// Version 4 stores the gloss and comment on each persistent word ID.
+/// The high-water mark prevents a merged ID from being reused after a reload.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SavedProjectV4 {
+    pub version: u64,
+    #[serde(default)]
+    pub project_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokenizer: Option<String>,
+    #[serde(default)]
+    pub formation: Vec<FormationRule>,
+    #[serde(default)]
+    pub last_word_id: i64,
+    pub words: Vec<tdector_core::project::Word>,
+    /// Read compatibility for development snapshots with spelling-wide glosses.
+    #[serde(
+        default,
+        rename = "glosses",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub(crate) legacy_glosses: BTreeMap<String, String>,
+    pub sentences: Vec<SavedSentenceV2>,
+    #[serde(default)]
+    pub dictionary: Vec<SavedDictionaryEntry>,
 }
 
 /// Version 3 marks projects that can contain dictionary items and tokenizer source.

@@ -684,7 +684,8 @@ mod tests {
             .code,
             "authentication_failed"
         );
-        for protocol_version in [1, PROTOCOL_VERSION + 1] {
+        // In v2 this same action could pop a rule and change the word's spelling.
+        for protocol_version in [1, 2, PROTOCOL_VERSION + 1] {
             let mut stream =
                 TcpStream::connect((Ipv4Addr::LOCALHOST, first_locator.port)).expect("connect");
             write_message(
@@ -692,14 +693,14 @@ mod tests {
                 &Request {
                     protocol_version,
                     token: first_locator.token.clone(),
-                    command: "open".into(),
-                    args: json!({"kind":"definition","word":"cat","segment":null}),
+                    command: "invoke".into(),
+                    args: json!({"handle":"removal","action":"remove"}),
                     timeout_ms: 1000,
                 },
             )
             .expect("write");
             let response: Response = read_message(stream).expect("response");
-            assert_eq!(response.protocol_version, 2);
+            assert_eq!(response.protocol_version, PROTOCOL_VERSION);
             assert_eq!(
                 response.result.expect_err("version").code,
                 "protocol_mismatch"
@@ -707,6 +708,36 @@ mod tests {
             assert!(first.try_recv().is_none());
         }
     }
+    #[test]
+    fn client_rejects_a_v2_reply_even_when_the_host_reports_success() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind");
+        let locator = SessionLocator {
+            port: listener.local_addr().expect("address").port(),
+            token: "0".repeat(64),
+        };
+        let host = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let request: Request = read_message(&mut stream).expect("request");
+            write_message(
+                &mut stream,
+                &Response {
+                    protocol_version: 2,
+                    result: Ok(json!({"changed": true})),
+                },
+            )
+            .expect("reply");
+            request.protocol_version
+        });
+        let result = send(
+            &locator.encode(),
+            "invoke".into(),
+            json!({"handle":"removal","action":"remove"}),
+            Duration::from_secs(3),
+        );
+        assert_eq!(host.join().expect("host"), 3);
+        assert_eq!(result.expect_err("v2 host").code, "protocol_mismatch");
+    }
+
     #[test]
     fn transport_authentication_and_single_execution() {
         let host = HostBridge::bind().expect("bind loopback");

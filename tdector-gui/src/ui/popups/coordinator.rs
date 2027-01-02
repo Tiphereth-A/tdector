@@ -14,6 +14,7 @@ impl DecryptionApp {
         self.word_menu_popup = None;
         self.sentence_menu_popup = None;
         self.word_formation_popup = None;
+        self.word_edit = None;
         self.formatting_chain_popup = None;
         self.remove_formation_rule_popup = None;
         self.new_formation_rule_popup = None;
@@ -53,5 +54,7 @@ impl DecryptionApp {
         self.render_update_comment_popup(ctx);
         self.sync_control_windows();
         self.render_update_sentence_comment_popup(ctx);
+        self.sync_control_windows();
+        self.render_word_edit(ctx);
     }
 }

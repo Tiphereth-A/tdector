@@ -1,6 +1,7 @@
 //! Typed control discovery and draft operations. The drafts are the UI's own state.
 
 use super::*;
+use crate::ui::popups::word_edit::{word_label, word_name};
 use tdector_app::api::{self, Pagination, Query};
 use tdector_core::enums::SortMode;
 use tdector_eval::FormationType;
@@ -59,6 +60,7 @@ impl DecryptionApp {
         let generation = self.control_windows.borrow().generation;
         let mut controls = Vec::new();
         let mut actions = Vec::new();
+        let mut scroll_areas = Vec::new();
         let mut results = Value::Null;
         let mut displayed = Vec::new();
         let scoped = |name: &str| format!("g{generation}:{name}");
@@ -179,7 +181,11 @@ impl DecryptionApp {
             "word-comment" => {
                 if let Some(d) = &self.update_comment_popup {
                     add("comment", "text", json!(d.comment), "draft", Value::Null);
-                    actions.extend([action("save", true), action("cancel", true)]);
+                    let mut save = action("save", !d.conflict);
+                    if d.conflict {
+                        save["reason"] = json!(UpdateCommentDialog::CONFLICT_MESSAGE);
+                    }
+                    actions.extend([save, action("cancel", true)]);
                 }
             }
             "segment-comment" => {
@@ -197,6 +203,22 @@ impl DecryptionApp {
                         "draft",
                         Value::Null,
                     );
+                    let words = &self.session.project().words;
+                    if words.has_duplicates(&d.base_word) {
+                        scroll_areas.push(json!({"id":"parents"}));
+                        let choices: Vec<_> = words
+                            .matching(&d.base_word)
+                            .filter(|w| w.id != d.word_id)
+                            .map(|w| json!({"value":w.id,"label":word_name(words, w)}))
+                            .collect();
+                        add(
+                            "parent-id",
+                            "integer",
+                            json!(d.parent_id),
+                            "draft",
+                            json!(choices),
+                        );
+                    }
                     add(
                         "rule-search",
                         "text",
@@ -222,7 +244,7 @@ impl DecryptionApp {
                     add(
                         "preview",
                         "text",
-                        json!(d.preview),
+                        json!(d.spelling_preview().unwrap_or_default()),
                         "read-only",
                         Value::Null,
                     );
@@ -233,13 +255,12 @@ impl DecryptionApp {
                         "read-only",
                         Value::Null,
                     );
-                    actions.extend([
-                        action(
-                            "apply",
-                            d.selected_rule.is_some() && !d.base_word.is_empty(),
-                        ),
-                        action("cancel", true),
-                    ]);
+                    let command = d.command(&self.session);
+                    let mut apply = action("apply", command.is_ok());
+                    if let Err(error) = command {
+                        apply["reason"] = json!(error.to_string());
+                    }
+                    actions.extend([apply, action("cancel", true)]);
                 }
             }
             "new-formation-rule" => {
@@ -429,16 +450,68 @@ impl DecryptionApp {
                     limit: tdector_core::consts::domain::MAX_SIMILAR_TOKENS_RESULTS,
                 })?
             }
+            "copy-word" | "assign-word" | "merge-words" => {
+                let d = self
+                    .word_edit
+                    .as_ref()
+                    .ok_or_else(|| invalid("Closed word edit"))?;
+                let selected = d
+                    .target(&self.session)
+                    .ok_or_else(|| failure("stale_handle", "The selected word changed", 3))?;
+                let mut confirm = action("confirm", true);
+                if d.edit != Edit::Copy {
+                    let words = &self.session.project().words;
+                    let choices: Vec<_> = words
+                        .matching(&selected.spelling)
+                        .filter(|w| w.id != d.id)
+                        .map(|w| json!({"value":w.id,"label":word_label(words, w)}))
+                        .collect();
+                    add(
+                        "other-id",
+                        "integer",
+                        json!(d.other),
+                        "draft",
+                        Value::Array(choices),
+                    );
+                    scroll_areas.push(json!({"id":"candidates"}));
+                }
+                match d.edit {
+                    Edit::Copy => results = json!({"word":selected}),
+                    Edit::Assign => results = json!({"destination_id":d.other}),
+                    Edit::Merge => {
+                        actions.push(action("swap", true));
+                        let (source, destination) = d.merge_ids();
+                        results = json!({"source_id":source, "destination_id":destination});
+                        match self.session.preview_merge(source, destination) {
+                            Ok(preview) => {
+                                results["occurrences"] = json!(preview.occurrences);
+                                results["children"] = json!(preview.children);
+                                results["comment"] = json!(preview.comment);
+                                results["gloss"] = json!(preview.gloss);
+                                results["discards_gloss"] = json!(preview.discards_gloss);
+                                results["discards_comment"] = json!(preview.discards_comment);
+                                scroll_areas.push(json!({"id":"comment"}));
+                            }
+                            Err(error) => {
+                                confirm["enabled"] = json!(false);
+                                confirm["reason"] = json!(error.to_string());
+                            }
+                        }
+                    }
+                }
+                actions.extend([confirm, action("cancel", true)]);
+            }
             "word-menu" => {
                 let s = window.target["segment"].as_u64().unwrap_or(0) as usize;
                 let t = window.target["token"].as_u64().unwrap_or(0) as usize;
-                let derived = self
-                    .session
-                    .project()
+                let project = self.session.project();
+                let token = project
                     .segments
                     .get(s)
                     .and_then(|s| s.tokens.get(t))
-                    .is_some_and(|t| !t.formation_rule_indices.is_empty());
+                    .ok_or_else(|| invalid("The word menu target no longer exists"))?;
+                let derived = project.formation(token).is_some();
+                let duplicates = project.words.has_duplicates(&token.original);
                 for a in [
                     "definition",
                     "references",
@@ -450,6 +523,11 @@ impl DecryptionApp {
                     actions.push(action(a, true));
                 }
                 actions.push(action("remove-formation-rule", derived));
+                actions.extend([
+                    action(Edit::Copy.kind(), true),
+                    action(Edit::Assign.kind(), duplicates),
+                    action(Edit::Merge.kind(), duplicates),
+                ]);
             }
             "segment-menu" => actions.extend([
                 action("similar-segments", true),
@@ -458,7 +536,6 @@ impl DecryptionApp {
             _ => {}
         }
         actions.push(action("close", true));
-        let mut scroll_areas = Vec::new();
         match window.kind.as_str() {
             "import-options" => {
                 for area in ["sentences", "dictionary", "script", "preview"] {
@@ -623,21 +700,18 @@ impl DecryptionApp {
                             .get(s)
                             .and_then(|s| s.tokens.get(t))
                             .ok_or_else(|| invalid("Invalid token"))?;
-                        if !token.formation_rule_indices.is_empty() {
+                        if self.session.project().formation(token).is_some() {
                             return Err(failure(
                                 "read_only_control",
                                 "Derived glosses cannot be edited",
                                 3,
                             ));
                         }
-                        let word = token
-                            .base_word
-                            .clone()
-                            .unwrap_or_else(|| token.original.clone());
+                        let word_id = token.word_id;
                         self.control_apply(
                             ctx,
-                            Command::SetGloss {
-                                word,
+                            Command::SetGlossById {
+                                word_id,
                                 meaning: text()?,
                             },
                         )?;
@@ -658,6 +732,22 @@ impl DecryptionApp {
                     .ok_or_else(|| invalid("Closed draft"))?
                     .comment = text()?
             }
+            "assign-word" | "merge-words" => {
+                let id = value
+                    .as_i64()
+                    .or_else(|| value.as_str()?.parse().ok())
+                    .ok_or_else(|| invalid("Choose a word ID"))?;
+                if !descriptor["choices"]
+                    .as_array()
+                    .is_some_and(|choices| choices.iter().any(|choice| choice["value"] == id))
+                {
+                    return Err(invalid("Choose a different ID with the same spelling"));
+                }
+                self.word_edit
+                    .as_mut()
+                    .ok_or_else(|| invalid("Closed word edit"))?
+                    .other = id;
+            }
             "word-formation" => {
                 let rule_count = self.session.project().formation_rules.len();
                 let d = self
@@ -665,14 +755,42 @@ impl DecryptionApp {
                     .as_mut()
                     .ok_or_else(|| invalid("Closed draft"))?;
                 match name {
-                    "base-word" => d.base_word = text()?,
+                    "base-word" => {
+                        let base = text()?;
+                        if d.base_word != base {
+                            d.base_word = base;
+                            d.parent_id = None;
+                            crate::ui::drafts::refresh_word_formation(&self.session, d);
+                        }
+                    }
+                    "parent-id" => {
+                        let id = value
+                            .as_i64()
+                            .or_else(|| value.as_str()?.parse().ok())
+                            .ok_or_else(|| invalid("Choose a parent word ID"))?;
+                        if id == d.word_id
+                            || self
+                                .session
+                                .project()
+                                .words
+                                .get(id)
+                                .is_none_or(|w| w.spelling != d.base_word)
+                        {
+                            return Err(invalid("Choose a parent with the specified spelling"));
+                        }
+                        d.parent_id = Some(id);
+                        crate::ui::drafts::refresh_formation_parents(&self.session, d);
+                    }
                     "rule-search" => d.rule_search_text = text()?,
                     "rule" => {
                         let i = integer()?;
                         if i >= rule_count {
                             return Err(invalid("Formation rule index does not exist"));
                         }
-                        d.selected_rule = Some(i);
+                        if d.selected_rule != Some(i) {
+                            d.selected_rule = Some(i);
+                            crate::ui::drafts::refresh_word_formation(&self.session, d);
+                        }
                     }
                     _ => return Err(invalid("Unknown draft control")),
                 }
@@ -695,6 +813,9 @@ impl DecryptionApp {
                         }
                     }
                     _ => return Err(invalid("Unknown draft control")),
+                }
+                if matches!(name, "script" | "test-word") {
+                    crate::ui::drafts::refresh_new_formation(d);
                 }
             }
             "import-options" => {
@@ -736,7 +857,6 @@ impl DecryptionApp {
                 ));
             }
         }
-        self.control_refresh_previews();
         let updated = self.control_inspect(ctx, handle)?;
         let current = updated["controls"]
             .as_array()
@@ -746,15 +866,6 @@ impl DecryptionApp {
         Ok(
             json!({"handle":handle,"control":descriptor["id"],"value":current,"changed":current!=descriptor["value"],"dirty":self.session.is_dirty()}),
         )
-    }
-
-    pub(super) fn control_refresh_previews(&mut self) {
-        if let Some(d) = &mut self.word_formation_popup {
-            crate::ui::drafts::refresh_word_formation(&self.session, d);
-        }
-        if let Some(d) = &mut self.new_formation_rule_popup {
-            crate::ui::drafts::refresh_new_formation(d);
-        }
     }
 
     pub(super) fn control_invoke(&mut self, ctx: &Context, args: &Value) -> Result<Value> {
@@ -774,7 +885,9 @@ impl DecryptionApp {
         if advertised["enabled"] != true {
             return Err(failure(
                 "action_disabled",
-                "The action is currently unavailable",
+                advertised["reason"]
+                    .as_str()
+                    .unwrap_or("The action is currently unavailable"),
                 3,
             ));
         }
@@ -803,13 +916,13 @@ impl DecryptionApp {
             "word-comment" => {
                 let d = self
                     .update_comment_popup
-                    .clone()
+                    .as_ref()
                     .ok_or_else(|| invalid("Closed draft"))?;
                 outcome = self.control_apply(
                     ctx,
                     Command::SetWordComment {
-                        target: d.target,
-                        comment: d.comment,
+                        target: d.target.clone(),
+                        comment: d.comment.clone(),
                     },
                 )?;
                 self.update_comment_popup = None;
@@ -828,19 +941,28 @@ impl DecryptionApp {
                 )?;
                 self.update_sentence_comment_popup = None;
             }
+            "copy-word" | "assign-word" | "merge-words" => {
+                let d = self
+                    .word_edit
+                    .as_mut()
+                    .ok_or_else(|| invalid("Closed word edit"))?;
+                match requested {
+                    "swap" => d.reverse = !d.reverse,
+                    "confirm" => {
+                        let command = d.command();
+                        outcome = self.control_apply(ctx, command)?;
+                        self.word_edit = None;
+                    }
+                    _ => return Err(invalid("Unknown word edit action")),
+                }
+            }
             "word-formation" => {
                 let d = self
                     .word_formation_popup
                     .clone()
                     .ok_or_else(|| invalid("Closed draft"))?;
-                outcome = self.control_apply(
-                    ctx,
-                    Command::ApplyFormationRule {
-                        word: d.selected_word,
-                        base_word: d.base_word,
-                        rule: d.selected_rule.ok_or_else(|| invalid("No selected rule"))?,
-                    },
-                )?;
+                let command = d.command(&self.session).map_err(app_error)?;
+                outcome = self.control_apply(ctx, command)?;
                 self.word_formation_popup = None;
             }
             "new-formation-rule" => {

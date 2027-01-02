@@ -1,0 +1,38 @@
+{
+  "version": 3,
+  "project_name": "Two plural forms",
+  "tokenizer": "fn tokenize(line) { line.split() }\r\n",
+  "formation": [
+    {"description": "Plural", "type": "inflection", "command": "fn transform(word) { word + \"s\" }"},
+    {"description": "Alternate plural", "type": "inflection", "command": "fn transform(word) { word + \"s\" }"},
+    {"description": "Add a", "type": "derivation", "command": "fn transform(word) { word + \"a\" }"},
+    {"description": "Add b", "type": "derivation", "command": "fn transform(word) { word + \"b\" }"}
+  ],
+  "vocabulary": {
+    "original": [
+      {"word": "cat", "meaning": "feline", "comment": "root"},
+      {"word": "cats", "meaning": "group", "comment": "plain"}
+    ],
+    "formatted": [
+      {"word": [0, 0, 2, 3], "comment": "deep branch"},
+      {"word": [0, 0], "comment": "first"},
+      {"word": [0, 1], "comment": "second"},
+      {"word": [0, 0], "comment": "same rule, separate word"},
+      {"word": [0, 1, 3], "comment": "other branch"}
+    ]
+  },
+  "sentences": [{
+    "words": [0, 1, -2, -3, -4, -5, -1, -2],
+    "leading_separator": "(",
+    "separators": {"0": ", ", "7": ")"},
+    "meaning": "Translation",
+    "comment": "Sentence note"
+  }],
+  "dictionary": [{
+    "keyword": -3,
+    "items": [
+      {"words": [0, -2, -1], "separators": {"0": " - "}, "meaning": "First", "comment": "Definition note"},
+      {"words": [-4, 1], "meaning": "Second"}
+    ]
+  }]
+}

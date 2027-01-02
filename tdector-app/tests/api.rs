@@ -81,6 +81,7 @@ fn lists_use_shared_text_sort_and_filter_excludes_glosses_and_comments() {
     apply_mutation(
         &mut session,
         Mutation::SetGloss {
+            word_id: None,
             word: "z".into(),
             meaning: "needle".into(),
         },
@@ -151,7 +152,13 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
         },
     )
     .expect("plain token comment");
-    assert!(!session.project().vocabulary.contains_key("cat"));
+    assert!(
+        session
+            .word(session.resolve_word("cat").expect("cat ID"))
+            .expect("cat")
+            .gloss
+            .is_empty()
+    );
     let snapshot = session.save_snapshot().expect("save");
     session
         .load_json(std::str::from_utf8(&snapshot.bytes).expect("UTF-8"))
@@ -190,7 +197,7 @@ fn comment_coordinates_persist_without_creating_glosses_or_copying_inheritance()
     assert_eq!(inherited["display_comment"], "base note\n");
     assert_eq!(
         inherited["target"],
-        json!({"kind":"formatted_word","word":"cats"})
+        json!({"kind":"formatted_word","word":"cats","word_id":2})
     );
     apply_mutation(
         &mut session,
@@ -261,7 +268,7 @@ fn rule_descriptions_are_exact_and_duplicate_indices_disambiguate() {
 }
 
 #[test]
-fn rule_receipts_avoid_unstable_ids_and_selectors_resolve_after_sorting() {
+fn rule_selectors_keep_their_indices_after_saving() {
     let mut session = Session::default();
     add_rule(&mut session, "Zulu", "fn transform(word) { word }");
     let receipt = apply_mutation(
@@ -301,7 +308,7 @@ fn rule_receipts_avoid_unstable_ids_and_selectors_resolve_after_sorting() {
             }
         )
         .expect("after"),
-        0
+        1
     );
 }
 
@@ -383,7 +390,10 @@ fn batch_resolves_against_evolving_session_and_reports_command_failure() {
         })
     ));
     assert_eq!(
-        session.project().vocabulary["cat"],
+        session
+            .word(session.resolve_word("cat").expect("cat ID"))
+            .expect("cat")
+            .gloss,
         "changed",
         "application batch explicitly requires its caller to discard failed private sessions"
     );
@@ -481,6 +491,7 @@ fn limits_are_validated_before_results_and_exact_gets_reject_missing_objects() {
         query(
             &mut session,
             Query::VocabGet {
+                word_id: None,
                 word: "absent".into()
             }
         ),
