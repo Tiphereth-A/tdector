@@ -39,6 +39,8 @@ class Gui:
             args += ["--font", SAMPLE / font]
         started = self.command(*args)
         self.session = started["session"]
+        if not self.gui("status")["capabilities"].get("docked_tools"):
+            raise RuntimeError("Rebuild the GUI-enabled CLI to capture docked tools.")
         main = started["main_handle"]
         size = self.gui("inspect", main)["geometry"]["size"]
         if any(abs(actual - requested) >= 2 for actual, requested in zip(size, (width, height))):
@@ -54,13 +56,8 @@ class Gui:
         for name, value in values.items():
             self.gui("set", handle, controls[name], "--value", json.dumps(value))
 
-    def open(self, kind, bounds, *args):
-        handle = self.gui("open", kind, *args)["handle"]
-        x, y, width, height = bounds
-        # Resize first so the old, larger rectangle does not constrain movement.
-        self.gui("resize", handle, "--width", width, "--height", height)
-        self.gui("move", handle, "--x", x, "--y", y)
-        return handle
+    def open(self, kind, *args):
+        return self.gui("open", kind, *args)["handle"]
 
 
 def epigraph(client):
@@ -71,16 +68,15 @@ def epigraph(client):
     rule = client.command("--project", project, "rule", "show", "--rule", "Plural Noun")["rule_index"]
     main = client.start("epigraph", 1280, 960, "epigraph.otf")
     client.set(main, **{"theme": "light", "sort": "index-asc", "page-size": 10, "page": 0})
-    client.gui("wait")
-    client.gui("scroll", main, "--area", "main", "--x", 0, "--y", 790)
-    similar = client.open("similar-segments", (350, 270, 330, 600), "S7")
-    references = client.open("references", (710, 10, 545, 570), "--word", plural)
-    formation = client.open("word-formation", (710, 645, 260, 245),
-                            "S8", "--word", plural, "--token", 1)
+    # The last tool opened on each edge is the active tab in the capture.
+    client.open("similar-tokens", "--word", plural)
+    client.open("similar-segments", "S7")
+    references = client.open("references", "--word", plural)
+    client.gui("resize", references, "--width", 1280, "--height", 370)
+    client.gui("scroll", main, "--area", "main", "--x", 0, "--y", 990)
+    client.open("formation-chain", "S8", "--token", 1)
+    formation = client.open("word-formation", "S8", "--word", plural, "--token", 1)
     client.set(formation, **{"base-word": god["base_word"], "rule": rule})
-    chain = client.open("formation-chain", (995, 645, 260, 245), "S8", "--token", 1)
-    for handle in (similar, references, formation, chain):
-        client.gui("focus", handle)
 
 
 def ginger(client):
@@ -96,19 +92,19 @@ def ginger(client):
     main = client.start("ginger", 1520, 1000)
     client.set(main, **{"theme": "dark", "filter": "k.", "sort": "length-asc",
                         "page-size": 10, "page": position // 10})
-    similar = client.open("similar-segments", (400, 60, 420, 320), target)
-    new_rule = client.open("new-formation-rule", (400, 445, 420, 485))
-    client.set(new_rule, **{"description": "-a", "type": "derivation",
-                           "script": 'fn transform(word) { word + "a" }', "test-word": "subtet"})
-    definition = client.open("definition", (850, 10, 645, 95), "--word", "subteta", "--pinned")
+    definition = client.open("definition", "--word", "subteta", "--pinned")
     if not client.gui("inspect", definition)["results"]["items"]:
         raise RuntimeError("The Ginger sample needs a dictionary entry for subteta.")
-    references = client.open("references", (850, 165, 645, 435), "--word", "subteta", "--pinned")
-    tokens = client.open("similar-tokens", (850, 665, 300, 270), "--word", "subteta")
-    chain = client.open("formation-chain", (1175, 665, 320, 270),
-                        usage["segment_id"], "--token", token)
-    for handle in (similar, new_rule, definition, references, tokens, chain):
-        client.gui("focus", handle)
+    client.open("similar-tokens", "--word", "subteta")
+    client.open("similar-segments", target)
+    references = client.open("references", "--word", "subteta", "--pinned")
+    client.gui("resize", references, "--width", 1520, "--height", 315)
+    client.gui("scroll", references, "--area", "content", "--x", 0, "--y", 83)
+    client.open("formation-chain", usage["segment_id"], "--token", token)
+    new_rule = client.open("new-formation-rule")
+    client.gui("resize", new_rule, "--width", 416, "--height", 620)
+    client.set(new_rule, **{"description": "-a", "type": "derivation",
+                           "script": 'fn transform(word) { word + "a" }', "test-word": "subtet"})
 
 
 def main():

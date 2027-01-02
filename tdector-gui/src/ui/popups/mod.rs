@@ -1,12 +1,12 @@
 pub(crate) mod comments;
 pub(crate) mod coordinator;
 pub(crate) mod definition;
+pub(crate) mod docks;
 pub(crate) mod formatting_chain;
 pub(crate) mod import;
 mod lookup;
 pub(crate) mod menu_sentence;
 pub(crate) mod menu_word;
-pub(crate) mod pinned;
 pub(crate) mod reference;
 pub(crate) mod remove_formation_rule;
 pub(crate) mod similar_sentence;

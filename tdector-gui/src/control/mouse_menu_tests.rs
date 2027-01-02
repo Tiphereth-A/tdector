@@ -30,7 +30,7 @@ fn render_menus(app: &mut DecryptionApp, ctx: &Context) {
         };
         let mut output = ctx.run_ui(input, |ui| {
             app.sync_control_windows();
-            app.render_popups(ui.ctx(), &None, &None, &mut None);
+            app.render_transient_popups(ui.ctx(), &mut None);
             app.sync_control_windows();
         });
         output.textures_delta.clear();

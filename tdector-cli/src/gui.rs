@@ -61,6 +61,7 @@ pub enum GuiCommand {
     Inspect {
         handle: String,
     },
+    /// Position the main window on a supported desktop
     Move {
         handle: String,
         #[arg(long, allow_hyphen_values = true, value_parser = finite_points)]
@@ -68,6 +69,7 @@ pub enum GuiCommand {
         #[arg(long, allow_hyphen_values = true, value_parser = finite_points)]
         y: f32,
     },
+    /// Resize the main window, a pane (side width or bottom height), or a resizable dialog
     Resize {
         handle: String,
         #[arg(long, value_parser = positive_points)]
@@ -75,6 +77,7 @@ pub enum GuiCommand {
         #[arg(long, value_parser = positive_points)]
         height: f32,
     },
+    /// Show a tab or dialog and optionally focus a control
     Focus {
         handle: String,
         #[arg(long)]

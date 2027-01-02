@@ -1,6 +1,8 @@
 //! Window identities and pending presentation requests. Drafts remain in typed UI state.
 use super::protocol::ControlError;
 use crate::enums::{CommentTarget, PinnedPopup};
+use crate::ui::popups::coordinator::Tool;
+use crate::ui::popups::docks::Docks;
 use crate::ui::states::state::DecryptionApp;
 use eframe::egui;
 use serde::Serialize;
@@ -32,16 +34,50 @@ pub(crate) struct WindowInstance {
     pub pinned: Option<u64>,
     pub resizable: bool,
     pub geometry: Option<WindowGeometry>,
-    pub requested_position: Option<[f32; 2]>,
     pub requested_size: Option<[f32; 2]>,
-    #[serde(skip)]
-    pub explicit_position: bool,
     #[serde(skip)]
     pub focus: Option<String>,
     #[serde(skip)]
     pub scroll: BTreeMap<String, [f32; 2]>,
 }
+impl Tool {
+    const KINDS: [(&'static str, Self); 9] = [
+        ("definition", Self::Definition),
+        ("references", Self::References),
+        ("similar-segments", Self::SimilarSegments),
+        ("similar-tokens", Self::SimilarTokens),
+        ("formation-chain", Self::FormationChain),
+        ("word-formation", Self::WordFormation),
+        ("new-formation-rule", Self::NewRule),
+        ("word-comment", Self::WordComment),
+        ("segment-comment", Self::SegmentComment),
+    ];
+
+    pub(crate) fn from_kind(kind: &str) -> Option<Self> {
+        Self::KINDS
+            .into_iter()
+            .find_map(|(name, tool)| (name == kind).then_some(tool))
+    }
+}
+
 impl WindowInstance {
+    pub(super) fn waiting_for_target(&self) -> bool {
+        self.target.as_object().is_some_and(|obj| obj.is_empty())
+            && self.tool().is_some_and(|tool| tool.target_hint().is_some())
+    }
+
+    pub(crate) fn tool(&self) -> Option<Tool> {
+        self.pinned
+            .map(Tool::Pinned)
+            .or_else(|| Tool::from_kind(&self.kind))
+    }
+
+    pub(crate) fn activate_tab(&self, docks: &mut Docks) {
+        if let Some(tool) = Tool::from_kind(&self.kind) {
+            docks.activate_tab(tool, self.pinned);
+        }
+    }
+
     pub fn egui_id(&self) -> egui::Id {
         egui::Id::unique(("tdector-window", &self.handle))
     }
@@ -119,9 +155,7 @@ impl WindowRegistry {
             pinned,
             resizable,
             geometry: None,
-            requested_position: None,
             requested_size: None,
-            explicit_position: false,
             focus: None,
             scroll: BTreeMap::new(),
         });
@@ -247,6 +281,15 @@ impl DecryptionApp {
                 true,
             ));
         }
+        // View can open a tab before there is a word or segment to inspect.
+        for (kind, tool) in Tool::KINDS {
+            if tool.target_hint().is_some()
+                && self.docks.has_tab(tool)
+                && !live.iter().any(|(name, _, _, _)| *name == kind)
+            {
+                live.push((kind, json!({}), None, true));
+            }
+        }
         if self.pending_import.is_some() {
             live.push(("import-options", json!({}), None, true));
         }
@@ -335,6 +378,7 @@ impl DecryptionApp {
             };
             Ok([number(a)?, number(b)?])
         };
+        let mut pane_resize = None;
         match command {
             "move" => {
                 let pos = pair("x", "y")?;
@@ -347,8 +391,10 @@ impl DecryptionApp {
                     }
                     ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos.into()));
                 } else {
-                    window.requested_position = Some(pos);
-                    window.explicit_position = true;
+                    return Err(fail(
+                        "unsupported_operation",
+                        "Only the main window can be positioned by coordinates",
+                    ));
                 }
             }
             "resize" => {
@@ -364,6 +410,10 @@ impl DecryptionApp {
                 }
                 if window.kind == "main" {
                     ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size.into()));
+                } else if let Some(tool) = window.tool() {
+                    window.activate_tab(&mut self.docks);
+                    self.docks.request_resize(tool, size);
+                    pane_resize = Some(size);
                 } else {
                     window.requested_size = Some(size);
                 }
@@ -374,13 +424,17 @@ impl DecryptionApp {
                 let name = args.get("control").and_then(Value::as_str).unwrap_or("");
                 let prefix = format!("g{generation}:");
                 let name = name.strip_prefix(&prefix).unwrap_or(name);
-                window.focus = Some(name.into());
-                let order = if matches!(window.kind.as_str(), "word-menu" | "segment-menu") {
-                    egui::Order::Foreground
-                } else {
-                    egui::Order::Middle
-                };
-                ctx.move_to_top(egui::LayerId::new(order, window.egui_id()));
+                window.focus = (!name.is_empty()).then(|| name.into());
+                if window.tool().is_some() {
+                    window.activate_tab(&mut self.docks);
+                } else if window.kind != "main" {
+                    let order = if matches!(window.kind.as_str(), "word-menu" | "segment-menu") {
+                        egui::Order::Foreground
+                    } else {
+                        egui::Order::Middle
+                    };
+                    ctx.move_to_top(egui::LayerId::new(order, window.egui_id()));
+                }
             }
             "scroll" => {
                 let area = args
@@ -394,13 +448,14 @@ impl DecryptionApp {
                 if offset.iter().any(|n| *n < 0.0) {
                     return Err(fail("invalid_value", "Scroll offsets cannot be negative"));
                 }
+                window.activate_tab(&mut self.docks);
                 window.scroll.insert(area.into(), offset);
             }
             _ => return Err(fail("unknown_command", "Unknown geometry operation")),
         }
         ctx.request_repaint();
         Ok(
-            json!({"handle":handle,"geometry":window.geometry,"requested_position":window.requested_position,"requested_size":window.requested_size,"render_observed":false}),
+            json!({"handle":handle,"geometry":window.geometry,"requested_position":null,"requested_size":pane_resize.or(window.requested_size),"render_observed":false}),
         )
     }
 }

@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use eframe::egui;
 
 use crate::enums::{AppAction, CommentTarget, FormationType, PinnedPopup, SortMode};
+use crate::ui::popups::docks::Docks;
 use crate::ui::states::import::ImportDialog;
 use crate::ui::{DefinitionPopup, ReferencePopup};
 use tdector_app::{SaveToken, Session};
@@ -45,6 +46,8 @@ pub struct WordFormationDialog {
     pub related_words: Vec<String>,
     /// Search text to filter available rules
     pub rule_search_text: String,
+    /// Keep an in-progress edit when another word is selected.
+    pub edited: bool,
 }
 
 /// Dialog for viewing the word formation (formatting) chain
@@ -71,15 +74,103 @@ pub struct RemoveFormationRuleDialog {
     pub rule_description: String,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum WordCommentSave {
+    Save,
+    KeepBoth,
+    Replace,
+}
+
 /// Dialog for editing comments on words
 #[derive(Debug, Clone)]
 pub struct UpdateCommentDialog {
+    // Follow this occurrence through formation edits and dictionary reordering.
+    pub(crate) segment_idx: usize,
+    token_idx: usize,
+    original_comment: String,
+    needs_resolution: bool,
     /// The word being commented on
     pub word: String,
     /// The comment text
     pub comment: String,
     /// Whether this is a base word or formatted word comment
     pub target: CommentTarget,
+}
+
+impl UpdateCommentDialog {
+    pub(crate) fn for_token(
+        session: &Session,
+        segment_idx: usize,
+        token_idx: usize,
+    ) -> tdector_app::Result<Self> {
+        let (target, comment) = session.token_comment(segment_idx, token_idx)?;
+        let word = session.project().segments[segment_idx].tokens[token_idx]
+            .original
+            .clone();
+        Ok(Self {
+            segment_idx,
+            token_idx,
+            word,
+            target,
+            original_comment: comment.clone(),
+            needs_resolution: false,
+            comment,
+        })
+    }
+
+    pub(crate) fn edited(&self) -> bool {
+        self.comment != self.original_comment
+    }
+
+    pub(crate) fn refresh_owner(
+        &mut self,
+        session: &Session,
+        occupied_target: Option<&CommentTarget>,
+    ) -> tdector_app::Result<()> {
+        let mut current = Self::for_token(session, self.segment_idx, self.token_idx)?;
+        if self.edited() {
+            // A clean migration carries the same saved text into an empty
+            // destination. A separate owner can have identical text too.
+            current.needs_resolution = !current.original_comment.is_empty()
+                && (self.needs_resolution
+                    || self.original_comment != current.original_comment
+                    || (self.target != current.target && occupied_target == Some(&current.target)));
+            current.comment = std::mem::take(&mut self.comment);
+        }
+        *self = current;
+        Ok(())
+    }
+
+    pub(crate) fn conflicting_comment(&self) -> Option<&str> {
+        (self.needs_resolution && self.edited()).then_some(self.original_comment.as_str())
+    }
+
+    pub(crate) fn save_command(
+        &self,
+        session: &Session,
+        mode: WordCommentSave,
+    ) -> tdector_app::Result<tdector_app::Command> {
+        let (target, saved) = session.token_comment(self.segment_idx, self.token_idx)?;
+        if target != self.target || saved != self.original_comment {
+            return Err(tdector_app::Error::InvalidInput(
+                "The saved comment or its owner changed. Reopen the comment before saving.".into(),
+            ));
+        }
+        let comment = match (self.conflicting_comment(), mode) {
+            (None, WordCommentSave::Save) | (Some(_), WordCommentSave::Replace) => {
+                self.comment.clone()
+            }
+            (Some(existing), WordCommentSave::KeepBoth) if !self.comment.is_empty() => {
+                format!("{existing}\n\n{}", self.comment)
+            }
+            _ => {
+                return Err(tdector_app::Error::InvalidInput(
+                    "Review the saved comment and choose how to resolve the draft.".into(),
+                ));
+            }
+        };
+        Ok(tdector_app::Command::SetWordComment { target, comment })
+    }
 }
 
 /// Dialog for editing segment-level comments
@@ -128,6 +219,7 @@ pub struct DecryptionApp {
     /// Pending confirmation dialog with question and action to confirm
     pub(crate) confirmation: Option<(String, AppAction)>,
 
+    pub(crate) docks: Docks,
     pub(crate) definition_popup: Option<DefinitionPopup>,
     pub(crate) reference_popup: Option<ReferencePopup>,
     /// Currently open similarity search popup
@@ -207,6 +299,7 @@ impl Default for DecryptionApp {
             sort_mode: SortMode::DEFAULT,
             error_message: None,
             confirmation: None,
+            docks: Docks::default(),
             definition_popup: None,
             reference_popup: None,
             similar_popup: None,

@@ -102,6 +102,8 @@ pub struct CommandOutcome {
     pub changed: bool,
     /// Previous combined segment index to current index, for moved rows only.
     pub moved_segments: BTreeMap<usize, usize>,
+    /// Destination that already had its own comment before a formation edit.
+    pub occupied_comment_target: Option<CommentTarget>,
 }
 
 impl CommandOutcome {
@@ -448,6 +450,7 @@ impl Session {
     pub fn execute_with_row_moves(&mut self, command: Command) -> Result<CommandOutcome> {
         let text_changed = matches!(&command, Command::RemoveFormationRule { .. });
         let mut moved_segments = BTreeMap::new();
+        let mut occupied_comment_target = None;
         let changed = match command {
             Command::SetGloss { word, meaning } => {
                 nonempty_word(&word)?;
@@ -540,6 +543,14 @@ impl Session {
                 let mut candidate = self.project.clone();
                 let changed = apply_formation(&mut candidate, &word, &base_word, rule)?;
                 if changed {
+                    if self
+                        .project
+                        .formatted_word_comments
+                        .get(&word)
+                        .is_some_and(|s| !s.is_empty())
+                    {
+                        occupied_comment_target = Some(CommentTarget::FormattedWord(word));
+                    }
                     moved_segments = candidate.group_dictionary_items();
                     self.project = candidate;
                 }
@@ -549,6 +560,13 @@ impl Session {
                 let mut candidate = self.project.clone();
                 let changed = remove_formation(&mut candidate, segment, token)?;
                 if changed {
+                    // Resolve the new token against the old maps before rows move.
+                    // The merge may have deduplicated two identical comments.
+                    let destination =
+                        annotate_token(&self.project, &candidate.segments[segment].tokens[token]);
+                    if !destination.editable_comment.is_empty() {
+                        occupied_comment_target = Some(destination.comment_target);
+                    }
                     moved_segments = candidate.group_dictionary_items();
                     self.project = candidate;
                 }
@@ -561,6 +579,7 @@ impl Session {
         Ok(CommandOutcome {
             changed,
             moved_segments,
+            occupied_comment_target,
         })
     }
 

@@ -4,14 +4,6 @@ pub const WINDOW_WIDTH: f32 = 1024.0;
 #[cfg(not(target_arch = "wasm32"))]
 pub const WINDOW_HEIGHT: f32 = 768.0;
 
-pub const POPUP_WIDTH: f32 = 400.0;
-
-pub const POPUP_DEFINITION_HEIGHT: f32 = 320.0;
-
-pub const POPUP_REFERENCE_HEIGHT: f32 = 500.0;
-
-pub const POPUP_SIMILAR_HEIGHT: f32 = 480.0;
-
 pub const TOKEN_FONT_SIZE: f32 = 20.0;
 
 pub const GLOSS_FONT_SIZE: f32 = 12.0;

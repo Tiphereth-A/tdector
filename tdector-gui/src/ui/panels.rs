@@ -4,7 +4,7 @@ use crate::consts::{
     colors::{FONT_DARK, FONT_LIGHT},
     ui::PANEL_SPACING,
 };
-use crate::enums::{PopupRequest, SortMode, UiAction};
+use crate::enums::{PopupRequest, SortMode};
 use crate::ui;
 use crate::ui::states::state::DecryptionApp;
 
@@ -94,7 +94,7 @@ impl DecryptionApp {
 
         let project = self.session.project();
 
-        let mut new_filter = None;
+        let mut clicked = None;
         let mut commands = Vec::new();
 
         egui::CentralPanel::default().show(ui, |ui| {
@@ -111,7 +111,7 @@ impl DecryptionApp {
                                 } else {
                                     Some(filter_text)
                                 };
-                                let action = ui::render_segment(
+                                if let Some(click) = ui::segment::render_editor_segment(
                                     ui,
                                     segment,
                                     project,
@@ -119,46 +119,8 @@ impl DecryptionApp {
                                     highlight,
                                     use_custom_font,
                                     &mut commands,
-                                );
-
-                                match action {
-                                    UiAction::Filter(text) => {
-                                        new_filter = Some(text.to_string());
-                                    }
-                                    UiAction::ShowWordMenu(word, word_idx) => {
-                                        let cursor_pos = ui
-                                            .ctx()
-                                            .input(|i| i.pointer.interact_pos())
-                                            .unwrap_or_default();
-                                        *popup_request = Some(PopupRequest::WordMenu(
-                                            word.to_string(),
-                                            seg_idx,
-                                            word_idx,
-                                            cursor_pos,
-                                        ));
-                                    }
-                                    UiAction::ShowSentenceMenu(segment_idx) => {
-                                        let cursor_pos = ui
-                                            .ctx()
-                                            .input(|i| i.pointer.interact_pos())
-                                            .unwrap_or_default();
-                                        *popup_request = Some(PopupRequest::SentenceMenu(
-                                            segment_idx,
-                                            cursor_pos,
-                                        ));
-                                    }
-                                    UiAction::ShowSimilar(seg_num) => {
-                                        *popup_request = Some(PopupRequest::Similar(seg_num - 1));
-                                    }
-                                    UiAction::ShowDefinition(word) => {
-                                        *popup_request =
-                                            Some(PopupRequest::Definition(word.to_string()));
-                                    }
-                                    UiAction::ShowReference(word) => {
-                                        *popup_request =
-                                            Some(PopupRequest::Reference(word.to_string()));
-                                    }
-                                    UiAction::None => {}
+                                ) {
+                                    clicked = Some((seg_idx, click));
                                 }
 
                                 ui.add_space(PANEL_SPACING);
@@ -170,14 +132,14 @@ impl DecryptionApp {
         });
 
         let ctx = ui.ctx().clone();
+        if let Some((index, click)) = clicked
+            && !self.pick_view_target(&ctx, index, click)
+        {
+            let action = click.action(&self.session.project().segments[index]);
+            self.handle_ui_action(ui, action, popup_request, index);
+        }
         for command in commands {
             self.apply_command(command, &ctx);
-        }
-
-        if let Some(text) = new_filter {
-            self.filter_text = text;
-            self.current_page = 0;
-            self.filter_dirty = true;
         }
     }
 

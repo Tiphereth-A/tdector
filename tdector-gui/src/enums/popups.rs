@@ -16,11 +16,19 @@ pub enum PopupRequest {
     Filter(String),
 }
 
-/// A popup that persists across updates (pinned to the screen)
+/// A result kept open independently of subsequent searches.
 #[derive(Debug, Clone)]
 pub enum PinnedPopup {
     /// Pinned similarity search results: (`segment_index`, `similar_segments`, `popup_id`, `display_text`)
     Similar(usize, Vec<(usize, f64)>, u64, String),
     Definition(crate::ui::DefinitionPopup, u64),
     Reference(crate::ui::ReferencePopup, u64),
+}
+
+impl PinnedPopup {
+    pub(crate) fn id(&self) -> u64 {
+        match self {
+            Self::Definition(_, id) | Self::Reference(_, id) | Self::Similar(_, _, id, _) => *id,
+        }
+    }
 }
