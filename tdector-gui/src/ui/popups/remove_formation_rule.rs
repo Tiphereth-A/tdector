@@ -21,21 +21,30 @@ impl DecryptionApp {
                 .open(&mut open)
                 .default_width(400.0)
                 .show(ctx, |ui| {
+                    let words = &self.session.project().words;
                     ui.horizontal_wrapped(|ui| {
                         ui.label("Word:");
                         ui.strong(&dialog.formatted_word);
+                        if let Some(number) = words.copy_number(&dialog.formatted_word, dialog.word_id) {
+                            ui.strong(format!("#{number}"));
+                        }
                     });
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Base word:");
+                        ui.label("Parent word:");
                         ui.strong(&dialog.base_word);
+                        if let Some(link) = words.get(dialog.word_id).and_then(|word| word.formation)
+                            && let Some(number) = words.copy_number(&dialog.base_word, link.parent_id)
+                        {
+                            ui.strong(format!("#{number}"));
+                        }
                     });
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Rule to remove:");
+                        ui.label("Last rule:");
                         ui.strong(&dialog.rule_description);
                     });
                     ui.separator();
                     ui.label(if can_remove {
-                        "This removes the latest applied formation rule for this word."
+                        "This word becomes a root. Its children, occurrences and comment stay with it. Other words with the same spelling are unchanged."
                     } else {
                         "No applied formation rule remains."
                     });

@@ -24,7 +24,7 @@ Only one input source may consume stdin in an invocation. For example, `--projec
 
 ## Saving
 
-Project saves and JSON exports use format version 3. Versions 1 and 2 load without rewriting the original file. Both `info` and `validate` report the current output format in `project_format_version`. CLI reports and batch requests use `schema_version` 2. Their versions are independent of the project format.
+Project saves and JSON exports use format version 4. Versions 1, 2 and 3 load without rewriting the original file. Both `info` and `validate` report the current output format in `project_format_version`. CLI reports and batch requests use `schema_version` 2. Their versions are independent of the project format.
 
 Every headless project mutation requires exactly one of the following. GUI-control edits remain in memory until an explicit `gui save` and do not take these headless write-mode flags:
 
@@ -56,8 +56,8 @@ Every command except standalone previews, help, version, and `new` without `--re
 | `segment show ID` | none | Row, translation, comment, and annotated tokens, including each token index. |
 | `segment translate ID` | text options, write options | Set or clear the row's translation. Edit. |
 | `vocab list` | pagination | List vocabulary entries in lexical word order. |
-| `vocab get WORD` | none | Exact base vocabulary entry, including its gloss and own comment. |
-| `vocab set WORD` | text options; write options | Set a gloss, creating a vocabulary entry when needed. Edit. |
+| `vocab get WORD` | `--word-id ID` | Exact base vocabulary entry, including its gloss and own comment. |
+| `vocab set WORD` | `--word-id ID`, text options, write options | Set a gloss, creating a vocabulary entry when needed. Edit. |
 | `vocab search TEXT` | `--limit N` | Case-insensitive substring search of vocabulary words, prefix matches first. |
 | `comment get ID` | optional `--token N` | Read a row comment or the selected token's editable comment target. |
 | `comment set ID` | optional `--token N`, text options, write options | Set or clear that comment. Edit. |
@@ -75,7 +75,9 @@ Every command except standalone previews, help, version, and `new` without `--re
 | `export json|typst` | `-o, --output FILE|-`, `--overwrite` | Export an artifact; output defaults to stdout. |
 | `batch FILE|-` | write options | Apply a versioned JSON command list and commit once. Edit. |
 
-Text options mean exactly one of `--text TEXT`, `--text-file FILE|-`, or `--clear`. A text file's contents, including trailing newlines, are preserved; the CLI does not silently trim translations or comments. `--clear` means the empty string. For glosses this retains the vocabulary entry; for comments it removes the comment. There is no vocabulary-delete command.
+Text options mean exactly one of `--text TEXT`, `--text-file FILE|-`, or `--clear`. A text file's contents, including trailing newlines, are preserved. `--clear` means the empty string. For glosses this retains the vocabulary entry. For comments it removes the comment. There is no vocabulary-delete command.
+
+Vocabulary queries list roots. When several roots have the same spelling, `vocab get` and `vocab set` require `--word-id` with the persistent ID returned by `vocab list` or `vocab search`. The spelling must match that root. If no root exists, `vocab set` without an ID creates one. To change the gloss shown on a derived token, use `base_word` and `base_word_id` from `segment show`. Clearing an already empty gloss on an existing root leaves the file unchanged with `--in-place`.
 
 Paginated queries default to `--offset 0 --limit 50`; `--all` conflicts with both pagination options. Similarity and vocabulary search default to `--limit 20`. Limits must be positive, and negative indices/offsets are errors. Empty list/search results succeed with an empty list. A missing object requested by an exact get/show operation produces an error.
 
@@ -98,11 +100,11 @@ A rule selector is exactly one of:
 
 `--rule` uses an exact, case-sensitive description match and requires exactly one match. A duplicate description is an `ambiguous_rule` error with matching indices; `--rule-index` lets the caller disambiguate the loaded project. `rule add` uses `--description`, not an implied unique or persistent name.
 
-The saved-project exporter sorts rules by type and description. Consequently rule indices can change when a modified project is saved and reloaded. `rule add` must not report its appended in-memory index as a persistent ID. Its receipt reports the description and type; `rule list` reports indices in the currently loaded snapshot. Segment/token indices also cease to identify the same data after replacement imports. No `--if-revision` flag is exposed.
+Version 4 preserves the insertion order of rules. CLI rule indices are zero-based. A saved formation's one-based rule ID equals the corresponding index plus one. Segment and token positions can change when replacing text or regrouping dictionary meanings.
 
 ## Creating projects and using scripts
 
-`new` replaces the previous `import` command. Supply at least one of `--sentences FILE` and `--dictionary FILE`. Each nonblank line is tokenized separately. Lines producing no tokens are omitted. The first token of a dictionary line is its keyword. An empty or whitespace-only keyword fails the import with the source line number. A keyword without a definition is valid. Repeated keywords add meanings under the same entry in first-seen order.
+`new` replaces the previous `import` command. Supply at least one of `--sentences FILE` and `--dictionary FILE`. Each nonblank line is tokenized separately. Lines producing no tokens are omitted. The first token of a dictionary line is its keyword. An empty or whitespace-only keyword fails the import with the source line number. A keyword without a definition is valid. Repeated keywords are grouped in first-seen order. The first definition keeps the word used in sentences and definition text. Each additional definition gets an independent copy of that keyword, including its comment and parent link.
 
 The tokenizer must compile and define `tokenize(line)` even when both inputs are blank. Script failures return `script_error` (exit 4). Runtime errors identify the sentence or dictionary input and its one-based line number, counting blank and skipped lines. At least one line across the two inputs must produce a nonblank token. Otherwise `new` returns `invalid_input` (exit 3). Both failures leave the destination unchanged, including with `--replace-text --in-place`.
 
@@ -112,7 +114,7 @@ The tokenizer must compile and define `tokenize(line)` even when both inputs are
 
 A fresh project takes its name from the sentence filename stem, falling back to the dictionary filename stem for dictionary-only projects. The name defaults to `Untitled` for stdin. Use `--name` to override it.
 
-`new --project BASE` requires `--replace-text`, and `--replace-text` requires a project. Replacement retains the current name unless overridden, as well as vocabulary, formation rules, and word comments. It replaces all segments, translations, segment comments, and the tokenizer. Imported tokens start plain. Derived word comments survive saving and reopening, even for words absent from the new text. To edit one again, reapply its formation rule.
+`new --project BASE` requires `--replace-text`, and `--replace-text` requires a project. Replacement retains the current name unless overridden, as well as vocabulary, formation rules, and word comments. It replaces all segments, translations, segment comments, and the tokenizer. An unambiguous spelling reuses its saved word ID, comment and formation. New or ambiguous spellings receive a fresh root. Unreferenced words remain available.
 
 The standalone `tokenize preview` command retains its optional `--tokenizer whitespace|character` (default `whitespace`) and mutually exclusive `--tokenizer-script FILE|-`.
 
@@ -126,21 +128,19 @@ For example, `[[0, "sj."], [0, "lela"], [1, "."]]` displays as `sj. lela.`. Look
 
 `rule preview --script-file` and `tokenize preview` can run without a project. `rule preview` with a stored-rule selector requires one. `tokenize preview` accepts exactly one line, rejecting embedded newline characters; it does not claim to preview the complete document-import pipeline.
 
-`validate` and loading may execute stored formation scripts when reconstructing derived words. Validation does not test every unused rule against arbitrary inputs. Rule creation checks compilation and the function signature; preview tests runtime behavior for its supplied word.
+Loading or validating a version 1–3 project can execute stored formation scripts to reconstruct derived spellings. Version 4 uses saved spellings and checks the formation graph without executing scripts. Rule creation checks compilation and the function signature. Use `rule preview` to test the current script result for a supplied word.
 
 ## Formation and comment scope
 
-`formation apply --word cats --base cat --rule Plural` requires `cats` to already occur and requires the rule to transform `cat` to exactly `cats`. It updates formation metadata on all occurrences of that surface word. It does not append newly generated words. The base must be in the vocabulary or resolve through an unambiguous existing derived chain.
+`formation apply --word cats --base cat --rule Plural` requires `cats` to already occur and requires the rule to transform `cat` to exactly `cats`. It updates the selected word's parent edge. Both spellings must resolve to unique IDs. When a spelling is ambiguous, select the occurrence and parent ID in the GUI.
 
-After `--replace-text`, you can restore a chain such as `play → replay → replaying` with `formation apply --word replaying --base replay --rule Progressive --in-place` even if only `replaying` occurs in the new text. The app can recover `replay` from its own retained derivation or from the earlier steps saved with `replaying`. The intermediate word gains no references. If the saved candidates disagree on the root or rule sequence, the command reports an ambiguous base and leaves the project unchanged.
-
-`formation pop S1 --token 1` identifies a surface/base/chain combination. It removes the last step on every matching occurrence, recomputes their surface text, and preserves preceding steps. It does not delete a stored rule. The help and operation receipt must state this scope. Do not expose `--single-occurrence` without a shared application operation supporting it.
+`formation pop S1 --token 1` redirects all occurrences of the selected word ID to the immediate parent. This changes the text when the parent has a different spelling. Each word keeps its own comment, so the redirected occurrences show the parent's comment. The GUI's **Remove Formation Rule** keeps the spelling and detaches the subtree.
 
 When a formation edit merges dictionary keywords, all meanings of the keyword become adjacent immediately. The receipt includes `moved_segments` only when IDs change. For example, `{"D2":"D3","D3":"D2"}` means the old `D2` is now `D3` and vice versa. Use the new IDs or list the rows again. Saving and reloading preserves that order.
 
-`comment get` and `comment set` target the selected sentence or dictionary item. Adding `--token N` edits a shared comment for the base word of a plain token or the derived surface of a formed token. A get result distinguishes the editable comment from any inherited comment displayed by token annotations.
+`comment get` and `comment set` target the selected sentence or dictionary item. Adding `--token N` edits the comment shared by all occurrences of that word ID. A get result distinguishes the editable comment from any inherited comment displayed by token annotations.
 
-Word comments survive text replacement and saving even when the word disappears from the text. A plain word with a comment keeps a vocabulary entry even if its gloss is empty. A derived word keeps its formation chain so the comment can be restored.
+Word comments survive text replacement and saving even when the word disappears from the text. Word records and their parent links persist without occurrences.
 
 `lookup WORD --kind headword` matches dictionary keywords and returns one row per meaning. If the project has no dictionary, it matches the first token of each sentence. The GUI’s **Show Definition** popup always searches only the dictionary. The default `--kind usage` returns each matching sentence and dictionary item once. Both lookup modes match exact surface text.
 
@@ -211,7 +211,7 @@ Batch requests require `schema_version: 2`. The CLI rejects version 1 before dec
 
 | `op` | Required fields | Optional fields |
 | --- | --- | --- |
-| `set_gloss` | `word`, `meaning` | none |
+| `set_gloss` | `word`, `meaning` | `word_id` required when multiple roots match |
 | `set_translation` | `segment_id`, `translation` | none |
 | `set_comment` | `segment_id`, `comment` | `token_index` for a shared word comment |
 | `create_rule` | `description`, `type`, `script` | none |

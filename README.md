@@ -31,6 +31,7 @@ A tool for assisted text decryption and translation, with desktop, browser, head
   - Add/edit definitions and references
   - View similar segments (desktop only)
   - Apply word formation rules
+  - Copy words, assign individual occurrences and merge duplicate words
   - Add comments and annotations
 
 ### UI Features
@@ -45,7 +46,7 @@ A tool for assisted text decryption and translation, with desktop, browser, head
 
 ### Export & Storage
 - **Typst Export**: Export annotated projects to Typst format for professional typesetting and interlinear glossing suitable for academic publications.
-- **JSON Project Files**: Projects saved with space-optimized format using indexed vocabulary references.
+- **JSON Project Files**: Projects store word IDs, comments and immediate parent relationships.
 - **Shared Application API**: Validated editing commands, project sessions, and queries independent of the GUI.
 - **Command-Line Interface**: Query, edit, validate, batch, and export projects from scripts, with versioned JSON reports and atomic file saves.
 - **MCP Server**: Connect an MCP host to one project for bounded queries, revision-checked annotation batches, previews, and explicit saves; read-only by default.
@@ -63,19 +64,34 @@ cargo run --locked --release -p tdector-cli -- --help
 
 The executable is `target/release/tdector` (`tdector.exe` on Windows). The following examples assume it is on your `PATH`.
 
+When several roots share a spelling, use the persistent `word_id` from `vocab list` or `vocab search`. For example, `tdector -p project.json vocab set bank --word-id 42 --text "financial institution" --in-place` edits only word 42. The editor's `#2` is a display number that can change after a merge.
+
 Choose **File → New Project...** to select a TXT file of sentences, a TXT file of dictionary items, or both in either order. Each preview counts nonblank lines. Click a line or type test text to see the highlighted tokens separated by `␣` (U+2423). The word-based tokenizer is selected by default. The two built-in scripts are read-only. Choose **Custom Script** to edit the Rhai code. Click **Create project** to apply the tokenizer to both files, or **Cancel** to discard the draft.
 
-Each dictionary line needs a nonblank first token as its keyword. A keyword alone is valid. Repeating it adds another meaning to the same entry. JSON stores one vocabulary reference in `dictionary[].keyword` and the remaining tokens of each line in a separate `items[].words` array.
+Each dictionary line needs a nonblank first token as its keyword. A keyword alone is valid. When you import several definitions of the same keyword, the first keeps the original word and each later definition gets a separate copy. For example, importing `bank river` and `bank money` creates `bank #1` and `bank #2`. Occurrences in sentences and definition text keep using the first copy until you reassign them. Each copy can have its own gloss, comment and formation rule. Editing the gloss on `bank #2` updates every occurrence assigned to that copy and leaves `bank #1` unchanged.
+
+Version 4 stores each meaning in `words[].gloss` alongside the word ID. The two entries for `bank` can look like this.
+
+```json
+[
+  {"id": 7, "spelling": "bank", "gloss": "river edge", "comment": "", "formation": null},
+  {"id": 42, "spelling": "bank", "gloss": "financial institution", "comment": "", "formation": null}
+]
+```
+
+JSON stores the keyword ID in `dictionary[].keyword` and the definition tokens in `items[].words`. Merging keeps the destination word's gloss and comment, including empty values. A derived word displays the gloss of its root. Removing its formation rule restores its own gloss.
 
 Use `tdector new` or `tdector gui new` with `--sentences FILE`, `--dictionary FILE`, or both. Both commands require `--tokenizer`. Pass `whitespace`, `character`, or the path to a Rhai script. Project JSON stores the exact script in the top-level `tokenizer` string.
 
-New projects start fresh. To reuse vocabulary, word comments and formation rules, select **Keep vocabulary, word comments and formation rules from the current project** or pass `--replace-text` to `tdector gui new`. For headless replacement, use `tdector --project BASE.json new --replace-text` with your inputs and save options. The new text starts with plain tokens. Comments on derived words are available again when you reapply the formation rules. At least one line must produce a nonblank token across both files.
+New projects start fresh. To reuse vocabulary, word comments and formation rules, select **Keep vocabulary, word comments and formation rules from the current project** or pass `--replace-text` to `tdector gui new`. For headless replacement, use `tdector --project BASE.json new --replace-text` with your inputs and save options. Replacement text reuses an existing word and its formation when its spelling identifies exactly one ID. Ambiguous spellings get a fresh root for the new occurrences. Use **Assign to Existing Word** to choose an older ID. At least one line must produce a nonblank token across both files.
 
-**Project compatibility.** Saves and JSON exports use version 3 so older apps that could discard the dictionary or tokenizer reject the file. You can still open versions 1 and 2. To keep a copy that opens in an older app, save the upgraded project to a new file.
+**Project compatibility.** Saves and JSON exports use version 4. You can still open versions 1, 2 and 3. Migration runs their formation rules to recover derived spellings. When several definitions share a keyword, the first keeps the original word and each additional definition gets a copy with the same gloss, comment and parent link. Version 4 reopens those spellings exactly as saved, even if a rule would produce a different result today. To keep a copy that opens in an older app, save the upgraded project to a new file.
 
-The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences. If a formation edit merges two keywords, their meanings move together immediately. Check the edit's `moved_segments` result for any changed IDs.
+**Word copies.** The editor shows a number only when a spelling has multiple copies. In the Ginger sample, `ginger` and `kevin` each have two dictionary definitions. Their first occurrences show `ginger #1` and `kevin #1`. Copying either creates a third copy of that spelling. The word `du` has one definition and shows no number until you copy it. Merging copies closes gaps in the numbers. When only one copy remains, its number disappears.
 
-The [Ginger tokenizer](sample/ginger.rhai) reproduces the token boundaries and lookups in [ginger.json](sample/ginger.json). Open the JSON to see the translations, comments and formation rules.
+The GUI lists dictionary items after normal sentences, numbered `[D1]`, `[D2]`, and so on. Sentence similarity ignores the dictionary keyword. References still include it, as well as occurrences in definitions and ordinary sentences. Merging two keyword IDs groups their meanings together immediately. Check the edit's `moved_segments` result for any changed IDs.
+
+The [Ginger tokenizer](sample/ginger.rhai) reproduces the token boundaries and lookups in [ginger.json](sample/ginger.json). Open the JSON to see the translations, comments and formation rules. For example, dictionary rows D42 and D43 show the two definitions of `akudep` as `akudep #1` and `akudep #2`.
 
 ```bash
 tdector new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai --name Example -o project.json
@@ -205,7 +221,3 @@ trunk build --release
 ```
 
 The optimized WASM application will be in the `dist/` directory, ready for deployment to any static hosting service.
-
-## License
-
-tdector is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE).

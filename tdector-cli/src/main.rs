@@ -193,9 +193,13 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                     pagination: page.pagination(),
                 },
             )?,
-            VocabCommand::Get { word } => {
-                query(&mut session, Query::VocabGet { word: word.clone() })?
-            }
+            VocabCommand::Get { word, word_id } => query(
+                &mut session,
+                Query::VocabGet {
+                    word: word.clone(),
+                    word_id: *word_id,
+                },
+            )?,
             VocabCommand::Search { text, limit } => query(
                 &mut session,
                 Query::VocabSearch {
@@ -203,9 +207,15 @@ fn run(cli: &Cli) -> Result<Option<Value>> {
                     limit: *limit,
                 },
             )?,
-            VocabCommand::Set { word, text, .. } => mutate(
+            VocabCommand::Set {
+                word,
+                word_id,
+                text,
+                ..
+            } => mutate(
                 &mut session,
                 Mutation::SetGloss {
+                    word_id: *word_id,
                     word: word.clone(),
                     meaning: read_text(text)?,
                 },

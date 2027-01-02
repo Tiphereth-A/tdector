@@ -38,7 +38,7 @@ Pass `--session SESSION` to address a specific session; `TDECTOR_GUI_SESSION` is
 
 Each GUI control request or reply can contain up to 8 MiB including its final newline and up to 262,144 JSON values. The count includes the root, each array element, and each object member's value. Text counts as one value regardless of its length. The transport rejects an over-limit frame with `message_too_large`. If the client receives such a frame after sending a command, it reports `outcome_unknown` with `message_too_large` as the cause.
 
-`gui start` reports `protocol_version` 2. Clients and hosts must use the same protocol version. A mismatch returns `protocol_mismatch` before the host dispatches a command. The session locator format is unchanged.
+`gui start` reports `protocol_version` 3. Upgrade the CLI and GUI host together. Version 3 changes `remove` to detach a word while keeping its spelling and children. A version mismatch returns `protocol_mismatch` before the host dispatches a command. The session locator format is unchanged.
 
 With `--json`, GUI commands use the standard CLI report envelope shown below.
 
@@ -83,7 +83,7 @@ Use `tdector gui COMMAND --help` for argument details.
 
 The `new` command replaces the previous GUI `import` command. Use `--tokenizer whitespace`, `--tokenizer character`, or `--tokenizer PATH` for a UTF-8 Rhai script. Paths resolve in the client. The saved JSON contains the tokenizer source, including for built-in tokenizers.
 
-By default, the new project starts without vocabulary, word comments or formation rules from the current project. `--replace-text` keeps those fields and preselects the corresponding checkbox during review. Both modes use the selected text file's name and clear the previous save path. At least one sentence or dictionary line must produce a nonblank token. A dictionary line can contain just a keyword. Empty or whitespace-only keywords are rejected.
+By default, the new project starts without vocabulary, word comments or formation rules from the current project. `--replace-text` keeps those fields and preselects the corresponding checkbox during review. Both modes use the selected text file's name and clear the previous save path. At least one sentence or dictionary line must produce a nonblank token. A dictionary line can contain just a keyword. Empty or whitespace-only keywords are rejected. Repeated keywords get a separate word copy for each definition. Sentence tokens and words inside definitions continue to reference the first copy.
 
 ```bash
 tdector gui new --sentences sample/ginger.txt --dictionary sample/ginger-dict.txt --tokenizer sample/ginger.rhai --review
@@ -91,13 +91,35 @@ tdector gui new --sentences sample/ginger.txt --dictionary sample/ginger-dict.tx
 
 Without `--review`, the command applies the inputs immediately and reports the row counts. With `--review`, it returns the `import-options` handle. If the current project has unsaved changes, either mode returns a confirmation handle first. Invoke `confirm` to continue with the selected mode or `cancel` to keep the current project. Use `gui save --output FILE` to write the new project.
 
-The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. New Project, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
+The directly openable kinds are `definition`, `references`, `similar-segments`, `similar-tokens`, `word-menu`, `segment-menu`, `copy-word`, `assign-word`, `merge-words`, `word-formation`, `formation-chain`, `remove-formation-rule`, `new-formation-rule`, `word-comment`, and `segment-comment`. New Project, Error, and Confirmation dialogs arise from their corresponding actions and can be found with `windows`.
 
 For a popup that targets a row, pass the displayed ID without brackets after the popup kind. For example, `open segment-comment S1` opens the first sentence and `open word-menu D1 --token 0` opens the menu for the first dictionary keyword. Each dictionary meaning has its own ID. Token indices stay zero-based. Both the GUI command and its REPL reject the old `--segment` flag.
 
-For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request uses the first matching occurrence.
+For `word-formation`, supply `ID` and `--token N` to initialize a new draft from that token's base word and formation rule. The supplied `--word` must match the token. Mouse-opened formation editors use the clicked token's coordinates. A word-only request requires an unambiguous spelling and also works for a retained word without a gloss or occurrence. If several words have the proposed parent spelling, choose one with `parent-id`. The `parents` scroll area keeps the rule and Apply controls visible.
+
+The `apply` action requires a parent outside the selected word's subtree and a rule that produces the selected spelling. For an identity rule, choose a different word ID with the same spelling. Use **Copy Word** in the editor to create one if needed. When Apply is disabled, `inspect` reports the reason on the action.
+
+If the selected parent is merged into another word while the editor is open, the draft follows the surviving ID. The selected rule and search text stay intact.
+
+Invoking `remove` on `remove-formation-rule` clears the selected word's parent link. Its spelling, comment, children and occurrences stay intact. For example, removing the plural rule from `cats` leaves `cats` as a standalone word. The headless `formation pop` command would change it to `cat`.
+
+The removal confirmation identifies the word in `target.word_id`. If a copy, assignment or merge changes the ID at that occurrence, the confirmation closes and its handle becomes stale. Open a new confirmation to remove the current word's rule.
 
 Use the `segment_id` string from list and lookup results as the positional ID. For windows that target a specific row, `windows` and `inspect` also return that string in `target.segment_id`. The main window lists these IDs in `displayed_segments`. The JSON protocol requires `segment_id` for row targets and rejects numeric IDs, `segment` and `segment_index`.
+
+### Copy, assign and merge words
+
+The GUI numbers copies of each spelling in ascending word ID order. These labels appear only for spellings with multiple word records and can change after a merge. For `parent-id` and `other-id`, use the persistent ID in the choice's `value` field. For example, in the bundled Ginger project, `akudep #2` has `value` 1210.
+
+Invoke a word menu action or open its dialog directly, for example `tdector gui open merge-words S1 --token 2`. Both return a dialog handle. Only one of these dialogs can be open at a time. Use `inspect HANDLE` to check `target.word_id`, then `invoke HANDLE confirm` to commit or `invoke HANDLE cancel` to discard the draft. A change of word ID at the selected occurrence invalidates both the old menu handle and any pending confirmation for that word.
+
+| Action or dialog | Effect of confirming |
+| --- | --- |
+| `copy-word` | Create an independent ID with a copy of the gloss, comment and parent link, and assign this occurrence to it. |
+| `assign-word` | Move only this occurrence to the chosen ID. Both words keep their glosses, comments and children. |
+| `merge-words` | Move all source occurrences and direct children to the destination. Discard the source ID and its annotations. The destination keeps its own formation, gloss and comment, even if empty. |
+
+Assign and merge require another ID with the same spelling. Choose it with `set HANDLE other-id --value ID`. The `candidates` area scrolls through the choices. In a merge, the clicked word starts as the source. Use `invoke HANDLE swap` to reverse the direction. Inspect `results.source_id`, `destination_id`, `occurrences`, `children`, `gloss`, `discards_gloss`, `comment` and `discards_comment` before confirming. The `comment` area shows the surviving comment. A merge into a descendant disables confirmation and reports the reason.
 
 ## Handles, controls, and edits
 
@@ -107,14 +129,16 @@ When a formation edit brings previously separated meanings of a keyword together
 
 Ordinary dialogs are singletons. Opening the same kind and target returns the existing handle without resetting the draft. A different target in an occupied singleton returns `already_open` and the existing handle. Close that view or pin it where supported before opening another target. Pinned definition, reference, and segment-similarity views can coexist. Mouse-opened views participate in the same discovery and lifecycle.
 
-Word-comment identity includes the full comment target: base-word and derived-word comments remain separate even when their spelling is identical. Inspection exposes this as `target.comment_target` with `kind` (`base_word` or `formatted_word`) and `word`. Transient word and segment context menus retarget on mouse right-click; changing the target invalidates the previous menu handle. Direct control `open` requests retain the singleton behavior above.
+Word-comment inspection exposes the owner in `target.comment_target.word_id` alongside the word and kind. Different IDs retain independent comments even when the spelling and formation match. After a formation change switches the same ID between `formatted_word` and `base_word`, reopen the comment to get its updated handle and continue the existing draft. Transient word and segment context menus retarget on mouse right-click. Changing the target invalidates the previous menu handle. Direct control `open` requests retain the singleton behavior above.
+
+An untouched word-comment editor follows the token that opened it. After a merge it shows the surviving word's comment. A change of owner gives the editor a new handle. If the stored comment or owner changes while you have unsaved edits, the editor keeps your draft and disables Save. The `save` action in `inspect` includes a `reason`, and invoking it returns `action_disabled`. Copy the draft before closing and reopening the editor to review the current comment.
 
 `inspect` supplies control types, enum choices, read-only/disabled state, and commit behavior. Use those returned identifiers and choices rather than treating displayed labels or egui widget IDs as an API. Project fields use generation-qualified identifiers, for example `gN:segment:S1:translation`; obtain `N` and the full identifier from the current inspection. The main `page` control is zero-based; the `jump` draft uses one-based page numbers and takes effect when the `jump` action is invoked.
 
 | Surface | Behavior |
 | --- | --- |
-| Main filter, all 12 sort modes, page size/current page, jump navigation, theme | Presentation changes apply immediately and do not dirty the project. |
-| Segment translation and editable base-token gloss | Project changes apply immediately and stay unsaved. Derived glosses are read-only. |
+| Main filter, all 12 sort modes, page size/current page, jump navigation, theme | Presentation changes apply immediately and do not dirty the project. Translated count includes each token whose current root has a nonblank gloss. |
+| Segment translation and editable base-token gloss | Changes apply immediately and stay unsaved. Gloss edits affect all occurrences of the selected word ID. Derived glosses display the current root by ID and are read-only. |
 | Definition, reference, and similarity results | Displayed results and annotations are read-only; supported views expose pinning and scrolling. |
 | Word/segment comment | Edits change a draft; Save commits and Cancel/close discards it. |
 | Apply formation rule | Base word, search, and selected rule update the preview; Apply commits. |

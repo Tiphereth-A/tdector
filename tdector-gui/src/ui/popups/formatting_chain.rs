@@ -1,4 +1,5 @@
 use eframe::egui;
+use tdector_core::project::Word;
 
 use crate::ui::popup_utils::create_popup_title;
 use crate::ui::states::state::DecryptionApp;
@@ -9,24 +10,20 @@ impl DecryptionApp {
 
         if let Some(dialog) = self.formatting_chain_popup.as_ref() {
             let mut open = true;
-            let token_info = self
-                .session
-                .project()
+            let project = self.session.project();
+            let token = project
                 .segments
                 .get(dialog.sentence_idx)
-                .and_then(|segment| segment.tokens.get(dialog.word_idx))
-                .map(|token| {
-                    (
-                        token.original.clone(),
-                        token.base_word.as_ref().unwrap_or(&token.original).clone(),
-                    )
-                });
+                .and_then(|segment| segment.tokens.get(dialog.word_idx));
+            let path: Vec<_> = token
+                .into_iter()
+                .flat_map(|token| project.words.ancestors(token.word_id))
+                .collect();
             let chain = self
                 .session
                 .formation_chain(dialog.sentence_idx, dialog.word_idx);
-            let title_text = token_info
-                .as_ref()
-                .map(|(word, _)| word.as_str())
+            let title_text = token
+                .map(|token| token.original.as_str())
                 .unwrap_or("Formatting Chain");
             let title = create_popup_title(
                 "Formatting Chain: ",
@@ -45,14 +42,20 @@ impl DecryptionApp {
                     } else {
                         egui::FontFamily::Proportional
                     };
-                    if let Some((word, base_word)) = &token_info {
+                    let show_word = |ui: &mut egui::Ui, word: &Word| {
+                        ui.label(egui::RichText::new(&word.spelling).family(font_family.clone()));
+                        if let Some(number) = project.words.copy_number(&word.spelling, word.id) {
+                            ui.strong(format!("#{number}"));
+                        }
+                    };
+                    if let (Some(word), Some(base_word)) = (path.first(), path.last()) {
                         ui.horizontal(|ui| {
                             ui.label("Word: ");
-                            ui.label(egui::RichText::new(word).family(font_family.clone()));
+                            show_word(ui, word);
                         });
                         ui.horizontal(|ui| {
                             ui.label("Base: ");
-                            ui.label(egui::RichText::new(base_word).family(font_family.clone()));
+                            show_word(ui, base_word);
                         });
                         ui.separator();
                     }
@@ -68,7 +71,10 @@ impl DecryptionApp {
                             )
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
-                                for (index, step) in steps.iter().enumerate() {
+                                // Steps run from the root's first child to the selected word.
+                                let results = path.iter().rev().skip(1);
+                                for (index, (step, result)) in steps.iter().zip(results).enumerate()
+                                {
                                     ui.group(|ui| {
                                         let type_prefix = match step.rule_type {
                                             crate::enums::FormationType::Derivation => "[D]",
@@ -83,10 +89,7 @@ impl DecryptionApp {
                                         ));
                                         ui.horizontal(|ui| {
                                             ui.label("Result: ");
-                                            ui.label(
-                                                egui::RichText::new(&step.result)
-                                                    .family(font_family.clone()),
-                                            );
+                                            show_word(ui, result);
                                         });
                                     });
                                 }

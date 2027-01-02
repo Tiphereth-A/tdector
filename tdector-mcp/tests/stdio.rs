@@ -717,6 +717,32 @@ fn dictionary_lookup_distinguishes_display_ids_from_mcp_indices() {
 }
 
 #[test]
+fn glossary_reads_and_edits_target_one_word_id() {
+    let project = Project::with_json(json!({
+        "version":4,
+        "words":[{"id":10,"spelling":"bank","gloss":"finance"},{"id":77,"spelling":"bank","gloss":"shore"}],
+        "sentences":[{"words":[10,77],"meaning":""}]
+    }));
+    let mut client = Client::start(&project.path, &["--write"]);
+    client.initialize(BASELINE);
+    client.discover();
+    let info = client.call("project_info", json!({}));
+    let mut args = edit_args(&info, "", false);
+    args["batch"]["commands"] =
+        json!([{"op":"set_gloss","word":"bank","word_id":77,"meaning":"river edge"}]);
+    let edited = client.call("project_edit", args);
+    assert_eq!(edited["data"]["changed"], true, "{edited}");
+    for (id, meaning) in [(10, "finance"), (77, "river edge")] {
+        let mut args = identity(&edited);
+        args["word"] = json!("bank");
+        args["word_id"] = json!(id);
+        let word = client.call("vocabulary_get", args);
+        assert_eq!(word["data"]["meaning"], meaning);
+    }
+    assert!(client.finish().0.success());
+}
+
+#[test]
 fn query_and_export_tools_preserve_shared_api_semantics() {
     let project = Project::new();
     let mut client = Client::start(&project.path, &[]);

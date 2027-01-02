@@ -33,12 +33,14 @@ pub struct NewFormationRuleDialog {
 /// Dialog for applying word formation rules to create a derived form
 #[derive(Debug, Clone)]
 pub struct WordFormationDialog {
+    pub word_id: tdector_app::WordId,
+    pub parent_id: Option<tdector_app::WordId>,
     /// The base word to apply rules to
     pub selected_word: String,
     /// The base word (may differ from `selected_word` for derived forms)
     pub base_word: String,
-    /// Preview of the final derived form after all rules are applied
-    pub preview: String,
+    /// Cached script result for the selected rule and base spelling, when applicable.
+    pub preview: Option<tdector_app::Result<String>>,
     /// Index of the currently selected rule (if any)
     pub selected_rule: Option<usize>,
     /// Related words created by applying this rule
@@ -59,6 +61,8 @@ pub struct FormattingChainDialog {
 /// Dialog for removing an applied formation rule from a formatted word
 #[derive(Debug, Clone)]
 pub struct RemoveFormationRuleDialog {
+    /// The identity for which the user opened this confirmation.
+    pub word_id: tdector_app::WordId,
     /// Index of the segment containing the formatted word
     pub sentence_idx: usize,
     /// Index of the token within the segment
@@ -74,12 +78,58 @@ pub struct RemoveFormationRuleDialog {
 /// Dialog for editing comments on words
 #[derive(Debug, Clone)]
 pub struct UpdateCommentDialog {
-    /// The word being commented on
-    pub word: String,
-    /// The comment text
-    pub comment: String,
-    /// Whether this is a base word or formatted word comment
+    /// Follow the occurrence that opened the editor through formation edits.
+    pub segment_idx: usize,
+    pub word_idx: usize,
     pub target: CommentTarget,
+    pub comment: String,
+    original_comment: String,
+    pub conflict: bool,
+}
+
+impl UpdateCommentDialog {
+    pub(crate) const CONFLICT_MESSAGE: &'static str = "The comment or its owner changed. Copy your edits, then reopen the comment to review the current text.";
+
+    pub(crate) fn new(
+        session: &Session,
+        segment_idx: usize,
+        word_idx: usize,
+    ) -> tdector_app::Result<Self> {
+        let (target, comment) = session.token_comment(segment_idx, word_idx)?;
+        Ok(Self {
+            segment_idx,
+            word_idx,
+            target,
+            original_comment: comment.clone(),
+            comment,
+            conflict: false,
+        })
+    }
+
+    pub(crate) fn word(&self) -> &str {
+        &self.target.word
+    }
+
+    pub(crate) fn refresh(&mut self, session: &Session) {
+        let Ok((target, current)) = session.token_comment(self.segment_idx, self.word_idx) else {
+            self.conflict = true;
+            return;
+        };
+        let same_owner = self.target.word_id == target.word_id;
+        if self.comment == self.original_comment || (same_owner && self.comment == current) {
+            self.target = target;
+            self.comment.clone_from(&current);
+            self.original_comment = current;
+            self.conflict = false;
+        } else if same_owner {
+            // Detaching or reattaching changes the target kind without moving the draft.
+            self.target = target;
+            self.conflict = self.original_comment != current;
+        } else {
+            // Keep both the user's edits and the owner they were written for.
+            self.conflict = true;
+        }
+    }
 }
 
 /// Dialog for editing segment-level comments
@@ -140,6 +190,7 @@ pub struct DecryptionApp {
     pub(crate) sentence_menu_popup: Option<(usize, egui::Pos2)>,
     /// Word formation rule application dialog
     pub(crate) word_formation_popup: Option<WordFormationDialog>,
+    pub(crate) word_edit: Option<crate::ui::popups::word_edit::WordEdit>,
     /// Word formation chain inspection dialog
     pub(crate) formatting_chain_popup: Option<FormattingChainDialog>,
     /// Remove formation rule confirmation dialog
@@ -214,6 +265,7 @@ impl Default for DecryptionApp {
             word_menu_popup: None,
             sentence_menu_popup: None,
             word_formation_popup: None,
+            word_edit: None,
             formatting_chain_popup: None,
             remove_formation_rule_popup: None,
             new_formation_rule_popup: None,

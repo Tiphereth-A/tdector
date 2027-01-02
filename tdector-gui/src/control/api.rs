@@ -10,6 +10,7 @@ use tdector_eval::TokenizationRule;
 
 use super::protocol::{ControlError, Result};
 use crate::enums::{AppAction, PinnedPopup};
+use crate::ui::popups::word_edit::{Edit, WordEdit};
 use crate::ui::states::import::{ImportDialog, ImportFile, Source, Tokenizer};
 use crate::ui::states::state::*;
 use crate::ui::{DefinitionPopup, ReferencePopup};
@@ -38,7 +39,7 @@ impl Default for ControlData {
 
 pub(crate) enum PendingOperation {
     Load {
-        prepared: PreparedLoad,
+        prepared: Box<PreparedLoad>,
         path: PathBuf,
         bytes: Vec<u8>,
     },
@@ -309,8 +310,7 @@ impl DecryptionApp {
                 3,
             ));
         }
-        // Validate an explicit token before singleton reuse; word-only callers keep
-        // their existing first-occurrence fallback when creating a new draft.
+        // Include the selected identity in formation drafts and singleton reuse.
         let formation_coordinates = if kind == "word-formation"
             && (!args["segment"].is_null() || !args["token"].is_null())
         {
@@ -318,20 +318,23 @@ impl DecryptionApp {
         } else {
             None
         };
+        let edit = Edit::from_kind(kind);
         let target = match kind {
             "definition" | "references" | "similar-tokens" | "word-formation" => {
                 let word = string(args, "word")?;
-                if !self
-                    .session
-                    .project()
-                    .segments
-                    .iter()
-                    .any(|s| s.tokens.iter().any(|t| t.original == word))
-                    && !self.session.project().vocabulary.contains_key(word)
-                {
+                if self.session.project().words.matching(word).next().is_none() {
                     return Err(invalid("Word is not present in the current project"));
                 }
-                json!({"word": word})
+                if kind == "word-formation" {
+                    let word_id = if let Some((s, t)) = formation_coordinates {
+                        self.session.project().segments[s].tokens[t].word_id
+                    } else {
+                        self.session.resolve_word(word).map_err(app_error)?
+                    };
+                    json!({"word":word, "word_id":word_id})
+                } else {
+                    json!({"word":word})
+                }
             }
             "similar-segments" | "segment-menu" | "segment-comment" => {
                 let segment = index(args, "segment")?;
@@ -340,13 +343,22 @@ impl DecryptionApp {
                 }
                 json!({"segment": segment})
             }
-            "word-menu" | "formation-chain" | "remove-formation-rule" | "word-comment" => {
+            "word-menu"
+            | "formation-chain"
+            | "remove-formation-rule"
+            | "word-comment"
+            | "copy-word"
+            | "assign-word"
+            | "merge-words" => {
                 let (s, t) = self.token_coordinates(args)?;
                 let word = &self.session.project().segments[s].tokens[t].original;
                 if kind == "word-comment" {
                     let (comment_target, _) =
                         self.session.token_comment(s, t).map_err(app_error)?;
                     super::lifecycle::word_comment_target(word, &comment_target)
+                } else if matches!(kind, "word-menu" | "remove-formation-rule") || edit.is_some() {
+                    let word_id = self.session.project().segments[s].tokens[t].word_id;
+                    json!({"segment": s, "token": t, "word": word, "word_id": word_id})
                 } else {
                     json!({"segment": s, "token": t, "word": word})
                 }
@@ -379,10 +391,11 @@ impl DecryptionApp {
                 return Ok(json!({"handle": existing.handle, "kind": kind, "reused": true}));
             }
             if !pinned
-                && let Some(existing) = windows
-                    .windows
-                    .iter()
-                    .find(|w| w.kind == kind && w.pinned.is_none())
+                && let Some(existing) = windows.windows.iter().find(|w| {
+                    w.pinned.is_none()
+                        && (w.kind == kind
+                            || (edit.is_some() && Edit::from_kind(&w.kind).is_some()))
+                })
             {
                 return Err(already_open(&existing.handle));
             }
@@ -406,6 +419,11 @@ impl DecryptionApp {
                 _ => return Err(invalid("This window cannot be pinned")),
             };
             self.pinned_popups.push(popup);
+        } else if let Some(edit) = edit {
+            let (s, t) = self.token_coordinates(args)?;
+            let dialog = WordEdit::new(&self.session, s, t, edit)
+                .ok_or_else(|| failure("action_disabled", "No other word has this spelling", 3))?;
+            self.word_edit = Some(dialog);
         } else {
             match kind {
                 "definition" => self.definition_popup = Some(DefinitionPopup { word }),
@@ -430,10 +448,16 @@ impl DecryptionApp {
                 "remove-formation-rule" => {
                     let (s, t) = self.token_coordinates(args)?;
                     let token = &self.session.project().segments[s].tokens[t];
-                    let rule = token
-                        .formation_rule_indices
-                        .last()
-                        .and_then(|i| self.session.project().formation_rules.get(*i))
+                    let rule = self
+                        .session
+                        .project()
+                        .formation(token)
+                        .and_then(|edge| {
+                            self.session
+                                .project()
+                                .formation_rules
+                                .get(edge.rule_index())
+                        })
                         .ok_or_else(|| {
                             failure(
                                 "action_disabled",
@@ -442,21 +466,18 @@ impl DecryptionApp {
                             )
                         })?;
                     self.remove_formation_rule_popup = Some(RemoveFormationRuleDialog {
+                        word_id: token.word_id,
                         sentence_idx: s,
                         word_idx: t,
                         formatted_word: word.clone(),
-                        base_word: token.base_word.clone().unwrap_or(word),
+                        base_word: word,
                         rule_description: rule.description.clone(),
                     });
                 }
                 "word-comment" => {
                     let (s, t) = self.token_coordinates(args)?;
-                    let (target, comment) = self.session.token_comment(s, t).map_err(app_error)?;
-                    self.update_comment_popup = Some(UpdateCommentDialog {
-                        word,
-                        comment,
-                        target,
-                    });
+                    self.update_comment_popup =
+                        Some(UpdateCommentDialog::new(&self.session, s, t).map_err(app_error)?);
                 }
                 "segment-comment" => {
                     self.update_sentence_comment_popup = Some(UpdateSentenceCommentDialog {
@@ -465,25 +486,25 @@ impl DecryptionApp {
                     })
                 }
                 "word-formation" => {
-                    let token = if let Some((s, t)) = formation_coordinates {
-                        Some(&self.session.project().segments[s].tokens[t])
-                    } else {
-                        self.session
-                            .project()
-                            .segments
-                            .iter()
-                            .flat_map(|s| &s.tokens)
-                            .find(|t| t.original == word)
-                    };
-                    self.word_formation_popup = Some(WordFormationDialog {
+                    let word_id = target["word_id"]
+                        .as_i64()
+                        .ok_or_else(|| invalid("Missing word ID"))?;
+                    let selected = self.session.word(word_id).map_err(app_error)?;
+                    let parent_id = selected.formation.map(|link| link.parent_id);
+                    let mut dialog = WordFormationDialog {
+                        word_id,
+                        parent_id,
+                        base_word: parent_id
+                            .and_then(|id| self.session.project().words.get(id))
+                            .map_or_else(|| word.clone(), |w| w.spelling.clone()),
                         selected_word: word,
-                        base_word: token.and_then(|t| t.base_word.clone()).unwrap_or_default(),
-                        selected_rule: token.and_then(|t| t.formation_rule_indices.last().copied()),
-                        preview: String::new(),
+                        selected_rule: selected.formation.map(|link| link.rule_index()),
+                        preview: None,
                         related_words: Vec::new(),
                         rule_search_text: String::new(),
-                    });
-                    self.control_refresh_previews();
+                    };
+                    crate::ui::drafts::refresh_word_formation(&self.session, &mut dialog);
+                    self.word_formation_popup = Some(dialog);
                 }
                 "new-formation-rule" => {
                     self.new_formation_rule_popup = Some(NewFormationRuleDialog {
@@ -538,6 +559,7 @@ impl DecryptionApp {
                 "similar-segments" => self.similar_popup = None,
                 "similar-tokens" => self.similar_tokens_popup = None,
                 "word-menu" => self.word_menu_popup = None,
+                "copy-word" | "assign-word" | "merge-words" => self.word_edit = None,
                 "segment-menu" => self.sentence_menu_popup = None,
                 "word-formation" => self.word_formation_popup = None,
                 "formation-chain" => self.formatting_chain_popup = None,
@@ -586,7 +608,7 @@ impl DecryptionApp {
             let bytes = tdector_io::read_file(&path).map_err(io_error)?;
             let content = tdector_io::decode_utf8(&bytes).map_err(io_error)?;
             PendingOperation::Load {
-                prepared: self.session.prepare_load_json(content).map_err(app_error)?,
+                prepared: Box::new(self.session.prepare_load_json(content).map_err(app_error)?),
                 path,
                 bytes,
             }
@@ -656,7 +678,7 @@ impl DecryptionApp {
                 path,
                 bytes,
             } => {
-                self.session.commit_load(prepared).map_err(app_error)?;
+                self.session.commit_load(*prepared).map_err(app_error)?;
                 self.reset_project_view(ctx);
                 self.project_filename = Some(path.to_string_lossy().into_owned());
                 self.control_data.source = Some((path, bytes));

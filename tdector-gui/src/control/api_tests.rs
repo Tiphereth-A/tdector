@@ -6,6 +6,8 @@ mod comment_target_tests;
 mod formation_target_tests;
 #[path = "mouse_menu_tests.rs"]
 mod mouse_menu_tests;
+#[path = "word_edit_tests.rs"]
+mod word_edit_tests;
 
 fn app() -> (DecryptionApp, Context, String) {
     let ctx = Context::default();
@@ -622,34 +624,49 @@ fn menu_actions_open_the_selected_sentence_or_dictionary_item() {
 #[test]
 fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
     let (mut app, ctx, main) = app();
+    // D1 and D3 share a spelling, but only D3 and S1 use the plural rule.
+    let project = json!({
+        "version": 3,
+        "formation": [{
+            "description": "Plural",
+            "type": "inflection",
+            "command": r#"fn transform(word) { word + "s" }"#
+        }],
+        "vocabulary": {
+            "original": [
+                {"word":"cat","meaning":"animal"}, {"word":"cats","meaning":"group"},
+                {"word":"dog","meaning":""}, {"word":"first","meaning":""},
+                {"word":"second","meaning":""}, {"word":"third","meaning":""}
+            ],
+            "formatted": [{"word":[0,0]}]
+        },
+        "sentences": [{"words":[-1],"meaning":""}],
+        "dictionary": [
+            {"keyword":1,"items":[{"words":[3],"meaning":""}]},
+            {"keyword":2,"items":[{"words":[4],"meaning":""}]},
+            {"keyword":-1,"items":[{"words":[5],"meaning":""}]}
+        ]
+    });
     app.session
-        .import_texts(
-            "cats",
-            "cat first\ndog second\ncats third",
-            "Fixture",
-            &TokenizationRule::default_whitespace(),
-        )
+        .load_json(&project.to_string())
         .expect("dictionary");
     app.reset_project_view(&ctx);
-    for command in [
-        Command::CreateFormationRule {
-            description: "Plural".into(),
-            rule_type: tdector_eval::FormationType::Inflection,
-            command: r#"fn transform(word) { word + "s" }"#.into(),
-        },
-        Command::ApplyFormationRule {
-            word: "cats".into(),
-            base_word: "cat".into(),
-            rule: 0,
-        },
-    ] {
-        assert!(app.apply_command(command, &ctx));
-    }
     let generation = app.control_windows.borrow().generation;
     let draft = open(
         &mut app,
         &ctx,
         json!({"kind":"segment-comment","segment_id":"D3"}),
+    );
+    let word_draft = open(
+        &mut app,
+        &ctx,
+        json!({"kind":"word-comment","segment_id":"D3","token":1}),
+    );
+    execute(
+        &mut app,
+        &ctx,
+        "set",
+        json!({"handle":word_draft,"control":"comment","value":"word on third"}),
     );
     execute(
         &mut app,
@@ -669,7 +686,7 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
         json!({"handle":similarity,"action":"pin"}),
     );
 
-    // Popping a sentence occurrence also changes the matching dictionary keyword.
+    // Detachment preserves both IDs. Only an explicit merge regroups these rows.
     let removal = open(
         &mut app,
         &ctx,
@@ -681,8 +698,32 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
         "invoke",
         json!({"handle":removal,"action":"remove"}),
     );
-    assert_eq!(result["moved_segments"], json!({"D2":"D3","D3":"D2"}));
+    assert!(result.get("moved_segments").is_none());
+    assert_eq!(app.control_windows.borrow().generation, generation);
+    let outcome = app
+        .execute_gui_command(
+            Command::MergeWords {
+                source: 7,
+                destination: 2,
+            },
+            &ctx,
+        )
+        .unwrap();
+    assert_eq!(
+        json!(outcome.moved_segment_ids(app.session.project())),
+        json!({"D2":"D3","D3":"D2"})
+    );
     assert_eq!(app.control_windows.borrow().generation, generation + 1);
+    execute(
+        &mut app,
+        &ctx,
+        "invoke",
+        json!({"handle":word_draft,"action":"save"}),
+    );
+    assert_eq!(
+        app.session.token_comment(2, 1).expect("third").1,
+        "word on third"
+    );
     for handle in [draft, similarity] {
         assert_eq!(
             app.control_execute(&ctx, "inspect", json!({"handle":handle}))
@@ -721,6 +762,18 @@ fn regrouping_invalidates_old_controls_and_keeps_drafts_on_their_meaning() {
         json!({"handle":draft["handle"],"action":"save"}),
     );
     let rows = &app.session.project().segments;
+    assert_eq!(rows[0].display_text(), "cats");
+    assert_eq!(rows[2].dictionary_keyword(), Some("cats"));
+    assert_eq!(
+        app.session
+            .project()
+            .words
+            .matching("cats")
+            .next()
+            .expect("original cats")
+            .gloss,
+        "group"
+    );
     assert_eq!(rows[2].tokens[1].original, "third");
     assert_eq!(rows[2].comment, "on third");
     assert_eq!(rows[3].tokens[1].original, "second");
@@ -947,27 +1000,32 @@ fn new_project_excludes_previous_metadata_unless_replace_text_is_explicit() {
         assert_eq!(
             app.session
                 .project()
-                .formatted_word_comments
-                .contains_key("secrets"),
+                .words
+                .matching("secrets")
+                .any(|w| w.comment == "private derived comment"),
             replace_text
         );
         let output = files.path(&format!("created-{review}-{replace_text}.json"));
         execute(&mut app, &ctx, "save", json!({"output":output}));
         let saved: Value =
             serde_json::from_slice(&std::fs::read(output).expect("save")).expect("JSON");
-        let mut words = vec![json!({"word":"unrelated","meaning":"","comment":""})];
-        if replace_text {
-            words.insert(0, previous["vocabulary"]["original"][0].clone());
-        }
-        assert_eq!(saved["vocabulary"]["original"], json!(words));
         assert_eq!(
-            saved["vocabulary"]["formatted"],
-            if replace_text {
-                previous["vocabulary"]["formatted"].clone()
-            } else {
-                json!([])
-            }
+            saved["words"].as_array().unwrap().len(),
+            if replace_text { 3 } else { 1 }
         );
+        if replace_text {
+            assert_eq!(saved["words"][0]["comment"], "private comment");
+            assert_eq!(saved["words"][1]["comment"], "private derived comment");
+            assert_eq!(saved["words"][0]["gloss"], "private meaning");
+        } else {
+            assert!(
+                saved["words"]
+                    .as_array()
+                    .expect("saved words")
+                    .iter()
+                    .all(|word| word["gloss"] == "")
+            );
+        }
         assert_eq!(
             saved["formation"],
             if replace_text {
@@ -979,7 +1037,7 @@ fn new_project_excludes_previous_metadata_unless_replace_text_is_explicit() {
         assert_eq!(saved["dictionary"], json!([]));
         assert_eq!(
             saved["sentences"],
-            json!([{"words":[usize::from(replace_text)],"meaning":"","comment":""}])
+            json!([{"words":[if replace_text {3} else {1}],"meaning":"","comment":""}])
         );
     }
     assert_eq!(
@@ -1081,7 +1139,16 @@ fn failed_dictionary_import_keeps_the_open_project_and_review_draft() {
         json!({"handle":handle,"control":"tokenizer","value":"word-based"}),
     );
     execute(&mut app, &ctx, "invoke", apply);
-    assert_eq!(app.session.project().vocabulary["cat"], "animal");
+    assert_eq!(
+        app.session
+            .project()
+            .words
+            .matching("cat")
+            .next()
+            .expect("cat")
+            .gloss,
+        "animal"
+    );
     assert_eq!(app.session.project().dictionary_item_count(), 1);
 }
 
@@ -1103,7 +1170,14 @@ fn new_creates_dictionary_only_and_preserves_requested_review_through_confirmati
     assert_eq!(created["project_name"], "meanings");
     assert_eq!(created["sentence_count"], 0);
     assert_eq!(created["dictionary_item_count"], 2);
-    assert_eq!(app.session.project().segments[0].tokens[1].original, "犬");
+    let project = app.session.project();
+    assert_eq!(project.segments[0].tokens[1].original, "犬");
+    for (index, row) in project.segments.iter().enumerate() {
+        assert_eq!(
+            project.words.copy_number("猫", row.tokens[0].word_id),
+            Some(index + 1)
+        );
+    }
     assert!(app.pending_import.is_none());
     assert!(app.session.is_dirty());
 
@@ -1396,10 +1470,10 @@ fn removal_confirmation_tracks_live_rule_and_disables_after_last_removal() {
         &ctx
     ));
     let inspection = execute(&mut app, &ctx, "inspect", json!({"handle":handle}));
-    assert_eq!(inspection["target"]["word"], "cat");
+    assert_eq!(inspection["target"]["word"], "cats");
     for (name, value) in [
-        ("word", "cat"),
-        ("base-word", "cat"),
+        ("word", "cats"),
+        ("base-word", "cats"),
         ("rule-description", ""),
     ] {
         assert_eq!(
@@ -1430,12 +1504,12 @@ fn removal_confirmation_tracks_live_rule_and_disables_after_last_removal() {
             .as_ref()
             .unwrap()
             .formatted_word,
-        "cat"
+        "cats"
     );
 }
 
 #[test]
-fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
+fn word_menu_keeps_the_same_word_and_references_after_rule_removal() {
     let (mut app, ctx, _) = app();
     assert!(app.apply_command(
         Command::CreateFormationRule {
@@ -1469,12 +1543,14 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
         "invoke",
         json!({"handle":removal,"action":"remove"}),
     );
+    assert_eq!(app.session.project().segments[0].display_text(), "cat cats");
+    assert!(app.session.formation_chain(0, 1).expect("chain").is_empty());
     let inspected = execute(&mut app, &ctx, "inspect", json!({"handle":menu}));
     assert_eq!(
         inspected["target"],
-        json!({"word":"cat","segment_id":"S1","token":1})
+        json!({"word":"cats","word_id":2,"segment_id":"S1","token":1})
     );
-    assert_eq!(app.word_menu_popup.as_ref().unwrap().0, "cat");
+    assert_eq!(app.word_menu_popup.as_ref().unwrap().0, "cats");
     let reference = execute(
         &mut app,
         &ctx,
@@ -1488,9 +1564,9 @@ fn word_menu_survives_rule_removal_and_opens_references_for_the_current_word() {
         json!({"handle":reference["handle"]}),
     );
     assert_eq!(inspected["kind"], "references");
-    assert_eq!(inspected["target"]["word"], "cat");
+    assert_eq!(inspected["target"]["word"], "cats");
     assert_eq!(
         app.reference_popup.as_ref().expect("reference popup").word,
-        "cat"
+        "cats"
     );
 }

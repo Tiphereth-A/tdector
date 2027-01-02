@@ -35,14 +35,14 @@ pub fn generate_typst_content(project: &Project) -> String {
             let mut text = String::new();
             for index in group {
                 let token = &segment.tokens[index];
-                let base = token.base_word.as_ref().unwrap_or(&token.original);
-                let mut gloss = project.vocabulary.get(base).cloned().unwrap_or_default();
-                let formations: Vec<_> = token
-                    .formation_rule_indices
-                    .iter()
-                    .filter_map(|index| project.formation_rules.get(*index))
+                let mut gloss = project.base_gloss(token).to_owned();
+                let mut formations: Vec<_> = project
+                    .words
+                    .ancestors(token.word_id)
+                    .filter_map(|word| project.formation_rules.get(word.formation?.rule_index()))
                     .map(|rule| rule.description.as_str())
                     .collect();
+                formations.reverse();
                 if !formations.is_empty() {
                     gloss.push_str(&format!(" ({})", formations.join("; ")));
                 }

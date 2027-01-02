@@ -337,7 +337,10 @@ read_args!(PageArgs {
     #[serde(default = "default_limit")]
     #[schemars(range(min = 1, max = 200))] pub limit: usize,
 });
-read_args!(WordArgs { pub word: String, });
+read_args!(WordArgs {
+    pub word: String,
+    #[serde(default)] pub word_id: Option<tdector_app::WordId>,
+});
 read_args!(LookupArgs {
     pub word: String,
     #[serde(default)] pub kind: api::LookupKind,
@@ -393,6 +396,8 @@ pub struct AnnotationBatch {
 pub enum Annotation {
     SetGloss {
         word: String,
+        #[serde(default)]
+        word_id: Option<tdector_app::WordId>,
         meaning: String,
     },
     SetTranslation {
@@ -410,7 +415,15 @@ pub enum Annotation {
 impl From<Annotation> for api::Mutation {
     fn from(value: Annotation) -> Self {
         match value {
-            Annotation::SetGloss { word, meaning } => Self::SetGloss { word, meaning },
+            Annotation::SetGloss {
+                word,
+                word_id,
+                meaning,
+            } => Self::SetGloss {
+                word,
+                word_id,
+                meaning,
+            },
             Annotation::SetTranslation {
                 segment_id,
                 translation,

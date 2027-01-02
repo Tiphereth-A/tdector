@@ -158,10 +158,7 @@ impl<'a> ManagedWindow<'a> {
             }
         }
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        let _scope = {
-            SCOPES.with(|s| s.borrow_mut().push(self.scope.clone()));
-            ScopeGuard
-        };
+        let _scope = self.scope.enter();
         let mut content_rect = None;
         let result = self.inner.show(ctx, |ui| {
             let result = content(ui);
@@ -235,6 +232,51 @@ pub(crate) struct ManagedArea {
     scope: Scope,
 }
 impl DecryptionApp {
+    /// Keep the modal backdrop and dismissal behavior while sharing the same
+    /// control scope, positioning and geometry reporting as foreground menus.
+    pub(crate) fn show_popup_modal(
+        &self,
+        ctx: &egui::Context,
+        kind: &str,
+        content: impl FnOnce(&mut egui::Ui),
+    ) -> bool {
+        #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+        {
+            let (scope, modal) = {
+                let mut registry = self.control_windows.borrow_mut();
+                let window = registry
+                    .find_mut(kind, None)
+                    .expect("modal registered before rendering");
+                let mut modal = egui::Modal::new(window.egui_id());
+                if window.explicit_position
+                    && let Some(pos) = window
+                        .requested_position
+                        .take()
+                        .or_else(|| window.geometry.as_ref().map(|g| g.position))
+                {
+                    modal.area = modal.area.anchor(egui::Align2::LEFT_TOP, pos);
+                }
+                (
+                    Scope {
+                        registry: self.control_windows.clone(),
+                        handle: window.handle.clone(),
+                    },
+                    modal,
+                )
+            };
+            let _scope = scope.enter();
+            let response = modal.show(ctx, content);
+            scope.observe_area(response.response.rect);
+            response.should_close()
+        }
+        #[cfg(not(all(feature = "gui-control", not(target_arch = "wasm32"))))]
+        {
+            egui::Modal::new(egui::Id::unique(kind))
+                .show(ctx, content)
+                .should_close()
+        }
+    }
+
     pub(crate) fn popup_area(&self, kind: &str, position: egui::Pos2) -> ManagedArea {
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
         {
@@ -275,19 +317,23 @@ impl ManagedArea {
         content: impl FnOnce(&mut egui::Ui) -> R,
     ) -> egui::InnerResponse<R> {
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        let _scope = {
-            SCOPES.with(|s| s.borrow_mut().push(self.scope.clone()));
-            ScopeGuard
-        };
+        let _scope = self.scope.enter();
         let response = self.inner.show(ctx, content);
         #[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
-        if let Some(window) = self
-            .scope
-            .registry
-            .borrow_mut()
-            .lookup_mut(&self.scope.handle)
-        {
-            let rect = response.response.rect;
+        self.scope.observe_area(response.response.rect);
+        response
+    }
+}
+
+#[cfg(all(feature = "gui-control", not(target_arch = "wasm32")))]
+impl Scope {
+    fn enter(&self) -> ScopeGuard {
+        SCOPES.with(|s| s.borrow_mut().push(self.clone()));
+        ScopeGuard
+    }
+
+    fn observe_area(&self, rect: egui::Rect) {
+        if let Some(window) = self.registry.borrow_mut().lookup_mut(&self.handle) {
             window.geometry = Some(WindowGeometry {
                 position: rect.min.into(),
                 size: rect.size().into(),
@@ -299,7 +345,6 @@ impl ManagedArea {
                 window.focus = None;
             }
         }
-        response
     }
 }
 
@@ -570,6 +615,13 @@ mod tests {
     fn focus_raises_the_actual_foreground_menu_layer() {
         let mut app = DecryptionApp::default();
         let ctx = egui::Context::default();
+        app.session
+            .import_text(
+                "cat",
+                "Menu",
+                &tdector_eval::TokenizationRule::default_whitespace(),
+            )
+            .unwrap();
         app.word_menu_popup = Some(("cat".into(), 0, 0, egui::pos2(100.0, 100.0)));
         app.sentence_menu_popup = Some((0, egui::pos2(100.0, 100.0)));
         render(&mut app, &ctx);

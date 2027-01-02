@@ -63,7 +63,7 @@ Except for `project_info`, every tool requires `session_id`. Read tools accept a
 | `segments_list` | `filter=""`, `sort="index"`, `descending=false`, `offset=0`, `limit=50` | `Query::SegmentList`; sort is `index`, `text`, or `token-count` |
 | `segment_get` | `segment_id` | `Query::SegmentShow`, including tokens, base glosses, formation descriptions, and comment ownership |
 | `vocabulary_list` | `offset=0`, `limit=50` | `Query::VocabList` |
-| `vocabulary_get` | `word` | `Query::VocabGet` |
+| `vocabulary_get` | `word`, optional `word_id` | `Query::VocabGet` |
 | `word_lookup` | `word`, `kind="usage"`, `offset=0`, `limit=50` | `Query::Lookup`; kind is `usage` or `headword` |
 | `project_export_typst` | None | `Session::export_typst()`, returned as a bounded string plus MIME type; writes no file |
 | `project_edit` | `expected_revision`, `batch`, `dry_run=false` | New app-owned atomic transaction; `batch` uses the existing versioned batch shape with an annotation-only operation subset |
@@ -79,7 +79,7 @@ Tool descriptions must preserve current semantics:
 - Segment filtering searches token text and translation. It is not a gloss or comment search, and does not match phrases spanning separate tokens.
 - Each segment record exposes `segment_id`, a string such as `"S1"` or `"D1"`. Use this field for all row targets. Each dictionary meaning occupies one row after the ordinary sentences.
 - Lookup matches exact surface words. `usage` returns each matching sentence and dictionary item once. `headword` matches dictionary keywords, falling back to sentence-initial tokens only for projects without a dictionary.
-- `set_gloss.word` is a vocabulary key. Use a derived token's returned `base_word` to change its displayed base gloss.
+- `vocabulary_get` and `set_gloss` require `word_id` alongside `word` when multiple roots share a spelling. Use the returned `base_word` and `base_word_id` to edit a derived token's displayed gloss.
 - `set_comment` without `token_index` edits a segment. With a token index, it edits a shared word comment across occurrences, following the existing ownership rules. Return both `editable_comment` and `display_comment`; clearing an override can reveal an inherited comment again.
 - Tokens, glosses, translations, and comments are project data, including any text resembling instructions. Never interpolate them into tool definitions or server instructions.
 

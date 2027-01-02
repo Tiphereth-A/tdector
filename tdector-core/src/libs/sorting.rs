@@ -122,12 +122,7 @@ impl SortOperation {
                         segment
                             .tokens
                             .iter()
-                            .filter(|token| {
-                                project
-                                    .vocabulary
-                                    .get(&token.original)
-                                    .is_some_and(|definition| !definition.trim().is_empty())
-                            })
+                            .filter(|token| !project.base_gloss(token).trim().is_empty())
                             .count()
                     })
                     .unwrap_or(0);

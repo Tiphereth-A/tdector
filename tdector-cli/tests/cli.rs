@@ -79,7 +79,28 @@ struct Project {
     file: PathBuf,
 }
 
+fn legacy_project_with_rule(script: &str) -> String {
+    json!({
+        "version": 3,
+        "formation": [{"description":"Example","type":"inflection","command":script}],
+        "vocabulary": {
+            "original": [{"word":"cat","meaning":"animal"}],
+            "formatted": [{"word":[0,0],"comment":"keep"}]
+        },
+        "sentences": [{"words":[0,-1,-1],"meaning":""}],
+        "dictionary": [{"keyword":-1,"items":[{"words":[0],"meaning":"cats"}]}]
+    })
+    .to_string()
+}
+
 impl Project {
+    fn from_json(contents: &str) -> Self {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let file = directory.path().join("project with spaces.json");
+        fs::write(&file, contents).expect("write project");
+        Self { directory, file }
+    }
+
     fn new(text: &str) -> Self {
         let directory = tempfile::tempdir().expect("temporary directory");
         let file = directory.path().join("project with spaces.json");
@@ -309,7 +330,7 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
     let project = Project::new("\u{feff}猫 café\n\n犬\n");
     let info = project.query(&["info"]);
     assert_eq!(info["project_name"], "試験 project");
-    assert_eq!(info["project_format_version"], 3);
+    assert_eq!(info["project_format_version"], 4);
     assert_eq!(info["segment_count"], 2);
     assert_eq!(info["token_count"], 3);
     let text = project.write(
@@ -348,7 +369,7 @@ fn unicode_boms_and_text_file_newlines_survive_save_reload_and_stdin() {
     let exported = project.run(&["export", "json"]);
     assert_exit(&exported, 0);
     let artifact: Value = serde_json::from_slice(&exported.stdout).expect("raw saved project");
-    assert_eq!(artifact["version"], 3);
+    assert_eq!(artifact["version"], 4);
     assert!(artifact.get("schema_version").is_none());
     envelope(
         &run(
@@ -405,11 +426,14 @@ fn dictionary_only_project_uses_the_dictionary_name_and_selected_tokenizer() {
         tdector_eval::TokenizationRule::default_character().command
     );
     assert_eq!(saved["sentences"], json!([]));
-    let items = saved["dictionary"][0]["items"]
-        .as_array()
-        .expect("meanings");
-    assert_eq!(items.len(), 2);
-    assert_eq!(items[0]["words"].as_array().expect("definition").len(), 1);
+    let entries = saved["dictionary"].as_array().expect("dictionary");
+    assert_eq!(entries.len(), 2);
+    assert_ne!(entries[0]["keyword"], entries[1]["keyword"]);
+    for entry in entries {
+        let items = entry["items"].as_array().expect("meanings");
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0]["words"].as_array().expect("definition").len(), 1);
+    }
 }
 
 #[test]
@@ -965,11 +989,11 @@ fn no_op_in_place_preserves_timestamp_and_explicit_output_still_copies() {
 
 #[test]
 fn an_observed_external_edit_prevents_an_in_place_commit() {
-    let project = Project::new("cat cats");
-    envelope(&project.batch(json!([
-        {"op": "create_rule", "description": "Plural", "type": "inflection", "script": "fn transform(word) { print(\"project loaded signal\"); word + \"s\" }"},
-        {"op": "apply_formation", "word": "cats", "base": "cat", "rule": "Plural"}
-    ])), 0);
+    // Legacy migration runs the script after reading the source bytes. Version
+    // 4 reads stored spellings and would never emit this synchronization signal.
+    let project = Project::from_json(&legacy_project_with_rule(
+        r#"fn transform(word) { print("project loaded signal"); word + "s" }"#,
+    ));
     let original = fs::read(&project.file).expect("original project");
     let mut child = binary()
         .args([
@@ -1005,7 +1029,7 @@ fn an_observed_external_edit_prevents_an_in_place_commit() {
             collected.push_str(&line);
         }
     });
-    // The stored formation runs only after the input bytes have been read. The edit then blocks on stdin, allowing a deterministic external write.
+    // The edit blocks on stdin, allowing a deterministic external write.
     if loaded_rx.recv_timeout(Duration::from_secs(10)).is_err() {
         let _ = child.kill();
         let output = child.wait_with_output().expect("collect blocked CLI");
@@ -1079,7 +1103,7 @@ fn dry_run_and_raw_project_output_do_not_modify_input() {
     let output = project.run(&["vocab", "set", "cat", "--text", "animal", "--output", "-"]);
     assert_exit(&output, 0);
     let artifact: Value = serde_json::from_slice(&output.stdout).expect("raw project only");
-    assert_eq!(artifact["version"], 3);
+    assert_eq!(artifact["version"], 4);
     assert!(artifact.get("ok").is_none());
     let reloaded = envelope(
         &run(
@@ -1090,6 +1114,177 @@ fn dry_run_and_raw_project_output_do_not_modify_input() {
     );
     assert_eq!(reloaded["data"]["meaning"], "animal");
     assert_eq!(fs::read(&project.file).expect("project"), before);
+}
+
+#[test]
+fn migrated_spelling_survives_in_place_save_without_replaying_the_rule() {
+    let project = Project::from_json(&legacy_project_with_rule(
+        r#"fn transform(word) { print("running clock"); word + timestamp().elapsed.to_string() }"#,
+    ));
+    let edit = project.run(&[
+        "segment",
+        "translate",
+        "S1",
+        "--text",
+        "edited",
+        "--in-place",
+        "--json",
+    ]);
+    envelope(&edit, 0);
+    assert_eq!(
+        String::from_utf8_lossy(&edit.stderr)
+            .matches("running clock")
+            .count(),
+        1
+    );
+    let saved: Value =
+        serde_json::from_slice(&fs::read(&project.file).expect("read v4")).expect("v4");
+    assert_eq!(saved["version"], 4);
+    let spelling = saved["words"][1]["spelling"]
+        .as_str()
+        .expect("generated spelling");
+    assert!(spelling.starts_with("cat"));
+    let reopened = project.run(&["segment", "show", "S1", "--json"]);
+    let result = &envelope(&reopened, 0)["data"];
+    assert!(!String::from_utf8_lossy(&reopened.stderr).contains("running clock"));
+    assert_eq!(result["text"], format!("cat {spelling} {spelling}"));
+    assert_eq!(result["translation"], "edited");
+    assert_eq!(result["tokens"][1]["word_id"], 2);
+    assert_eq!(result["tokens"][2]["word_id"], 2);
+    assert_eq!(result["tokens"][1]["editable_comment"], "keep");
+    assert_eq!(
+        project.query(&["segment", "show", "D1"])["tokens"][0]["text"],
+        spelling
+    );
+}
+
+#[test]
+fn gloss_edits_require_a_matching_root_id_for_duplicate_spellings() {
+    let project = Project::from_json(&json!({
+        "version":4, "words":[
+            {"id":7,"spelling":"bank","gloss":"savings"},
+            {"id":1209,"spelling":"bank","gloss":"river"},
+            {"id":1210,"spelling":"banks","formation":{"parent_id":1209,"rule_id":1}}
+        ],
+        "formation":[{"type":"inflection","description":"Plural","command":"fn transform(word) { word + \"s\" }"}],
+        "sentences":[{"words":[7,1209,1210,7],"meaning":""}]
+    }).to_string());
+    let before = fs::read(&project.file).expect("original project");
+    for args in [
+        vec!["vocab", "set", "bank", "--clear", "--in-place", "--json"],
+        vec![
+            "vocab",
+            "set",
+            "other",
+            "--word-id",
+            "7",
+            "--clear",
+            "--in-place",
+            "--json",
+        ],
+        vec![
+            "vocab",
+            "set",
+            "banks",
+            "--word-id",
+            "1210",
+            "--clear",
+            "--in-place",
+            "--json",
+        ],
+        vec!["vocab", "get", "bank", "--json"],
+    ] {
+        envelope(&project.run(&args), 3);
+        assert_eq!(fs::read(&project.file).expect("unchanged project"), before);
+    }
+    let edit = [
+        "vocab",
+        "set",
+        "bank",
+        "--word-id",
+        "1209",
+        "--text",
+        "river edge",
+        "--in-place",
+    ];
+    assert_eq!(project.query(&edit)["changed"], true);
+    assert_eq!(project.query(&edit)["changed"], false);
+    assert_eq!(
+        project.query(&["vocab", "get", "bank", "--word-id", "7"])["meaning"],
+        "savings"
+    );
+    let details = project.query(&["segment", "show", "S1"]);
+    assert_eq!(details["tokens"][2]["base_word_id"], 1209);
+    assert_eq!(details["tokens"][2]["base_gloss"], "river edge");
+    envelope(
+        &project.batch(json!([{"op":"set_gloss","word":"bank","word_id":7,"meaning":"finance"}])),
+        0,
+    );
+    let roots = project.query(&["vocab", "search", "bank"]);
+    assert_eq!(roots["items"][0]["meaning"], "finance");
+    assert_eq!(roots["items"][1]["meaning"], "river edge");
+    let saved: Value =
+        serde_json::from_slice(&fs::read(&project.file).expect("edited project")).expect("v4 JSON");
+    assert_eq!(saved["version"], 4);
+    assert!(saved.get("glosses").is_none());
+    assert_eq!(saved["words"][0]["gloss"], "finance");
+    assert_eq!(saved["words"][1]["gloss"], "river edge");
+}
+
+#[test]
+fn gloss_on_a_derived_only_spelling_is_queryable_after_save() {
+    let project = Project::from_json(include_str!(
+        "../../tdector-app/tests/fixtures/word-identities.json"
+    ));
+    let set = ["vocab", "set", "catsa", "--text", "test", "--in-place"];
+    assert_eq!(project.query(&set)["changed"], true);
+    let entry = project.query(&["vocab", "get", "catsa"]);
+    assert_eq!(entry["meaning"], "test");
+    assert_eq!(entry["comment"], "");
+    assert_eq!(
+        project.query(&["vocab", "search", "catsa"])["items"],
+        json!([entry])
+    );
+    assert!(
+        project.query(&["vocab", "list", "--all"])["items"]
+            .as_array()
+            .expect("entries")
+            .contains(&entry)
+    );
+    assert_eq!(project.query(&set)["changed"], false);
+    let saved: Value =
+        serde_json::from_slice(&fs::read(&project.file).expect("read v4")).expect("v4");
+    assert_eq!(saved["words"][3]["formation"]["parent_id"], 2);
+    assert_eq!(saved["words"][3]["comment"], "a");
+    assert_eq!(saved["sentences"][0]["words"][3], 4);
+}
+
+#[test]
+fn clearing_a_fresh_empty_gloss_does_not_rewrite_the_file() {
+    let project = Project::new("cat");
+    let before = fs::read(&project.file).expect("original bytes");
+    let receipt = project.query(&["vocab", "set", "cat", "--clear", "--in-place"]);
+    assert_eq!(receipt["changed"], false);
+    assert_eq!(receipt["saved"], false);
+    assert_eq!(fs::read(&project.file).expect("unchanged"), before);
+}
+
+#[test]
+fn legacy_migration_evaluates_each_generated_word_once() {
+    let input = legacy_project_with_rule(
+        r#"fn transform(word) { print("generating plural"); word + "s" }"#,
+    );
+    let output = run(
+        &["--project", "-", "validate", "--json"],
+        Some(input.as_bytes()),
+    );
+    envelope(&output, 0);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr)
+            .matches("generating plural")
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -1388,12 +1583,12 @@ fn rule_indices_follow_save_order_and_duplicate_descriptions_require_disambiguat
         );
     }
     let list = project.query(&["rule", "list", "--all"]);
-    assert_eq!(list["items"][0]["description"], "Alpha");
+    assert_eq!(list["items"][0]["description"], "Zebra");
     assert_eq!(list["items"][0]["rule_index"], 0);
-    assert_eq!(list["items"][1]["description"], "Zebra");
+    assert_eq!(list["items"][1]["description"], "Alpha");
     assert_eq!(
         project.query(&["rule", "show", "--rule-index", "0"])["description"],
-        "Alpha"
+        "Zebra"
     );
     let duplicate = project.write("duplicate.rhai", "fn transform(word) { word + \"es\" }");
     project.query(&[
@@ -1412,7 +1607,7 @@ fn rule_indices_follow_save_order_and_duplicate_descriptions_require_disambiguat
         3,
     );
     assert_eq!(error["error"]["code"], "ambiguous_rule");
-    assert_eq!(error["error"]["details"]["rule_indices"], json!([0, 1]));
+    assert_eq!(error["error"]["details"]["rule_indices"], json!([1, 2]));
     project.query(&["rule", "show", "--rule-index", "1"]);
     let missing = envelope(
         &project.run(&["rule", "show", "--rule", "alpha", "--json"]),
@@ -1675,7 +1870,7 @@ fn blank_or_fully_filtered_inputs_cannot_erase_a_project() {
 }
 
 #[test]
-fn replacement_preserves_a_derived_comment_until_the_rule_is_reapplied() {
+fn replacement_reuses_an_unambiguous_derived_word_and_its_comment() {
     let directory = tempfile::tempdir().expect("temporary directory");
     let file = directory.path().join("project.json");
     fs::write(
@@ -1697,17 +1892,19 @@ fn replacement_preserves_a_derived_comment_until_the_rule_is_reapplied() {
         ]);
         let saved: Value =
             serde_json::from_slice(&fs::read(&project.file).expect("saved project")).expect("JSON");
-        let formatted = saved["vocabulary"]["formatted"]
+        let formatted = saved["words"]
             .as_array()
-            .expect("retained derivations");
-        assert_eq!(formatted.len(), 1);
-        assert_eq!(formatted[0]["comment"], "uppercase of i");
+            .unwrap()
+            .iter()
+            .find(|w| w["spelling"] == "I")
+            .unwrap();
+        assert_eq!(formatted["comment"], "uppercase of i");
         let shown = project.query(&["segment", "show", "S1"]);
-        assert_eq!(shown["tokens"][0]["is_derived"], false);
+        assert_eq!(shown["tokens"][0]["is_derived"], text == "I eat");
     }
     let plain = project.query(&["comment", "get", "S1", "--token", "0"]);
-    assert_eq!(plain["target"]["kind"], "base_word");
-    assert_eq!(plain["editable_comment"], "");
+    assert_eq!(plain["target"]["kind"], "formatted_word");
+    assert_eq!(plain["editable_comment"], "uppercase of i");
     project.query(&[
         "formation",
         "apply",
@@ -1785,7 +1982,7 @@ fn replacement_import_preserves_project_metadata_but_replaces_segments() {
     let shown = project.query(&["segment", "show", "S1"]);
     assert_eq!(shown["translation"], "");
     assert_eq!(shown["comment"], "");
-    assert_eq!(shown["tokens"][0]["is_derived"], false);
+    assert_eq!(shown["tokens"][0]["is_derived"], true);
     assert_eq!(shown["tokens"][0]["text"], "cats");
 }
 
@@ -1841,7 +2038,7 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
         let source = repository.join(relative);
         let edited = directory.path().join("edited.json");
         let validated = envelope(&run(&["-p", path(&source), "validate", "--json"], None), 0);
-        assert_eq!(validated["data"]["project_format_version"], 3);
+        assert_eq!(validated["data"]["project_format_version"], 4);
         envelope(
             &run(
                 &[
@@ -1862,7 +2059,7 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
         );
         let saved: Value = serde_json::from_slice(&fs::read(&edited).expect("edited project"))
             .expect("project JSON");
-        assert_eq!(saved["version"], 3);
+        assert_eq!(saved["version"], 4);
         let shown = envelope(
             &run(
                 &["-p", path(&edited), "segment", "show", "S1", "--json"],
@@ -1874,7 +2071,7 @@ fn bundled_projects_validate_edit_reload_and_export_without_gui() {
         let exported = run(&["-p", path(&edited), "export", "json"], None);
         assert_exit(&exported, 0);
         let json: Value = serde_json::from_slice(&exported.stdout).expect("export JSON");
-        assert_eq!(json["version"], 3);
+        assert_eq!(json["version"], 4);
         envelope(
             &run(&["-p", "-", "validate", "--json"], Some(&exported.stdout)),
             0,
